@@ -767,7 +767,7 @@ if(e.psA.length){if(isStop(e,G.t)){e.pz=1;e.pend=null;continue}if(e.pz){e.pz=0;l
 const lt=G.t-e.t0-(e._cp||0),tl=(e.tl==1||e.shape=='z')?Math.max(1,+e.tlt||30):0;if(lt<0){if(tl&&e.nf==0&&lt>=-tl){if(!e.pend)e.pend=mkPend(e,bx,by);e.pr=-lt}continue}e.on=1;
 if(e.faA.length){let q=null;for(const z of e.faA)if(z[0]<=lt)q=z;if(q){const[,a,lim]=q;if(a==0&&lim!==undefined)e.civ=lim;else{e.civ+=a;if(lim!==undefined)e.civ=a>0?Math.min(e.civ,lim):Math.max(e.civ,lim)}}e.civ=Math.max(1,e.civ)}
 if(e.M)mvUpd(e.M,e.sst,+e.ssp||0,e.srp,srcO(e,bx,by),0);
-if(+e.efc>0){if(e._nc===undefined)e._nc=0;if(e._cr===undefined)e._cr=0;if(e._cr<=0&&lt>=0&&lt>=e._nc){e._cr=+e.efc;e._nc=(+e.efi>0)?e._nc+(+e.efi):Infinity;if(!G.pv)se('charge',Math.max(.3,(+e.efc)/60))}if(e._cr>0){e._chg={u:1-e._cr/(+e.efc)};e._cr--;e._cp=(e._cp||0)+1;e.pend=null;continue}}
+if(+e.efc>0){if(e._nc===undefined)e._nc=0;if(e._cr===undefined)e._cr=0;if(e._cr<=0&&lt>=0&&lt>=e._nc){e._cr=+e.efc;e._nc=(+e.efi>0)?e._nc+(+e.efi):Infinity;if(!G.pv)se('charge',Math.max(.3,(+e.efc)/60))}if(e._cr>0){e._chg={u:1-e._cr/(+e.efc)};e._cr--;e._cp=(e._cp||0)+1;continue}}
 if(tl&&!e.pend&&lt<e.nf&&lt>=e.nf-tl)e.pend=mkPend(e,bx,by);if(e.pend)e.pr=e.nf-lt;if(lt>=e.nf){if(e.pend){for(const[x,y,a]of e.pend)addB(x,y,a,e);e.pend=null;G.fired=1}else fireL(e,e.k,bx,by);e.k++;e.nf+=e.civ;if(e.once==1)e.oncd=1;if(!G.firedSnd)G.firedSnd=e.snd||'shot'}}}
 function bossWrap(){const M=G.EM;let dx=0,dy=0;const ax=192+M.x,ay=224+M.y;if(ax<0)dx=384;else if(ax>384)dx=-384;if(ay<0)dy=448;else if(ay>448)dy=-448;if(dx||dy){M.x+=dx;M.y+=dy;M.x0+=dx;M.y0+=dy;M.tx+=dx;M.ty+=dy;if(G.bx!==undefined){G.bx+=dx;G.by+=dy}}}
 function enemyMove(){const p=P.phases[G.ph];let tx,ty;
@@ -1353,6 +1353,13 @@ function vPollStop(){if(VPIV){clearInterval(VPIV);VPIV=0}}
 function vStop(){try{cancelAnimationFrame(VRAF)}catch(e){}VRAF=0;vPollStop();const net=vsNet();if(net&&net.setHandler)net.setHandler(null);lobStop();V=null}
 function vFit(){if(VRSZD||!vcv.width||++VFITN%30==0){const r=vcv.getBoundingClientRect(),w=Math.round(r.width*(window.devicePixelRatio||1));if(w&&vcv.width!=w){vcv.width=w;vcv.height=Math.round(w*448/384)}VRSZD=0}const k=vcv.width/384;vcx.setTransform(k,0,0,k,0,0);vcx.imageSmoothingQuality='high'}
 function vPend(g,phases,dim,flip){withSim(g,phases,()=>{const FX=v=>flip?384-v:v,FY=v=>flip?448-v:v;for(const e of G.E||[])if(e.pend&&!e.dead&&!e.pz){const tl=Math.max(1,+e.tlt||30),u=Math.min(1,Math.max(0,1-(e.pr||0)/tl)),z=e.shape=='z';c.save();c.strokeStyle=pal(e.col).L;c.globalAlpha=(.2+.55*u)*((e.pr||0)<6&&G.f%2?.45:1)*(dim||1);c.lineWidth=z?Math.max(1,(+e.sz||4)*.45):1.2;c.setLineDash([6,5]);c.beginPath();e.pend.forEach(([px,py,a],i)=>{if(flip){px=384-px;py=448-py;a+=180}const pp=e.pp&&e.pp[i];if(pp){if(pp.length>1){c.moveTo(FX(pp[0][0]),FY(pp[0][1]));for(let j=1;j<pp.length;j++)c.lineTo(FX(pp[j][0]),FY(pp[j][1]))}}else{const[p2,q2]=rayEnds(px,py,a*R,false);c.moveTo(p2[0],p2[1]);c.lineTo(q2[0],q2[1])}});c.stroke();c.restore()}})}
+// 対戦画面でも通常プレイと同じ予告・溜め演出を出す:溜めのモヤ(dMist)、
+// 範囲予告(rwn)の輪、弾幕特性変化の予告線(cwPaths)。通常描画(draw)には
+// あったが vDraw には無く、対戦画面では溜めも変化予告も見えなかった。
+function vWarnFx(g,phases,dim,flip){withSim(g,phases,()=>{const FX=v=>flip?384-v:v,FY=v=>flip?448-v:v,DM=dim||1;
+for(const e of G.E||[])if(e._chg){c.save();if(flip){c.translate(384,448);c.scale(-1,-1)}c.globalAlpha=DM;dMist(e._chg.u);c.restore()}
+for(const e of G.E||[])if(e.pend&&e.rwn==1&&!e.dead&&!e.pz){c.save();c.setLineDash([3,3]);c.strokeStyle=pal(e.col).L;c.lineWidth=1;c.globalAlpha=DM;for(const[px,py,a]of e.pend){c.save();c.translate(FX(px),FY(py));c.rotate((flip?a+180:a)*R);c.beginPath();if(ELONG[e.shape])c.ellipse(0,0,hr(e)*ELONG[e.shape],hr(e),0,0,7);else c.arc(0,0,hr(e),0,7);c.stroke();c.restore()}c.restore()}
+let cn=0;for(const b of G.bl){const e=b.e;if(!b.cw||e.chtl!=1||!e.e2||cn>=120)continue;const ps=cwPaths(b);if(!ps||!ps.length)continue;cn++;c.save();c.strokeStyle=pal(e.e2.col).L;c.globalAlpha=.55*DM;c.lineWidth=1.2;c.setLineDash([4,4]);c.beginPath();for(const pp of ps)if(pp.length>1){c.moveTo(FX(pp[0][0]),FY(pp[0][1]));for(let j=1;j<pp.length;j++)c.lineTo(FX(pp[j][0]),FY(pp[j][1]))}c.stroke();c.restore()}})}
 // 「つくる」のプレビュー用: 発射側をボスではなく、キャラクター設定の
 // 自機グラフィック(色・形プリセット or アップロード画像)で描く。
 // 対戦画面の相手自機と同じく、下向き(180°反転)で表示する。
@@ -1373,8 +1380,8 @@ x.fillStyle='#0b0a1a';x.fillRect(0,0,384,448);
 withSim(V.gBg,V.opp.ch.phases,()=>{V.gBg.f=V.t;dStars(V.t);const bg=(V.opp.insts[0]&&V.opp.insts[0].ph.bg)||(V.my.insts[0]&&V.my.insts[0].ph.bg);if(bg)drawBg(bg)});
 x.fillStyle='rgba(3,1,12,.30)';x.fillRect(0,0,384,448);
 x.save();x.strokeStyle='rgba(160,140,255,.35)';x.setLineDash([6,6]);x.beginPath();x.moveTo(0,224);x.lineTo(384,224);x.stroke();x.restore();
-for(const ins of V.opp.insts){vPend(ins.g,[ins.ph]);withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)dB(b)})}
-for(const ins of V.my.insts){FLIP=1;try{vPend(ins.g,[ins.ph],.15,1);x.save();x.globalAlpha=.15;DIML=.15;withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)dB(b)});x.restore()}finally{DIML=1;FLIP=0}}
+for(const ins of V.opp.insts){vPend(ins.g,[ins.ph]);vWarnFx(ins.g,[ins.ph]);withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)dB(b)})}
+for(const ins of V.my.insts){FLIP=1;try{vPend(ins.g,[ins.ph],.6,1);vWarnFx(ins.g,[ins.ph],.6,1);x.save();x.globalAlpha=.15;DIML=.15;withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)dB(b)});x.restore()}finally{DIML=1;FLIP=0}}
 for(const f of V.fx){const k=f.t/20;x.save();x.globalAlpha=1-k;x.strokeStyle='#c9a0ff';x.lineWidth=3;x.beginPath();x.arc(f.x,f.y,6+k*34,0,7);x.stroke();x.restore()}
 if(!(V.oppBlink>0&&V.t%6<3))vShip(V.oppX,V.oppY,SHIP_STYLES[V.opp.ch.ship.style],V.oppImg,true,SHIP_STYLES[V.opp.ch.ship.style].glow);
 if(!(V.gA.inv>0&&V.gA.f%6<3))vShip(V.gA.px,V.gA.py,SHIP_STYLES[V.my.ch.ship.style],V.myImg,false,SHIP_STYLES[V.my.ch.ship.style].glow);
