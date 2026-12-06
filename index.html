@@ -183,7 +183,7 @@ button.big small{font-size:12px;font-weight:500;letter-spacing:.06em;opacity:.78
 <button class="big p" data-go="vs">たいせん<small>保存したキャラクターで対人戦（オンライン）</small></button>
 <button class="big" data-go="cpu">れんしゅう<small>保存したキャラクターでCPU戦</small></button>
 <button class="big" data-go="edit">つくる<small>自機グラフィック・自機名・弾幕1〜5を作る（自動で保存・このブラウザ内）</small></button>
-<div class="hint" style="text-align:center">キャラクターは開いたブラウザ内に保存されます（サーバー同期はありません）。オンライン対人戦はPeerJS（WebRTC P2P）で相手と直接つながります。</div>
+<div class="hint" style="text-align:center">キャラクターは開いたブラウザ内に保存されます（サーバー同期はありません）。GitHub版など別の環境へは、「つくる」の「ほかの環境へ同期」でコードを書き出して移せます。オンライン対人戦はPeerJS（WebRTC P2P）で相手と直接つながります。</div>
 <div class="hint" style="text-align:center">操作：矢印キー／WASDで移動、Shiftで低速、Pで一時停止。タッチはドラッグで移動。</div>
 </div>
 <div id="pvp" hidden><canvas id="gp"></canvas><div class="row"><button id="pvg">グリッド</button><button id="pvr">最初から</button></div><div class="hint">選択中のカードをリアルタイムで再生(下の自機は左右に自動移動・被弾なし)。弾幕を撃つ側は、キャラクター設定の自機グラフィック(色・形／画像)で表示されます。中央が(0,0)、右が+X、下が+Y。グリッドONで弾源(色の点)・弾源距離(点線の輪)も表示。</div></div>
@@ -1176,13 +1176,20 @@ async function tfCharDataJSON(){const o={name:CHNAME,ship:{style:CHSHIP.style},s
 function chStatus(t){const el=$('#chstat');if(el)el.textContent=t}
 function charDirty(){if(!CHLOADED)return;CHDIRTY=true;chStatus('未保存の変更があります…');clearTimeout(CHTM);CHTM=setTimeout(tfSave,1500)}
 async function tfSave(){if(CHSAVING){CHSAVEQ=true;return}const db=tfDB();if(!db||!CHLOADED)return;CHSAVING=true;try{const data=await tfCharDataJSON();const r=await db.saveCharacter({id:CURID,name:CHNAME,data,img:CHSHIP.img||null});CURID=r.id;delete CHFULL[r.id];CHDIRTY=false;chStatus(SA()?'保存しました(このブラウザ内に保存)':'保存しました(サーバーに同期済み)');tfListChars()}catch(e){chStatus('保存できませんでした:'+((e&&e.message)||e))}CHSAVING=false;if(CHSAVEQ){CHSAVEQ=false;tfSave()}}
+// ===== キャラクターの書き出し/読み込み(GitHub版など別環境への同期) =====
+// 保存先(localStorage)は開いた環境ごとに別なので、環境をまたぐ同期は
+// コード(またはファイル)経由で行う。全キャラ分をまとめて TFCH1:
+// (deflate圧縮+base64url)で符号化する。TFCH0: は無圧縮の予備形式。
+function chSyncMsg(t){const el=$('#chsyncmsg');if(el)el.textContent=t;else chStatus(t)}
+async function chExportRun(){const db=tfDB();if(!db){chSyncMsg('この環境では書き出せません');return}try{if(CHDIRTY)await tfSave();const r=await db.listCharacters();const chars=[];for(const cc of (r.characters||[])){const rec=await db.loadCharacter(cc.id);if(rec.found)chars.push({name:rec.name,data:rec.data,img:rec.img||null})}if(!chars.length){chSyncMsg('保存済みキャラクターがありません');return}const payload=JSON.stringify({v:1,chars});let code;try{code='TFCH1:'+b64u(new Uint8Array(await zs(payload).arrayBuffer()))}catch(e){code='TFCH0:'+btoa(unescape(encodeURIComponent(payload)))}const ta=$('#chexp');if(ta)ta.value=code;chSyncMsg(chars.length+'人のキャラクターのコードを作りました（'+code.length.toLocaleString()+'文字）。GitHub版の「つくる」で読み込んでください')}catch(e){chSyncMsg('書き出せませんでした:'+((e&&e.message)||e))}}
+async function chImportRun(raw){const db=tfDB();if(!db){chSyncMsg('この環境では読み込めません');return}const s=String(raw||'').normalize('NFKC').replace(/[\u200B-\u200D\u2060\uFEFF\s]+/g,'');const m=s.match(/TFCH([01]):([A-Za-z0-9+\/_=-]+)/i);if(!m){chSyncMsg('同期コードの形式が違います。「コードを作る」で作った全文を貼り付けてください');return}try{let payload;if(m[1]=='1'){const u=ub64u(m[2]);try{payload=await zs(u,1).text()}catch(e){payload=new TextDecoder().decode(inflateZ(u))}}else{payload=decodeURIComponent(escape(atob(m[2].replace(/-/g,'+').replace(/_/g,'/'))))}const o=JSON.parse(payload);if(!o||!Array.isArray(o.chars)||!o.chars.length)throw new Error('キャラクターが入っていません');let n=0,firstId=null;for(const cc of o.chars){if(!cc||typeof cc.data!='string')continue;let chk;try{chk=JSON.parse(cc.data)}catch(e){continue}if(!chk||(!chk.work&&!Array.isArray(chk.phases)))continue;const nm2=String(cc.name||chk.name||'キャラクター');const ex=CHARS.find(x=>x.name==nm2);if(ex){await db.deleteCharacter(ex.id);delete CHFULL[ex.id]}const sv=await db.saveCharacter({name:nm2,data:cc.data,img:cc.img||null});if(!firstId)firstId=sv.id;n++}if(!n)throw new Error('読み込めるキャラクターがありませんでした');await tfListChars();if(firstId){await tfLoadChar(firstId);CHLOADED=true}rCharBar();rEdit();chSyncMsg(n+'人のキャラクターを読み込みました')}catch(e){chSyncMsg('読み込めませんでした:'+((e&&e.message)||e))}}
 async function tfLoadChar(id){const db=tfDB();if(!db)return;const r=await db.loadCharacter(id);if(!r.found)throw new Error('キャラクターが見つかりませんでした');const o=JSON.parse(r.data);CURID=id;CHNAME=o.name||r.name||'キャラクター';CHSHIP=Object.assign(chShipNorm(o.ship),{img:r.img||null});CHSLOTS=chSlotsNorm(o.slots);applyP(o.work||{phases:[]});CHDIRTY=false}
 async function tfInit(){const db=tfDB();if(!db){CHLOADED=true;return}try{const r=await db.listCharacters();CHARS=r.characters||[];if(CHARS.length){await tfLoadChar(CHARS[0].id)}else{CHLOADED=true;await tfSave();await tfListChars()}CHLOADED=true;if(VSELCHAR==null&&CHARS.length)VSELCHAR=CHARS[0].id;const cb=$('#charbar');if(cb&&!cb.hidden){rCharBar();rEdit()}if(!$('#vs').hidden)rVs()}catch(e){CHLOADED=true}}
 // ===== つくる:キャラクターバー =====
 function rCharBar(){const el=$('#charbar');if(!el)return;const T={n:'通常',s:'スペル',d:'耐久'};
 const phN=i=>{const p=P.phases[i];return p?('弾幕'+(i+1)+' 「'+(p.name||'無名')+'」('+(T[p.type]||'')+')'):'弾幕'+(i+1)+'(未作成・直前の弾幕で代用)'};
 el.innerHTML=`<div class="row"><button data-go="menu">←</button><b>つくる(キャラクター)</b></div>
-<div class="hint">作ったキャラクターは自動でこのブラウザ内に保存され、サイトを閉じても残ります（サーバー同期はありません。別の端末・別のブラウザには引き継がれません）。下のエディタで弾幕1〜5(カード1〜5)を作り、ここで自機と各弾幕の発射時間・消費霊力を設定してください。</div>
+<div class="hint">作ったキャラクターは自動でこのブラウザ内に保存され、サイトを閉じても残ります。GitHub版など別の環境へは、このページ下の「ほかの環境へ同期」でコードを書き出して移せます。下のエディタで弾幕1〜5(カード1〜5)を作り、ここで自機と各弾幕の発射時間・消費霊力を設定してください。</div>
 <div class="card"><b>キャラクター</b>
 <div class="row"><label>読み込む <select id="chsel" aria-label="読み込むキャラクター">${CHARS.map(x=>`<option value="${x.id}"${x.id==CURID?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label><button id="chnew">新規作成</button><button id="chdel">このキャラを削除</button></div>
 <div class="row"><label>自機名 <input id="chname" type="text" maxlength="60" value="${esc(CHNAME)}" aria-label="自機名"></label></div>
@@ -1191,7 +1198,13 @@ el.innerHTML=`<div class="row"><button data-go="menu">←</button><b>つくる(�
 <div class="row"><label>色・形 <select id="chstyle" aria-label="自機グラフィック">${SHIP_STYLES.map((s,i)=>`<option value="${i}"${i==CHSHIP.style?' selected':''}>${s.name}</option>`).join('')}</select></label><span class="sw" id="chsw" style="background:${SHIP_STYLES[CHSHIP.style].body};border:2px solid ${SHIP_STYLES[CHSHIP.style].line};width:22px;height:22px;display:inline-block;border-radius:50%"></span></div>
 <div class="row"><label>画像を使う <input type="file" id="chimg" accept="image/*" aria-label="自機画像"></label>${CHSHIP.img?`<img src="${esc(CHSHIP.img)}" alt="自機画像" style="height:40px"><button id="chimgdel">画像を外す</button>`:'<span class="hint">画像を選ぶと、対戦ではその画像が自機になります</span>'}</div></div>
 <div class="card"><b>弾幕の発射時間と消費霊力</b><div class="hint">発動すると消費霊力を払い、発射時間だけ撃って終わります（撃ち終わっても、すでに画面に出た弾は消えずにそのまま飛び続けます）。発射時間はフレーム単位で設定します(60f=1秒)。発射終了から3秒は同じ弾幕を再発動できません。霊力は最大500カウント(5)、時間で+30/秒、グレイズで+5/回たまります。開始時は200カウントです。</div>
-${CHSLOTS.map((s,i)=>`<div class="row"><span style="flex:1;min-width:140px">${phN(i)}</span><label>発射時間 <input type="number" min="60" max="1800" step="30" value="${s.dur}" data-slot="${i}" data-sk="dur" aria-label="弾幕${i+1}の発射時間(フレーム)"> f</label><label>消費霊力 <input type="number" min="0" max="500" step="5" value="${s.cost}" data-slot="${i}" data-sk="cost" aria-label="弾幕${i+1}の消費霊力(カウント)"> カウント</label></div>`).join('')}</div>`;
+${CHSLOTS.map((s,i)=>`<div class="row"><span style="flex:1;min-width:140px">${phN(i)}</span><label>発射時間 <input type="number" min="60" max="1800" step="30" value="${s.dur}" data-slot="${i}" data-sk="dur" aria-label="弾幕${i+1}の発射時間(フレーム)"> f</label><label>消費霊力 <input type="number" min="0" max="500" step="5" value="${s.cost}" data-slot="${i}" data-sk="cost" aria-label="弾幕${i+1}の消費霊力(カウント)"> カウント</label></div>`).join('')}</div>
+<div class="card"><b>ほかの環境へ同期（GitHub版など）</b><div class="hint">保存済みキャラクター全員分を1つのコードに書き出せます。GitHub版（mori-tyana.github.io）を開いて、「つくる」のこの欄にコードを貼り付けて「読み込む」を押すと、同じキャラクターがそちらでも使えるようになります。逆向き（GitHub版→こちら）も同じ手順です。同じ名前のキャラクターがある場合は、読み込んだ内容で置き換わります。</div>
+<textarea id="chexp" rows="4" placeholder="「コードを作る」を押すと、保存済みキャラクター全員分の同期コードがここに出ます" aria-label="同期コード(書き出し)"></textarea>
+<div class="row"><button class="p" id="chexpbtn">コードを作る</button><button id="chcopy">コピー</button><button id="chdl">ファイルで保存</button></div>
+<textarea id="chimp" rows="4" placeholder="同期コードをここに貼り付け" aria-label="同期コード(読み込み)"></textarea>
+<div class="row"><button class="p" id="chimpbtn">読み込む</button><label>ファイルから読み込む <input type="file" id="chimpfile" accept=".txt,.json,text/plain" aria-label="同期ファイル"></label></div>
+<div id="chsyncmsg" class="hint"></div></div>`;
 const selEl=$('#chsel');if(selEl)selEl.onchange=async()=>{try{if(CHDIRTY)await tfSave();await tfLoadChar(selEl.value);CHLOADED=true;rCharBar();rEdit()}catch(e){chStatus('読み込めませんでした:'+((e&&e.message)||e))}};
 const nm=$('#chname');if(nm)nm.addEventListener('input',()=>{CHNAME=nm.value;charDirty()});
 const nw=$('#chnew');if(nw)nw.onclick=async()=>{if(CHDIRTY)await tfSave();CURID=null;CHNAME='新しいキャラクター';CHSHIP={style:0,img:null};CHSLOTS=[slotDef(),slotDef(),slotDef(),slotDef(),slotDef()];applyP({phases:[np()]});CHDIRTY=true;await tfSave();rCharBar();rEdit()};
@@ -1199,7 +1212,12 @@ const del=$('#chdel');if(del)del.onclick=async()=>{const db=tfDB();if(!db||!CURI
 const sty=$('#chstyle');if(sty)sty.onchange=()=>{CHSHIP.style=+sty.value;charDirty();rCharBar()};
 const im=$('#chimg');if(im)im.onchange=()=>{const f=im.files&&im.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{const gi=new Image();gi.onload=()=>{try{const k=resizeTo(gi,128,128);let u=k.toDataURL('image/webp',.85);if(!u.startsWith('data:image/webp'))u=k.toDataURL('image/png');CHSHIP.img=u;charDirty();rCharBar()}catch(e){chStatus('画像を読み込めませんでした')}};gi.src=fr.result};fr.readAsDataURL(f)};
 const imd=$('#chimgdel');if(imd)imd.onclick=()=>{CHSHIP.img=null;charDirty();rCharBar()};
-el.querySelectorAll('[data-slot]').forEach(inp=>inp.addEventListener('input',()=>{const s=CHSLOTS[+inp.dataset.slot];if(!s)return;if(inp.dataset.sk=='dur')s.dur=Math.min(1800,Math.max(60,Math.round(parseFloat(inp.value)||360)));else s.cost=Math.min(500,Math.max(0,parseFloat(inp.value)||0));charDirty()}))}
+el.querySelectorAll('[data-slot]').forEach(inp=>inp.addEventListener('input',()=>{const s=CHSLOTS[+inp.dataset.slot];if(!s)return;if(inp.dataset.sk=='dur')s.dur=Math.min(1800,Math.max(60,Math.round(parseFloat(inp.value)||360)));else s.cost=Math.min(500,Math.max(0,parseFloat(inp.value)||0));charDirty()}));
+const exb=$('#chexpbtn');if(exb)exb.onclick=()=>chExportRun();
+const cpb=$('#chcopy');if(cpb)cpb.onclick=async()=>{const ta=$('#chexp');if(!ta||!ta.value){chSyncMsg('先に「コードを作る」を押してください');return}ta.focus();ta.select();let ok=false;try{await navigator.clipboard.writeText(ta.value);ok=true}catch(e){try{ok=document.execCommand('copy')}catch(e2){}}chSyncMsg(ok?'コピーしました':'自動コピーできませんでした。選択された文字を長押しして「コピー」してください')};
+const dlb=$('#chdl');if(dlb)dlb.onclick=()=>{const ta=$('#chexp');if(!ta||!ta.value){chSyncMsg('先に「コードを作る」を押してください');return}try{const bl=new Blob([ta.value],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='touhou-taisen-chars.txt';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},400);chSyncMsg('ファイルを保存しました。GitHub版の「つくる」で「ファイルから読み込む」から読み込めます')}catch(e){chSyncMsg('保存できませんでした:'+((e&&e.message)||e))}};
+const imb=$('#chimpbtn');if(imb)imb.onclick=()=>{const ta=$('#chimp');chImportRun(ta?ta.value:'')};
+const imf=$('#chimpfile');if(imf)imf.onchange=()=>{const f=imf.files&&imf.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>chImportRun(fr.result);fr.readAsText(f)}}
 
 // ===== たいせん/れんしゅう:ロビー =====
 let LOB=null,LOBIV=0;
