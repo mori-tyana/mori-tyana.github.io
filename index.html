@@ -1372,10 +1372,11 @@ function vPend(g,phases,dim,flip){withSim(g,phases,()=>{const FX=v=>flip?384-v:v
 // 範囲予告(rwn)の輪、弾幕特性変化の予告線(cwPaths)。通常描画(draw)には
 // あったが vDraw には無く、対戦画面では溜めも変化予告も見えなかった。
 function vEnm(g,phases,dim,flip){withSim(g,phases,()=>{for(const e of G.E||[])if(e.en==1&&e.on&&!e.dead){const o=srcPos(e,G.bx,G.by),r=+e.esz||14,{C,L}=pal(e.col),hp=Math.max(0,e.ehp)/Math.max(1,e.ehp0),x=flip?384-o.x:o.x,y=flip?448-o.y:o.y;c.save();c.translate(x,y);c.globalAlpha=(dim||1)*.28;c.fillStyle=C;c.beginPath();c.arc(0,0,r+4,0,7);c.fill();c.globalAlpha=dim||1;c.strokeStyle=C;c.lineWidth=2;c.beginPath();c.arc(0,0,r,0,7);c.stroke();c.fillStyle=L;c.beginPath();c.arc(0,0,r*.55,0,7);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(0,0,r*.25,0,7);c.fill();c.strokeStyle=L;c.lineWidth=3;c.beginPath();c.arc(0,0,r+5,-PI/2,-PI/2+2*PI*hp);c.stroke();c.restore()}})}
-function vWarnFx(g,phases,dim,flip){withSim(g,phases,()=>{const FX=v=>flip?384-v:v,FY=v=>flip?448-v:v,DM=dim||1;
+function vWarnFx(g,phases,dim,flip,noWarn){withSim(g,phases,()=>{const FX=v=>flip?384-v:v,FY=v=>flip?448-v:v,DM=dim||1;
 for(const e of G.E||[])if(e._chg){c.save();if(flip){c.translate(384,448);c.scale(-1,-1)}c.globalAlpha=DM;dMist(e._chg.u);c.restore()}
+if(!noWarn){
 for(const e of G.E||[])if(e.pend&&e.rwn==1&&!e.dead&&!e.pz){c.save();c.setLineDash([3,3]);c.strokeStyle=pal(e.col).L;c.lineWidth=1;c.globalAlpha=DM;for(const[px,py,a]of pendNow(e)){c.save();c.translate(FX(px),FY(py));c.rotate((flip?a+180:a)*R);c.beginPath();if(ELONG[e.shape])c.ellipse(0,0,hr(e)*ELONG[e.shape],hr(e),0,0,7);else c.arc(0,0,hr(e),0,7);c.stroke();c.restore()}c.restore()}
-let cn=0;for(const b of G.bl){const e=b.e;if(!b.cw||e.chtl!=1||!e.e2||cn>=120)continue;const ps=cwPaths(b);if(!ps||!ps.length)continue;cn++;c.save();c.strokeStyle=pal(e.e2.col).L;c.globalAlpha=.55*DM;c.lineWidth=1.2;c.setLineDash([4,4]);c.beginPath();for(const pp of ps)if(pp.length>1){c.moveTo(FX(pp[0][0]),FY(pp[0][1]));for(let j=1;j<pp.length;j++)c.lineTo(FX(pp[j][0]),FY(pp[j][1]))}c.stroke();c.restore()}})}
+let cn=0;for(const b of G.bl){const e=b.e;if(!b.cw||e.chtl!=1||!e.e2||cn>=120)continue;const ps=cwPaths(b);if(!ps||!ps.length)continue;cn++;c.save();c.strokeStyle=pal(e.e2.col).L;c.globalAlpha=.55*DM;c.lineWidth=1.2;c.setLineDash([4,4]);c.beginPath();for(const pp of ps)if(pp.length>1){c.moveTo(FX(pp[0][0]),FY(pp[0][1]));for(let j=1;j<pp.length;j++)c.lineTo(FX(pp[j][0]),FY(pp[j][1]))}c.stroke();c.restore()}}})}
 // 「つくる」のプレビュー用: 発射側をボスではなく、キャラクター設定の
 // 自機グラフィック(色・形プリセット or アップロード画像)で描く。
 // 対戦画面の相手自機と同じく、下向き(180°反転)で表示する。
@@ -1397,7 +1398,9 @@ withSim(V.gBg,V.opp.ch.phases,()=>{V.gBg.f=V.t;dStars(V.t);const bg=(V.opp.insts
 x.fillStyle='rgba(3,1,12,.30)';x.fillRect(0,0,384,448);
 x.save();x.strokeStyle='rgba(160,140,255,.35)';x.setLineDash([6,6]);x.beginPath();x.moveTo(0,224);x.lineTo(384,224);x.stroke();x.restore();
 for(const ins of V.opp.insts){vPend(ins.g,[ins.ph]);vWarnFx(ins.g,[ins.ph]);vEnm(ins.g,[ins.ph],1,0);withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)dB(b)})}
-for(const ins of V.my.insts){FLIP=1;try{vPend(ins.g,[ins.ph],.6,1);vWarnFx(ins.g,[ins.ph],.6,1);vEnm(ins.g,[ins.ph],.85,1);x.save();x.globalAlpha=.15;DIML=.15;withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)dB(b)});x.restore()}finally{DIML=1;FLIP=0}}
+// 自分の弾幕の予告線(通常予告・範囲予告・変化予告)は対戦画面では描かない
+// (溜めのモヤとエネミー表示は予告線ではないので残す)。相手の予告線は従来どおり表示。
+for(const ins of V.my.insts){FLIP=1;try{vWarnFx(ins.g,[ins.ph],.6,1,1);vEnm(ins.g,[ins.ph],.85,1);x.save();x.globalAlpha=.15;DIML=.15;withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)dB(b)});x.restore()}finally{DIML=1;FLIP=0}}
 for(const f of V.fx){const k=f.t/20;x.save();x.globalAlpha=1-k;x.strokeStyle='#c9a0ff';x.lineWidth=3;x.beginPath();x.arc(f.x,f.y,6+k*34,0,7);x.stroke();x.restore()}
 if(!(V.oppBlink>0&&V.t%6<3))vShip(V.oppX,V.oppY,SHIP_STYLES[V.opp.ch.ship.style],V.oppImg,true,SHIP_STYLES[V.opp.ch.ship.style].glow);
 if(!(V.gA.inv>0&&V.gA.f%6<3))vShip(V.gA.px,V.gA.py,SHIP_STYLES[V.my.ch.ship.style],V.myImg,false,SHIP_STYLES[V.my.ch.ship.style].glow);
