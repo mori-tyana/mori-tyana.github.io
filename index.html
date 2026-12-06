@@ -1161,9 +1161,9 @@ const SHIP_STYLES=[
 {name:'緑・金',body:'#f2ffe9',line:'#3d8a4f',canopy:'#b9e6a3',core:'#e08a00',glow:'#a5e8b0'},
 {name:'黒・赤',body:'#1c1c26',line:'#e33a5c',canopy:'#7a2438',core:'#ffe27a',glow:'#ff7a8a'},
 {name:'水・白',body:'#eafcff',line:'#2f8fc2',canopy:'#a3ddf2',core:'#e33a5c',glow:'#9ae2ff'}];
-const slotDef=()=>({dur:6,cost:100});
+const slotDef=()=>({dur:360,cost:100});
 let CHARS=[],CHFULL={},CURID=null,CHNAME='マイキャラクター',CHSHIP={style:0,img:null},CHSLOTS=[slotDef(),slotDef(),slotDef(),slotDef(),slotDef()],CHLOADED=false,CHDIRTY=false,CHSAVING=false,CHSAVEQ=false,CHTM=0,VSMODE='pvp',VSELCHAR=null,CPUSELCHAR=null;
-function chSlotsNorm(s){const o=[];for(let i=0;i<5;i++){const q=(Array.isArray(s)&&s[i])||{};o.push({dur:Math.min(30,Math.max(1,+q.dur||6)),cost:Math.min(500,Math.max(0,q.cost===undefined?100:+q.cost||0))})}return o}
+function chSlotsNorm(s){const o=[];for(let i=0;i<5;i++){const q=(Array.isArray(s)&&s[i])||{};let d=+q.dur;if(!(d>0))d=360;else if(d<60)d*=60;o.push({dur:Math.min(1800,Math.max(60,Math.round(d))),cost:Math.min(500,Math.max(0,q.cost===undefined?100:+q.cost||0))})}return o}
 function chShipNorm(s){s=s||{};return{style:Math.min(SHIP_STYLES.length-1,Math.max(0,+s.style||0)),img:null}}
 // ランタイム用キャラクター: {id,name,ship:{style,img},slots,phases[5]}
 function chPhasesNorm(ph){const o=(Array.isArray(ph)?ph:[]).map(p=>np(Object.assign({},p,{mst:nSt(p.mst),em:(p.em||[]).map(e=>ne(Object.assign({},e,{sst:nSt(e.sst)})))})));while(o.length<5)o.push(vsCl(o[o.length-1]||np()));return o.slice(0,5)}
@@ -1190,8 +1190,8 @@ el.innerHTML=`<div class="row"><button data-go="menu">←</button><b>つくる(�
 <div class="card"><b>自機グラフィック</b>
 <div class="row"><label>色・形 <select id="chstyle" aria-label="自機グラフィック">${SHIP_STYLES.map((s,i)=>`<option value="${i}"${i==CHSHIP.style?' selected':''}>${s.name}</option>`).join('')}</select></label><span class="sw" id="chsw" style="background:${SHIP_STYLES[CHSHIP.style].body};border:2px solid ${SHIP_STYLES[CHSHIP.style].line};width:22px;height:22px;display:inline-block;border-radius:50%"></span></div>
 <div class="row"><label>画像を使う <input type="file" id="chimg" accept="image/*" aria-label="自機画像"></label>${CHSHIP.img?`<img src="${esc(CHSHIP.img)}" alt="自機画像" style="height:40px"><button id="chimgdel">画像を外す</button>`:'<span class="hint">画像を選ぶと、対戦ではその画像が自機になります</span>'}</div></div>
-<div class="card"><b>弾幕の発射時間と消費霊力</b><div class="hint">発動すると消費霊力を払い、発射時間だけ撃って終わります（撃ち終わっても、すでに画面に出た弾は消えずにそのまま飛び続けます）。発射終了から3秒は同じ弾幕を再発動できません。霊力は最大500カウント(5)、時間で+30/秒、グレイズで+5/回たまります。開始時は200カウントです。</div>
-${CHSLOTS.map((s,i)=>`<div class="row"><span style="flex:1;min-width:140px">${phN(i)}</span><label>発射時間 <input type="number" min="1" max="30" step="0.5" value="${s.dur}" data-slot="${i}" data-sk="dur" aria-label="弾幕${i+1}の発射時間(秒)"> 秒</label><label>消費霊力 <input type="number" min="0" max="500" step="5" value="${s.cost}" data-slot="${i}" data-sk="cost" aria-label="弾幕${i+1}の消費霊力(カウント)"> カウント</label></div>`).join('')}</div>`;
+<div class="card"><b>弾幕の発射時間と消費霊力</b><div class="hint">発動すると消費霊力を払い、発射時間だけ撃って終わります（撃ち終わっても、すでに画面に出た弾は消えずにそのまま飛び続けます）。発射時間はフレーム単位で設定します(60f=1秒)。発射終了から3秒は同じ弾幕を再発動できません。霊力は最大500カウント(5)、時間で+30/秒、グレイズで+5/回たまります。開始時は200カウントです。</div>
+${CHSLOTS.map((s,i)=>`<div class="row"><span style="flex:1;min-width:140px">${phN(i)}</span><label>発射時間 <input type="number" min="60" max="1800" step="30" value="${s.dur}" data-slot="${i}" data-sk="dur" aria-label="弾幕${i+1}の発射時間(フレーム)"> f</label><label>消費霊力 <input type="number" min="0" max="500" step="5" value="${s.cost}" data-slot="${i}" data-sk="cost" aria-label="弾幕${i+1}の消費霊力(カウント)"> カウント</label></div>`).join('')}</div>`;
 const selEl=$('#chsel');if(selEl)selEl.onchange=async()=>{try{if(CHDIRTY)await tfSave();await tfLoadChar(selEl.value);CHLOADED=true;rCharBar();rEdit()}catch(e){chStatus('読み込めませんでした:'+((e&&e.message)||e))}};
 const nm=$('#chname');if(nm)nm.addEventListener('input',()=>{CHNAME=nm.value;charDirty()});
 const nw=$('#chnew');if(nw)nw.onclick=async()=>{if(CHDIRTY)await tfSave();CURID=null;CHNAME='新しいキャラクター';CHSHIP={style:0,img:null};CHSLOTS=[slotDef(),slotDef(),slotDef(),slotDef(),slotDef()];applyP({phases:[np()]});CHDIRTY=true;await tfSave();rCharBar();rEdit()};
@@ -1199,7 +1199,7 @@ const del=$('#chdel');if(del)del.onclick=async()=>{const db=tfDB();if(!db||!CURI
 const sty=$('#chstyle');if(sty)sty.onchange=()=>{CHSHIP.style=+sty.value;charDirty();rCharBar()};
 const im=$('#chimg');if(im)im.onchange=()=>{const f=im.files&&im.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{const gi=new Image();gi.onload=()=>{try{const k=resizeTo(gi,128,128);let u=k.toDataURL('image/webp',.85);if(!u.startsWith('data:image/webp'))u=k.toDataURL('image/png');CHSHIP.img=u;charDirty();rCharBar()}catch(e){chStatus('画像を読み込めませんでした')}};gi.src=fr.result};fr.readAsDataURL(f)};
 const imd=$('#chimgdel');if(imd)imd.onclick=()=>{CHSHIP.img=null;charDirty();rCharBar()};
-el.querySelectorAll('[data-slot]').forEach(inp=>inp.addEventListener('input',()=>{const s=CHSLOTS[+inp.dataset.slot];if(!s)return;if(inp.dataset.sk=='dur')s.dur=Math.min(30,Math.max(1,parseFloat(inp.value)||6));else s.cost=Math.min(500,Math.max(0,parseFloat(inp.value)||0));charDirty()}))}
+el.querySelectorAll('[data-slot]').forEach(inp=>inp.addEventListener('input',()=>{const s=CHSLOTS[+inp.dataset.slot];if(!s)return;if(inp.dataset.sk=='dur')s.dur=Math.min(1800,Math.max(60,Math.round(parseFloat(inp.value)||360)));else s.cost=Math.min(500,Math.max(0,parseFloat(inp.value)||0));charDirty()}))}
 
 // ===== たいせん/れんしゅう:ロビー =====
 let LOB=null,LOBIV=0;
@@ -1246,7 +1246,7 @@ let V=null,VRAF=0,VLAST=0,VACC=0,VPIV=0;
 function vsG(){return {ph:0,only:1,vs:1,pv:0,bl:[],sh:[],px:192,py:400,lives:9999,miss:0,inv:0,slow:false,f:0,opt:1,hm:false,st:'run',graze:0}}
 function withSim(g,phases,fn){const sG=G,sP=P,sC=c;G=g;P={phases};c=vcx;try{fn()}finally{G=sG;P=sP;c=sC}}
 function vSide(ch){return{ch,spirit:200,insts:[],cd:[0,0,0,0,0]}}
-function vBattleChar(ch){const b=chUnpack(chPack(ch));b.phases.forEach((p,i)=>{p.time=b.slots[i].dur;p.mv='st'});return b}
+function vBattleChar(ch){const b=chUnpack(chPack(ch));b.phases.forEach((p,i)=>{p.time=b.slots[i].dur/60;p.mv='st'});return b}
 function vShipImg(ch){if(!ch.ship.img)return null;const im=new Image();im.src=ch.ship.img;return im}
 function vStart(mode,myCh,oppCh,net){vStop();auInit();
 const myB=vBattleChar(myCh),oppB=vBattleChar(oppCh);
@@ -1343,7 +1343,7 @@ function vLoop(t){if(!V)return;if(V.paused){VLAST=t;VACC=0;vDraw();VRAF=requestA
 function vActBar(){const el=$('#vsel');if(!el||!V)return;el.innerHTML=V.my.ch.phases.map((p,i)=>`<button type="button" class="vselb" data-vselb="${i}" aria-label="弾幕${i+1} ${esc(p.name||'')}を発動"><span class="vn">${i+1}. ${esc(p.name||('弾幕'+(i+1)))}</span><span class="vst"></span></button>`).join('');el.querySelectorAll('[data-vselb]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();vPick(+b.dataset.vselb)});b.onclick=()=>vPick(+b.dataset.vselb)});V._bb=null;vBarUI()}
 function vBarUI(){if(!V)return;const el=$('#vsel');if(!el)return;(V._bb||(V._bb=el.querySelectorAll('[data-vselb]'))).forEach(b=>{const i=+b.dataset.vselb,st=b.querySelector('.vst');if(!st)return;const S=V.my,act=S.insts.find(q=>q.idx==i&&!q.spent);let cls='',txt='';
 if(V.over||V.cd>0){txt='消費 '+S.ch.slots[i].cost;cls='off'}
-else if(act){const rem=Math.max(0,S.ch.slots[i].dur-act.g.t/60);txt='発射中 '+rem.toFixed(1)+'秒';cls='firing'}
+else if(act){const rem=Math.max(0,Math.round(S.ch.slots[i].dur-act.g.t));txt='発射中 あと'+rem+'f';cls='firing'}
 else if(S.cd[i]>0){txt='クールタイム '+(S.cd[i]/60).toFixed(1)+'秒';cls='cd'}
 else if(S.spirit<S.ch.slots[i].cost){txt='霊力不足(消費 '+S.ch.slots[i].cost+')';cls='poor'}
 else txt='消費 '+S.ch.slots[i].cost;
