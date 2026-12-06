@@ -243,6 +243,7 @@ deleteCharacter:function(id){var o=load();delete o[id];saveAll(o);return Promise
 window.__vsNet = (function () {
   var PREFIX = "touhou-taisen-v1-";
   var S = null; // session
+  var onAny = null; // push handler: called immediately for every incoming message
   function lib() {
     return typeof Peer !== "undefined" ? Peer : null;
   }
@@ -313,6 +314,9 @@ window.__vsNet = (function () {
       } else if (d.t === "state") {
         if (S.role === "host") S.guestState = d.state; else S.hostState = d.state;
       }
+      // Push delivery: notify the game the moment a message arrives,
+      // instead of making it wait for the next getRoom() poll.
+      if (onAny) { try { onAny(d); } catch (e) {} }
     });
     conn.on("close", function () { if (S) S.closed = true; });
     conn.on("error", function (e) { if (S) S.lastError = e; });
@@ -440,6 +444,7 @@ window.__vsNet = (function () {
     joinRoom: joinRoom,
     getRoom: getRoom,
     updateRoom: updateRoom,
+    setHandler: function (fn) { onAny = fn || null; },
   };
 })();
 })();
@@ -1243,7 +1248,7 @@ async function vsReady(){const net=vsNet();if(!net||!LOB)return;try{await net.up
 function rRoom(){const el=$('#vroom');if(!el)return;if(!LOB){el.innerHTML='';return}
 el.innerHTML=`<div class="row"><span>部屋コード:<b style="font-size:20px;letter-spacing:.2em">${LOB.code}</b>(${LOB.role=='host'?'ホスト':'ゲスト'})</span></div><div class="row"><button class="p" id="vrdy">じゅんびOK</button><button id="vleave">部屋を出る</button></div><div class="hint" id="vstat">${LOB.stat||''}</div>`;
 $('#vrdy').onclick=vsReady;$('#vleave').onclick=()=>{lobStop();LOB=null;rRoom();vmsg('部屋を出ました')}}
-function lobStart(){lobStop();LOBIV=setInterval(lobPoll,900);lobPoll()}
+function lobStart(){lobStop();const net=vsNet();if(net&&net.setHandler)net.setHandler(()=>{lobPoll()});LOBIV=setInterval(lobPoll,300);lobPoll()}
 function lobStop(){if(LOBIV){clearInterval(LOBIV);LOBIV=0}}
 async function lobPoll(){const net=vsNet();if(!net||!LOB||V)return;try{const r=await net.getRoom(LOB.code);if(!r.found){LOB.stat='部屋が見つかりません';const st=$('#vstat');if(st)st.textContent=LOB.stat;return}
 if(LOB.role=='host'){if(r.guestJoined&&!LOB.guestCh){try{LOB.guestCh=chUnpack(r.guestPatterns)}catch(e){}LOB.stat='相手が入りました。「じゅんびOK」を押してください'}
@@ -1268,7 +1273,7 @@ function vBattleChar(ch){const b=chUnpack(chPack(ch));b.phases.forEach((p,i)=>{p
 function vShipImg(ch){if(!ch.ship.img)return null;const im=new Image();im.src=ch.ship.img;return im}
 function vStart(mode,myCh,oppCh,net){vStop();auInit();
 const myB=vBattleChar(myCh),oppB=vBattleChar(oppCh);
-V={mode,net:net||null,t:0,over:0,paused:0,result:'',cd:150,fx:[],oppX:192,oppY:84,oppTX:192,oppTY:84,oppLives:5,oppDone:0,oppSpirit:200,oppBlink:0,aiT:0,aiTX:192,aiTY:84,aiActT:200,sendN:0,evSeq:0,evLog:[],oppEvSeq:0,barT:0};
+V={mode,net:net||null,t:0,over:0,paused:0,result:'',cd:150,fx:[],oppX:192,oppY:84,oppTX:192,oppTY:84,oppLives:5,oppDone:0,oppSpirit:200,oppBlink:0,aiT:0,aiTX:192,aiTY:84,aiActT:200,sendN:0,evSeq:0,evLog:[],oppEvSeq:0,barT:0,oppVX:0,oppVY:0,oppRecvT:0,oppRawX:192,oppRawY:84,oppFrame:0,pendEv:[],_lastStateStr:null};
 V.my=vSide(myB);V.opp=vSide(oppB);
 V.myImg=vShipImg(myB);V.oppImg=vShipImg(oppB);
 const emptyPh=np({em:[],time:99999,mv:'st'});V.gPh=emptyPh;
@@ -1280,12 +1285,18 @@ vActBar();vSpiritUI(true);
 if(mode=='net')vPollStart();
 $('#vpause').textContent='一時停止';
 VLAST=performance.now();VACC=0;VRAF=requestAnimationFrame(vLoop)}
-function vActivate(side,idx,force){if(!V||V.over||V.cd>0)return false;const S=side==0?V.my:V.opp;if(S.insts.some(q=>q.idx==idx&&!q.spent))return false;if(S.cd[idx]>0)return false;const cost=S.ch.slots[idx].cost;if(!force&&S.spirit<cost)return false;if(!force)S.spirit-=cost;
+function vActivate(side,idx,force,ff){if(!V||V.over||V.cd>0)return false;const S=side==0?V.my:V.opp;if(S.insts.some(q=>q.idx==idx&&!q.spent))return false;if(S.cd[idx]>0)return false;const cost=S.ch.slots[idx].cost;if(!force&&S.spirit<cost)return false;if(!force)S.spirit-=cost;
 const g=vsG();g.pv=side==0?1:0;const ph=S.ch.phases[idx];
 withSim(g,[ph],()=>{sp();g.st='run';g.w=0});
 if(side==0){g.px=384-V.oppX;g.py=448-V.oppY}else{g.px=V.gA.px;g.py=V.gA.py;g.inv=V.gA.inv}
-S.insts.push({idx,g,ph,lg:0,lm:g.miss});
-if(side==0){V.evSeq++;V.evLog.push([V.evSeq,idx]);if(V.evLog.length>10)V.evLog.shift();if(V.mode=='net')vSend()}
+const ins={idx,g,ph,lg:0,lm:g.miss};S.insts.push(ins);
+// ネットワーク遅延で相手の発動が遅れて届いた分、その弾幕だけを早送りして
+// 相手側の進行に追いつかせる(同期ズレの巻き戻し)。早送り中は無敵にして
+// 巻き戻し弾で理不尽に被弾しないようにし、グレイズ/ミスは取り込まない。
+if(ff>0&&side==1){const n=Math.min(90,ff|0),sk=keys;keys={};g.inv=99999;try{if(AU.g)AU.g.gain.value=0}catch(e){}
+for(let i=0;i<n;i++){ph.ex=V.oppX-192;ph.ey=V.oppY-224;g.px=V.gA.px;g.py=V.gA.py;withSim(g,[ph],()=>step())}
+try{auVol()}catch(e){}g.inv=V.gA.inv;ins.lg=g.graze||0;ins.lm=g.miss;keys=sk}
+if(side==0){V.evSeq++;V.evLog.push([V.evSeq,idx,V.t]);if(V.evLog.length>10)V.evLog.shift();if(V.mode=='net')vSend()}
 return true}
 function vPick(i){if(!V||V.over||V.paused)return;if(!vActivate(0,i))se('none')}
 function vAI(){V.aiT--;let tx=V.aiTX,ty=V.aiTY;
@@ -1305,22 +1316,41 @@ if(g.st=='gap'&&!ins.spent){ins.spent=1;S.cd[ins.idx]=180}
 if(g.st=='gap'&&g.bl.length)g.w=Math.max(g.w,2);else if(g.st=='gap'||g.st=='clear'||g.st=='over')done.push(ins)}
 if(done.length)S.insts=S.insts.filter(q=>!done.includes(q))}
 function vStep(){if(!V||V.over)return;V.fx=V.fx.filter(f=>++f.t<20);if(V.oppBlink>0)V.oppBlink--;
-if(V.cd>0){V.cd--;return}
+if(V.cd>0){V.cd--;if(V.cd==0&&V.pendEv.length){const q=V.pendEv;V.pendEv=[];for(const p of q){const extra=Math.round((performance.now()-p.at)/16.667);vActivate(1,p.idx,true,Math.min(90,p.ff+extra))}}return}
 V.t++;
 for(const S of[V.my,V.opp]){S.spirit=Math.min(500,S.spirit+30/60);for(let i=0;i<5;i++)if(S.cd[i]>0)S.cd[i]--}
 if(V.mode=='cpu')vAI();
-V.oppX+=(V.oppTX-V.oppX)*(V.mode=='cpu'?.07:.3);V.oppY+=(V.oppTY-V.oppY)*(V.mode=='cpu'?.07:.3);
+if(V.mode=='cpu'){V.oppX+=(V.oppTX-V.oppX)*.07;V.oppY+=(V.oppTY-V.oppY)*.07}
+else{ // 相手位置: 最新受信位置+速度で外挿した予測点へ、時間ベースで滑らかに追随
+let tx=V.oppTX,ty=V.oppTY;
+if(V.oppRecvT){const age=Math.min(150,performance.now()-V.oppRecvT);tx+=V.oppVX*age;ty+=V.oppVY*age}
+tx=Math.min(376,Math.max(8,tx));ty=Math.min(212,Math.max(8,ty));
+const k=1-Math.exp(-16.667/60);V.oppX+=(tx-V.oppX)*k;V.oppY+=(ty-V.oppY)*k}
 const eph=V.gPh;withSim(V.gA,[eph],()=>step());
 V.gA.px=Math.min(376,Math.max(8,V.gA.px));V.gA.py=Math.min(440,Math.max(236,V.gA.py));
 vStepSide(V.opp,1);vStepSide(V.my,0);
-if(V.mode=='net'){if(++V.sendN>=12){V.sendN=0;vSend()}}
+if(V.mode=='net'){if(++V.sendN>=2){V.sendN=0;vSend()}}
 const myL=V.gA.lives,opL=V.mode=='cpu'?V.oppLives:V.oppLives;
 if(myL<=0)vEnd(opL<=0?'draw':'lose');else if(opL<=0||V.oppDone)vEnd('win');else if(V.t>=5940)vEnd(myL>opL?'win':myL<opL?'lose':'draw')}
 function vEnd(r){if(!V||V.over)return;V.over=1;V.result=r;if(V.mode=='net')vSend();se(r=='win'?'break':'hit');vActBar()}
-function vSend(){const net=vsNet();if(!net||!V||!V.net)return;const st=JSON.stringify({x:Math.round(V.gA.px),y:Math.round(V.gA.py),lives:V.gA.lives,miss:V.gA.miss,sp:Math.floor(V.my.spirit),ev:V.evLog,done:V.over?1:0});net.updateRoom({code:V.net.code,role:V.net.role,state:st}).catch(()=>{})}
-function vPollStart(){vPollStop();VPIV=setInterval(async()=>{const net=vsNet();if(!net||!V||!V.net)return;try{const r=await net.getRoom(V.net.code);if(!r.found)return;const s=V.net.role=='host'?r.guestState:r.hostState;if(s){const o=JSON.parse(s);if(typeof o.x=='number'){V.oppTX=o.x;V.oppTY=448-o.y}if(typeof o.lives=='number')V.oppLives=o.lives;if(typeof o.sp=='number')V.oppSpirit=o.sp;if(Array.isArray(o.ev))for(const e of o.ev){if(Array.isArray(e)&&e[0]>V.oppEvSeq){V.oppEvSeq=e[0];vActivate(1,e[1],true)}}if(o.done)V.oppDone=1}}catch(e){}},250)}
+function vSend(){const net=vsNet();if(!net||!V||!V.net)return;const st=JSON.stringify({x:Math.round(V.gA.px),y:Math.round(V.gA.py),lives:V.gA.lives,miss:V.gA.miss,sp:Math.floor(V.my.spirit),ev:V.evLog,done:V.over?1:0,f:V.t});net.updateRoom({code:V.net.code,role:V.net.role,state:st}).catch(()=>{})}
+function vApplyState(s){if(!V||!s||s===V._lastStateStr)return;V._lastStateStr=s;let o;try{o=JSON.parse(s)}catch(e){return}
+if(typeof o.f=='number')V.oppFrame=o.f;
+if(typeof o.x=='number'){const now=performance.now(),ny=448-o.y;
+if(V.oppRecvT){const dt=Math.max(1,now-V.oppRecvT),nvx=(o.x-V.oppRawX)/dt,nvy=(ny-V.oppRawY)/dt;V.oppVX=Math.max(-.6,Math.min(.6,V.oppVX*.5+nvx*.5));V.oppVY=Math.max(-.6,Math.min(.6,V.oppVY*.5+nvy*.5))}
+V.oppRawX=o.x;V.oppRawY=ny;V.oppTX=o.x;V.oppTY=ny;V.oppRecvT=now}
+if(typeof o.lives=='number')V.oppLives=o.lives;if(typeof o.sp=='number')V.oppSpirit=o.sp;
+if(Array.isArray(o.ev))for(const e of o.ev){if(Array.isArray(e)&&e[0]>V.oppEvSeq){V.oppEvSeq=e[0];
+// 発動イベントには相手側の発動フレーム(e[2])が入っている。相手の現在フレーム
+// (o.f)との差が、通信で遅れたぶん。そのぶん早送りして同期ズレを消す。
+const ff=(typeof o.f=='number'&&typeof e[2]=='number')?Math.max(0,Math.min(90,o.f-e[2])):0;
+if(V.cd>0)V.pendEv.push({idx:e[1],ff,at:performance.now()});else vActivate(1,e[1],true,ff)}}
+if(o.done)V.oppDone=1}
+function vPollStart(){vPollStop();const net=vsNet();if(net&&net.setHandler)net.setHandler(d=>{if(d&&d.t==='state')vApplyState(d.state)});
+// フォールバック: 万一プッシュを取りこぼしても、1秒ごとの確認で再同期する
+VPIV=setInterval(async()=>{const n2=vsNet();if(!n2||!V||!V.net)return;try{const r=await n2.getRoom(V.net.code);if(!r.found)return;vApplyState(V.net.role=='host'?r.guestState:r.hostState)}catch(e){}},1000)}
 function vPollStop(){if(VPIV){clearInterval(VPIV);VPIV=0}}
-function vStop(){try{cancelAnimationFrame(VRAF)}catch(e){}VRAF=0;vPollStop();lobStop();V=null}
+function vStop(){try{cancelAnimationFrame(VRAF)}catch(e){}VRAF=0;vPollStop();const net=vsNet();if(net&&net.setHandler)net.setHandler(null);lobStop();V=null}
 function vFit(){if(VRSZD||!vcv.width||++VFITN%30==0){const r=vcv.getBoundingClientRect(),w=Math.round(r.width*(window.devicePixelRatio||1));if(w&&vcv.width!=w){vcv.width=w;vcv.height=Math.round(w*448/384)}VRSZD=0}const k=vcv.width/384;vcx.setTransform(k,0,0,k,0,0);vcx.imageSmoothingQuality='high'}
 function vPend(g,phases,dim,flip){withSim(g,phases,()=>{const FX=v=>flip?384-v:v,FY=v=>flip?448-v:v;for(const e of G.E||[])if(e.pend&&!e.dead&&!e.pz){const tl=Math.max(1,+e.tlt||30),u=Math.min(1,Math.max(0,1-(e.pr||0)/tl)),z=e.shape=='z';c.save();c.strokeStyle=pal(e.col).L;c.globalAlpha=(.2+.55*u)*((e.pr||0)<6&&G.f%2?.45:1)*(dim||1);c.lineWidth=z?Math.max(1,(+e.sz||4)*.45):1.2;c.setLineDash([6,5]);c.beginPath();e.pend.forEach(([px,py,a],i)=>{if(flip){px=384-px;py=448-py;a+=180}const pp=e.pp&&e.pp[i];if(pp){if(pp.length>1){c.moveTo(FX(pp[0][0]),FY(pp[0][1]));for(let j=1;j<pp.length;j++)c.lineTo(FX(pp[j][0]),FY(pp[j][1]))}}else{const[p2,q2]=rayEnds(px,py,a*R,false);c.moveTo(p2[0],p2[1]);c.lineTo(q2[0],q2[1])}});c.stroke();c.restore()}})}
 // 「つくる」のプレビュー用: 発射側をボスではなく、キャラクター設定の
