@@ -180,7 +180,7 @@ button.big small{font-size:12px;font-weight:500;letter-spacing:.06em;opacity:.78
 </head>
 <body>
 <div id="menu" class="w">
-<h1>東方対戦 <small class="ver">ver.1.10</small></h1><div class="sub">自機を作って、弾幕で撃ち合う対戦ゲーム</div>
+<h1>東方対戦 <small class="ver">ver.1.11</small></h1><div class="sub">自機を作って、弾幕で撃ち合う対戦ゲーム</div>
 <button class="big p" data-go="vs">たいせん<small>保存したキャラクターで対人戦（オンライン）</small></button>
 <button class="big" data-go="cpu">れんしゅう<small>保存したキャラクターでCPU戦</small></button>
 <button class="big" data-go="edit">つくる<small>自機グラフィック・自機名・弾幕1〜5を作る（自動で保存・このブラウザ内）</small></button>
@@ -986,6 +986,20 @@ if(x1<0){x0=y0=0;x1=y1=W-1}x0=Math.max(0,x0-1);y0=Math.max(0,y0-1);x1=Math.min(W
 return SPRC[key]={cv,sx:x0,sy:y0,sw:w,sh:h,dx:(x0-W/2)/sc,dy:(y0-W/2)/sc,dw:w/sc,dh:h/sc}}
 function dimCv(o){if(o.dcv)return o.dcv;const k=document.createElement('canvas');k.width=o.cv.width;k.height=o.cv.height;const x=k.getContext('2d');x.drawImage(o.cv,0,0);x.globalCompositeOperation='source-atop';x.fillStyle='rgba(9,9,22,.65)';x.fillRect(0,0,k.width,k.height);return o.dcv=k}
 function nhitCv(o){if(o.ncv)return o.ncv;const k=document.createElement('canvas');k.width=o.cv.width;k.height=o.cv.height;const x=k.getContext('2d');x.drawImage(o.cv,0,0);x.globalCompositeOperation='source-atop';x.fillStyle='rgba(5,5,14,.6)';x.fillRect(0,0,k.width,k.height);return o.ncv=k}
+// ===== 描画優先度(弾の大きさ順) =====
+// 弾の描画順は「最終的な大きさ」で決める: 大きい弾を先に描いて後ろへ、
+// 小さい弾を後に描いて前へ出す。大きさが変わる弾は現在の大きさではなく
+// 変化し終わった最終サイズで判定する。対象は「大きさの変化(szs)」の
+// 最終値、毎フレーム拡大(szg/szl)の上限、弾幕特性変化の「変化後の
+// 大きさ・弾種」と「変化先の層」の最終サイズまで含む。大きさの指標は
+// 弾種ごとの見た目の大きさ(hrBase)を使うので、同じ大きさ設定でも
+// 特大弾のような大きな弾種は後ろ、小玉のような小さな弾種は前に来る。
+// chg=='spc'(特殊弾経由の変化)は「触れた他の弾」への変化であり、
+// その弾自身は変化しないので対象にしない。
+function finBase(e){let sz;if(e.szsA&&e.szsA.length)sz=+e.szsA[e.szsA.length-1][2];else if(e.szg){const lim=+e.szl;sz=lim>0?lim:(+e.szg>0?1e6:Math.max(.5,+e.sz||4))}else sz=+e.sz||4;if(!(sz>0))sz=4;return hrBase({shape:e.shape,sz:sz})}
+function finSzE(e,seen){if(!e)return 4;if(e.chg&&e.chg!='spc'&&(e.e2||+e.chto>0)){if(seen&&seen.has(e))return finBase(e);const sn=new Set(seen||[]);sn.add(e);if(+e.chto>0&&typeof G!=='undefined'&&G&&G.E){const tg=G.E.find(q=>q.ix===(+e.chto-1));if(tg&&tg!==e)return finSzE(tg,sn)}if(e.e2)return finSzE(e.e2,sn)}return finBase(e)}
+function finKey(b){const e=b.e;if(b._fse===e)return b._fsk;const k=finSzE(e,null);b._fse=e;b._fsk=k;return k}
+function blSort(bl){const a=bl.slice();for(const b of a)finKey(b);a.sort((x,y)=>y._fsk-x._fsk);return a}
 let DK=1,DKW=0;
 function dB(b){const e=b.e,sh=e.shape;if(sh=='l'||sh=='z'||!SHN[sh]){dBold(b);return}if(c.canvas.width!==DKW){DKW=c.canvas.width;DK=Math.max(1,+(DKW/384).toFixed(3))}const K=DK,T=DKW/384;let o=b.sp;if(!o||b.spe!==e||b.spk!==K||b.spsz!==+e.sz||e.col==12||e.col==112){o=b.sp=spr(sh,e.col,+e.sz||4,K);b.spe=e;b.spk=K;b.spsz=+e.sz}let a=sh=='x'?b.t*.08:sh=='i'?b.t*.12:sh=='p'?b.t*.07:sh=='c'?b.t*.05:ROT0.has(sh)?0:b.a;const bx=FLIP?384-b.x:b.x,by=FLIP?448-b.y:b.y;if(FLIP)a+=PI;const cv2=e.nhit==1?nhitCv(o):DIML<1?dimCv(o):o.cv;if(a){const co=Math.cos(a)*T,si=Math.sin(a)*T;c.setTransform(co,si,-si,co,bx*T,by*T)}else c.setTransform(T,0,0,T,bx*T,by*T);c.drawImage(cv2,o.sx,o.sy,o.sw,o.sh,o.dx,o.dy,o.dw,o.dh);c.setTransform(T,0,0,T,0,0)}
 function dBold(b){const e=b.e,r=+e.sz||4,{C,D,L,W}=pal(e.col),sh=e.shape,bx=FLIP?384-b.x:b.x,by=FLIP?448-b.y:b.y,ba=FLIP?b.a+PI:b.a,DM=DIML*(e.nhit==1?.45:1),FX=v=>FLIP?384-v:v,FY=v=>FLIP?448-v:v;
@@ -1196,7 +1210,7 @@ for(const e of G.E||[])if(e.pend&&!e.dead&&!e.pz){const tl=Math.max(1,+e.tlt||30
 let cn=0;for(const b of G.bl){const e=b.e;if(!b.cw||e.chtl!=1||!e.e2||cn>=120)continue;const ps=cwPaths(b);if(!ps||!ps.length)continue;cn++;c.save();c.strokeStyle=pal(e.e2.col).L;c.globalAlpha=.55;c.lineWidth=1.2;c.setLineDash([4,4]);c.beginPath();for(const pp of ps)if(pp.length>1){c.moveTo(pp[0][0],pp[0][1]);for(let j=1;j<pp.length;j++)c.lineTo(pp[j][0],pp[j][1])}c.stroke();c.restore()}
 for(const e of G.E||[])if(e.en==1&&e.on&&!e.dead){const o=srcPos(e,G.bx,G.by),r=+e.esz||14,{C,L}=pal(e.col),hp=Math.max(0,e.ehp)/Math.max(1,e.ehp0);c.save();c.translate(o.x,o.y);if(e.eg==1&&bossImg){const w=r*2.6,h=w*bossImg.height/bossImg.width;dI(c,-w/2,-h/2,w,h)}else{c.fillStyle=C;c.globalAlpha=.28;circ(0,0,r+4);c.globalAlpha=1;c.strokeStyle=C;c.lineWidth=2;ring(r);c.fillStyle=L;circ(0,0,r*.55);c.fillStyle='#fff';circ(0,0,r*.25)}c.strokeStyle=L;c.lineWidth=3;c.beginPath();c.arc(0,0,r+5,-PI/2,-PI/2+2*PI*hp);c.stroke();c.restore()}
 for(const f of G.fx||[]){const k=f.t/24;c.save();c.globalAlpha=1-k;c.strokeStyle=pal(f.c).C;c.lineWidth=3;c.beginPath();c.arc(f.x,f.y,6+k*40,0,7);c.stroke();c.restore()}
-for(const e of G.E||[])if(e._chg)dMist(e._chg.u);for(const b of G.bl)if(b.e.nhit==1)dB(b);for(const b of G.bl)if(b.e.nhit!=1)dB(b);for(const b of G.bl)if(b.e.nhit!=1&&b.e.glow==1&&b.e.shape!='z'){c.save();c.globalCompositeOperation='lighter';c.globalAlpha=.9;dB(b);c.restore()}
+for(const e of G.E||[])if(e._chg)dMist(e._chg.u);const sbl=blSort(G.bl);for(const b of sbl)if(b.e.nhit==1)dB(b);for(const b of sbl)if(b.e.nhit!=1)dB(b);for(const b of sbl)if(b.e.nhit!=1&&b.e.glow==1&&b.e.shape!='z'){c.save();c.globalCompositeOperation='lighter';c.globalAlpha=.9;dB(b);c.restore()}
 for(const p of G.pt||[]){const u=1-p.t/p.ml;c.save();c.globalCompositeOperation='lighter';c.globalAlpha=Math.max(0,u);c.translate(p.x,p.y);c.fillStyle=p.c;if(p.k){c.rotate(p.t*.3);c.fillRect(-3*u-.5,-.8,6*u+1,1.6);c.fillRect(-.8,-3*u-.5,1.6,6*u+1)}else{c.beginPath();c.arc(0,0,1.1+1.6*u,0,7);c.fill()}c.restore()}if(G.grid)dHit();
 if(!(G.inv>0&&G.f%6<3)){const foc=G.slow||keys.Shift;c.save();c.translate(G.px,G.py);c.globalAlpha=.32;c.fillStyle='#86c5ff';circ(0,0,12);c.globalAlpha=1;
 c.beginPath();c.moveTo(0,-10);c.lineTo(3.6,1);c.lineTo(10,6.5);c.lineTo(4.2,5);c.lineTo(2.6,9.5);c.lineTo(-2.6,9.5);c.lineTo(-4.2,5);c.lineTo(-10,6.5);c.lineTo(-3.6,1);c.closePath();c.fillStyle='#eef4ff';c.fill();c.lineWidth=1.2;c.strokeStyle='#5b7fd6';c.stroke();
@@ -1550,15 +1564,20 @@ for(const ins of V.opp.insts){vPend(ins.g,[ins.ph]);vWarnFx(ins.g,[ins.ph]);vEnm
 // 自分の弾幕の予告線(通常予告・範囲予告・変化予告)は対戦画面では描かない
 // (溜めのモヤとエネミー表示は予告線ではないので残す)。相手の予告線は従来どおり表示。
 for(const ins of V.my.insts){FLIP=1;try{vWarnFx(ins.g,[ins.ph],.6,1,1);vEnm(ins.g,[ins.ph],.85,1)}finally{FLIP=0}}
-// 当たり判定無しの弾は、弾幕(インスタンス)や自他をまたいで常に一番下に描く。
-// インスタンスごとに「判定無し→通常弾」と描くと、後から発動した弾幕の
-// 判定無し弾が、先に出ていた別弾幕・相手側の通常弾の上に描かれて隠してしまう。
-// そのため、まず両サイド全インスタンスの判定無し弾だけを描き、
-// そのあとで両サイド全インスタンスの通常弾を描く(発生順によらず通常弾が常に見える)。
-for(const ins of V.opp.insts)withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)if(b.e.nhit==1)dB(b)});
-for(const ins of V.my.insts){FLIP=1;try{x.save();x.globalAlpha=.15;DIML=.15;withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)if(b.e.nhit==1)dB(b)});x.restore()}finally{DIML=1;FLIP=0}}
-for(const ins of V.opp.insts)withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)if(b.e.nhit!=1)dB(b)});
-for(const ins of V.my.insts){FLIP=1;try{x.save();x.globalAlpha=.15;DIML=.15;withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)if(b.e.nhit!=1)dB(b)});x.restore()}finally{DIML=1;FLIP=0}}
+// 描画優先度: まず当たり判定無しの弾を両サイド全インスタンス分まとめて
+// 一番下に描き、その上に通常弾を描く(判定無し弾が、先に出ていた通常弾を
+// 隠してしまわないための従来仕様)。判定無し同士・通常弾同士の中では、
+// 弾の最終的な大きさ順に描く: 大きい弾から先に描いて後ろへ、小さい弾を
+// 後に描いて前へ出す。両サイド・全インスタンスを混ぜて大きさで並べる
+// ので、後から発動した弾幕の弾でも、発生順ではなく大きさでレイヤーが
+// 決まる(大きさが変わる弾は最終サイズで判定: finKey 参照)。
+const vAll=[];
+for(const ins of V.opp.insts)withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)vAll.push({b,ins,my:0,k:finKey(b)})});
+for(const ins of V.my.insts)withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)vAll.push({b,ins,my:1,k:finKey(b)})});
+vAll.sort((p,q)=>q.k-p.k);
+const vDrawB=en=>{if(en.my){FLIP=1;try{x.save();x.globalAlpha=.15;DIML=.15;withSim(en.ins.g,[en.ins.ph],()=>dB(en.b));x.restore()}finally{DIML=1;FLIP=0}}else withSim(en.ins.g,[en.ins.ph],()=>dB(en.b))};
+for(const en of vAll)if(en.b.e.nhit==1)vDrawB(en);
+for(const en of vAll)if(en.b.e.nhit!=1)vDrawB(en);
 for(const f of V.fx){const k=f.t/20;x.save();x.globalAlpha=1-k;x.strokeStyle='#c9a0ff';x.lineWidth=3;x.beginPath();x.arc(f.x,f.y,8+k*92,0,7);x.stroke();x.restore()}
 for(const f of V.hfx||[]){const k=f.t/30;x.save();x.globalCompositeOperation='lighter';x.globalAlpha=(1-k)*(1-k)*.22;x.fillStyle='#ff2a3c';x.fillRect(0,0,384,448);x.globalAlpha=1-k;x.beginPath();x.arc(f.x,f.y,6+k*94,0,7);x.strokeStyle='#ff5f6e';x.lineWidth=4*(1-k)+1;x.stroke();x.globalAlpha=(1-k)*.85;x.beginPath();x.arc(f.x,f.y,4+k*40,0,7);x.strokeStyle='#fff';x.lineWidth=2;x.stroke();x.globalAlpha=(1-k)*(1-k)*.35;x.fillStyle='#ff8090';x.beginPath();x.arc(f.x,f.y,10+k*30,0,7);x.fill();x.restore()}
 if(!(V.oppBlink>0&&V.t%6<3))vShip(V.oppX,V.oppY,SHIP_STYLES[V.opp.ch.ship.style],V.oppImg,true,SHIP_STYLES[V.opp.ch.ship.style].glow);
