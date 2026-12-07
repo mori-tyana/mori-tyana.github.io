@@ -1466,10 +1466,20 @@ x.fillStyle='#0b0a1a';x.fillRect(0,0,384,448);
 withSim(V.gBg,V.opp.ch.phases,()=>{V.gBg.f=V.t;dStars(V.t);const bg=(V.opp.insts[0]&&V.opp.insts[0].ph.bg)||(V.my.insts[0]&&V.my.insts[0].ph.bg);if(bg)drawBg(bg)});
 x.fillStyle='rgba(3,1,12,.30)';x.fillRect(0,0,384,448);
 x.save();x.strokeStyle='rgba(160,140,255,.35)';x.setLineDash([6,6]);x.beginPath();x.moveTo(0,224);x.lineTo(384,224);x.stroke();x.restore();
-for(const ins of V.opp.insts){vPend(ins.g,[ins.ph]);vWarnFx(ins.g,[ins.ph]);vEnm(ins.g,[ins.ph],1,0);withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)if(b.e.nhit==1)dB(b);for(const b of ins.g.bl)if(b.e.nhit!=1)dB(b)})}
+// 予告線・溜め・エネミー表示は全弾より下に描く(通常プレイの draw() と同じ順序)。
+for(const ins of V.opp.insts){vPend(ins.g,[ins.ph]);vWarnFx(ins.g,[ins.ph]);vEnm(ins.g,[ins.ph],1,0)}
 // 自分の弾幕の予告線(通常予告・範囲予告・変化予告)は対戦画面では描かない
 // (溜めのモヤとエネミー表示は予告線ではないので残す)。相手の予告線は従来どおり表示。
-for(const ins of V.my.insts){FLIP=1;try{vWarnFx(ins.g,[ins.ph],.6,1,1);vEnm(ins.g,[ins.ph],.85,1);x.save();x.globalAlpha=.15;DIML=.15;withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)if(b.e.nhit==1)dB(b);for(const b of ins.g.bl)if(b.e.nhit!=1)dB(b)});x.restore()}finally{DIML=1;FLIP=0}}
+for(const ins of V.my.insts){FLIP=1;try{vWarnFx(ins.g,[ins.ph],.6,1,1);vEnm(ins.g,[ins.ph],.85,1)}finally{FLIP=0}}
+// 当たり判定無しの弾は、弾幕(インスタンス)や自他をまたいで常に一番下に描く。
+// インスタンスごとに「判定無し→通常弾」と描くと、後から発動した弾幕の
+// 判定無し弾が、先に出ていた別弾幕・相手側の通常弾の上に描かれて隠してしまう。
+// そのため、まず両サイド全インスタンスの判定無し弾だけを描き、
+// そのあとで両サイド全インスタンスの通常弾を描く(発生順によらず通常弾が常に見える)。
+for(const ins of V.opp.insts)withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)if(b.e.nhit==1)dB(b)});
+for(const ins of V.my.insts){FLIP=1;try{x.save();x.globalAlpha=.15;DIML=.15;withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)if(b.e.nhit==1)dB(b)});x.restore()}finally{DIML=1;FLIP=0}}
+for(const ins of V.opp.insts)withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)if(b.e.nhit!=1)dB(b)});
+for(const ins of V.my.insts){FLIP=1;try{x.save();x.globalAlpha=.15;DIML=.15;withSim(ins.g,[ins.ph],()=>{for(const b of ins.g.bl)if(b.e.nhit!=1)dB(b)});x.restore()}finally{DIML=1;FLIP=0}}
 for(const f of V.fx){const k=f.t/20;x.save();x.globalAlpha=1-k;x.strokeStyle='#c9a0ff';x.lineWidth=3;x.beginPath();x.arc(f.x,f.y,6+k*34,0,7);x.stroke();x.restore()}
 if(!(V.oppBlink>0&&V.t%6<3))vShip(V.oppX,V.oppY,SHIP_STYLES[V.opp.ch.ship.style],V.oppImg,true,SHIP_STYLES[V.opp.ch.ship.style].glow);
 if(!(V.gA.inv>0&&V.gA.f%6<3))vShip(V.gA.px,V.gA.py,SHIP_STYLES[V.my.ch.ship.style],V.myImg,false,SHIP_STYLES[V.my.ch.ship.style].glow);
