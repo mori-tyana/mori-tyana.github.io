@@ -180,7 +180,7 @@ button.big small{font-size:12px;font-weight:500;letter-spacing:.06em;opacity:.78
 </head>
 <body>
 <div id="menu" class="w">
-<h1>東方対戦 <small class="ver">ver.1.07</small></h1><div class="sub">自機を作って、弾幕で撃ち合う対戦ゲーム</div>
+<h1>東方対戦 <small class="ver">ver.1.08</small></h1><div class="sub">自機を作って、弾幕で撃ち合う対戦ゲーム</div>
 <button class="big p" data-go="vs">たいせん<small>保存したキャラクターで対人戦（オンライン）</small></button>
 <button class="big" data-go="cpu">れんしゅう<small>保存したキャラクターでCPU戦</small></button>
 <button class="big" data-go="edit">つくる<small>自機グラフィック・自機名・弾幕1〜5を作る（自動で保存・このブラウザ内）</small></button>
@@ -1327,8 +1327,9 @@ const imf=$('#chimpfile');if(imf)imf.onchange=()=>{const f=imf.files&&imf.files[
 const shb=$('#chsharebtn');if(shb)shb.onclick=async()=>{const sm=t=>{const m2=$('#chsharemsg');if(m2)m2.textContent=t;else chSyncMsg(t)};const db=tfDB();if(!db){sm('この環境では作れません');return}try{if(CHDIRTY)await tfSave();const r=await db.listCharacters();const chars=[];for(const cc of (r.characters||[])){const rec=await db.loadCharacter(cc.id);if(rec.found)chars.push({name:rec.name,data:rec.data,img:rec.img||null})}if(!chars.length){sm('保存済みキャラクターがありません');return}const bl=new Blob([JSON.stringify({v:1,chars},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='shared-chars.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},400);sm(chars.length+'人のキャラクターの共有ファイル(shared-chars.json)を作りました。GitHubリポジトリの index.html と同じ場所に置いてください')}catch(e){sm('作れませんでした:'+((e&&e.message)||e))}}}
 
 // ===== キャラクター:一覧と弾幕プレビュー =====
-// タイトルの「キャラクター」画面。保存済みキャラクター(自分のものと
-// 共有)と、その弾幕1〜5の中身(名前・種別・発射時間・消費霊力)を一覧し、
+// タイトルの「キャラクター」画面。表示するのは共有キャラクター
+// (みんなのキャラクター)だけ。自分のキャラクターはここには一切出さない。
+// 共有キャラクターの弾幕1〜5の中身(名前・種別・発射時間・消費霊力)を一覧し、
 // 弾幕ごとに「そのキャラクターが実際に撃っている姿」をプレビューできる。
 // プレビューは「つくる」のプレビュー盤(#pvp)をそのまま使う。再生中だけ
 // P(対象パターン)・sel(対象の弾幕)・CHSHIP(撃つ側の自機グラフィック)を
@@ -1348,17 +1349,17 @@ pvStart()}
 function cpvStop(){if(!CPV)return;P=CPV.P;sel=CPV.sel;CHSHIP=CPV.ship;CPV=null;PG=null;const b=$('#pvback');if(b)b.hidden=true}
 $('#pvbackbtn').onclick=()=>{cpvStop();show('chars')};
 async function rChars(){const el=$('#chars');if(!el)return;const seq=++CHPVSEQ;const T={n:'通常',s:'スペル',d:'耐久'};
-const all=CHARS.map(x=>({id:x.id,name:x.name,own:1})).concat(SHCHARS.map(x=>({id:x.id,name:x.name,own:0})));
+const all=SHCHARS.map(x=>({id:x.id,name:x.name,own:0}));
 el.innerHTML=`<div class="row"><button data-go="menu">←</button><b>キャラクター</b></div>
-<div class="hint">キャラクターごとに、持っている弾幕1〜5の中身を確認できます。プレビューは共有キャラクター（みんなのキャラクター）だけが見られます。各弾幕の「プレビュー」を押すと、そのキャラクターがその弾幕を撃っている様子が見られます（下の自機は自動で動き、被弾はしません）。弾幕の中身を変えたいときは「つくる」で編集してください。</div>`
-+(all.length?all.map((x,i)=>`<div class="card" id="chcard${i}"><b>${esc(x.name)}</b>${x.own?'':' <span class="tag">みんなのキャラクター(共有)</span>'}<div class="hint">読み込み中…</div></div>`).join(''):`<div class="card"><div class="hint">保存済みキャラクターがありません。「つくる」でキャラクターを作ってください。</div><div class="row"><button class="p" data-go="edit">つくるへ</button></div></div>`)
+<div class="hint">共有キャラクター（みんなのキャラクター）ごとに、持っている弾幕1〜5の中身を確認できます。各弾幕の「プレビュー」を押すと、そのキャラクターがその弾幕を撃っている様子が見られます（下の自機は自動で動き、被弾はしません）。</div>`
++(all.length?all.map((x,i)=>`<div class="card" id="chcard${i}"><b>${esc(x.name)}</b> <span class="tag">みんなのキャラクター(共有)</span><div class="hint">読み込み中…</div></div>`).join(''):`<div class="card"><div class="hint">共有キャラクターが読み込まれていません。</div></div>`)
 +`<div class="row"><button data-go="menu">もどる</button></div>`;
 for(let i=0;i<all.length;i++){let ch=null;try{ch=await tfGetChar(all[i].id)}catch(e){}
 if(seq!==CHPVSEQ)return;const card=$('#chcard'+i);if(!card)continue;
 if(!ch){card.innerHTML=`<b>${esc(all[i].name)}</b><div class="hint">読み込めませんでした</div>`;continue}
 const sty=SHIP_STYLES[ch.ship.style]||SHIP_STYLES[0];
-card.innerHTML=`<div class="row"><b>${esc(ch.name)}</b>${all[i].own?'':'<span class="tag">みんなのキャラクター(共有)</span>'}<span class="sw" style="background:${sty.body};border:2px solid ${sty.line};width:22px;height:22px;display:inline-block;border-radius:50%"></span><span class="hint">自機グラフィック:${esc(sty.name)}</span>${ch.ship.img?`<img src="${esc(ch.ship.img)}" alt="自機画像" style="height:36px">`:''}</div>`
-+ch.phases.map((p,j)=>`<div class="row" style="align-items:center"><span style="flex:1;min-width:150px">弾幕${j+1} 「${esc(p.name||'無名')}」 <span class="tag">${T[p.type]||'通常'}</span><br><span class="hint">発射時間 ${ch.slots[j].dur}f ／ 消費霊力 ${ch.slots[j].cost}カウント</span></span>${all[i].own?'':`<button data-cpv="${esc(all[i].id)}" data-cpvi="${j}">▶ プレビュー</button>`}</div>`).join('')}
+card.innerHTML=`<div class="row"><b>${esc(ch.name)}</b><span class="tag">みんなのキャラクター(共有)</span><span class="sw" style="background:${sty.body};border:2px solid ${sty.line};width:22px;height:22px;display:inline-block;border-radius:50%"></span><span class="hint">自機グラフィック:${esc(sty.name)}</span>${ch.ship.img?`<img src="${esc(ch.ship.img)}" alt="自機画像" style="height:36px">`:''}</div>`
++ch.phases.map((p,j)=>`<div class="row" style="align-items:center"><span style="flex:1;min-width:150px">弾幕${j+1} 「${esc(p.name||'無名')}」 <span class="tag">${T[p.type]||'通常'}</span><br><span class="hint">発射時間 ${ch.slots[j].dur}f ／ 消費霊力 ${ch.slots[j].cost}カウント</span></span><button data-cpv="${esc(all[i].id)}" data-cpvi="${j}">▶ プレビュー</button></div>`).join('')}
 el.querySelectorAll('[data-cpv]').forEach(b=>b.onclick=()=>cpvStart(b.dataset.cpv,+b.dataset.cpvi))}
 
 // ===== たいせん/れんしゅう:ロビー =====
