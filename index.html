@@ -180,7 +180,7 @@ button.big small{font-size:12px;font-weight:500;letter-spacing:.06em;opacity:.78
 </head>
 <body>
 <div id="menu" class="w">
-<h1>東方対戦 <small class="ver">ver.1.08</small></h1><div class="sub">自機を作って、弾幕で撃ち合う対戦ゲーム</div>
+<h1>東方対戦 <small class="ver">ver.1.09</small></h1><div class="sub">自機を作って、弾幕で撃ち合う対戦ゲーム</div>
 <button class="big p" data-go="vs">たいせん<small>保存したキャラクターで対人戦（オンライン）</small></button>
 <button class="big" data-go="cpu">れんしゅう<small>保存したキャラクターでCPU戦</small></button>
 <button class="big" data-go="edit">つくる<small>自機グラフィック・自機名・弾幕1〜5を作る（自動で保存・このブラウザ内）</small></button>
@@ -188,7 +188,7 @@ button.big small{font-size:12px;font-weight:500;letter-spacing:.06em;opacity:.78
 <div class="hint" style="text-align:center">自分のキャラクターは開いたブラウザ内に保存されます。GitHub版では、リポジトリに置かれた共有キャラクターが開くたびに自動で読み込まれ、他の人が作ったキャラクターも読み込み操作なしでそのまま選んで遊べます。オンライン対人戦はPeerJS（WebRTC P2P）で相手と直接つながります。</div>
 <div class="hint" style="text-align:center">操作：矢印キー／WASDで移動、Shiftで低速、Pで一時停止。タッチはドラッグで移動。</div>
 </div>
-<div id="pvp" hidden><div id="pvback" hidden><div class="row"><button id="pvbackbtn">← キャラクターへもどる</button></div><div id="pvtitle" style="font-weight:700;margin:4px 0 8px"></div></div><canvas id="gp"></canvas><div class="row"><button id="pvg">グリッド</button><button id="pvr">最初から</button></div><div class="hint">選択中のカードをリアルタイムで再生(下の自機は左右に自動移動・被弾なし)。弾幕を撃つ側は、キャラクター設定の自機グラフィック(色・形／画像)で表示されます。中央が(0,0)、右が+X、下が+Y。グリッドONで弾源(色の点)・弾源距離(点線の輪)も表示。</div></div>
+<div id="pvp" hidden><div id="pvback" hidden><div class="row"><button id="pvbackbtn">← キャラクターへもどる</button></div><div id="pvtitle" style="font-weight:700;margin:4px 0 8px"></div></div><canvas id="gp"></canvas><div class="row"><button id="pvg">グリッド</button><button id="pvr">最初から</button></div><div class="hint">選択中のカードをリアルタイムで再生(下の自機は左右に自動移動・被弾なし)。カードの時間が終わっても弾は消えず、画面の弾が全て消えたら最初から再生します。弾幕を撃つ側は、キャラクター設定の自機グラフィック(色・形／画像)で表示されます。中央が(0,0)、右が+X、下が+Y。グリッドONで弾源(色の点)・弾源距離(点線の輪)も表示。</div></div>
 <div id="charbar" class="w" hidden></div>
 <div id="edit" class="w" hidden></div>
 <div id="load" class="w" hidden>
@@ -899,7 +899,7 @@ if(!G.vs)shots();for(const e of G.E)if(e.en==1&&e.on&&!e.dead&&e.ehp<=0)killE(e)
 const ph=P.phases[G.ph];
 if(G.st=='intro'){if(--G.w<=0)G.st='run'}
 else if(G.st=='run'){G.t++;G.fired=0;G.firedSnd=null;emit();if(G.fired&&!G.pv&&G.f-(G.lse||-99)>=5&&G.firedSnd!='none'){se(G.firedSnd||'shot');G.lse=G.f}
-if((ph.type!='d'&&G.hp<=0)||G.t>=ph.time*60){G.st='gap';G.w=70;G.ok=ph.type=='d'&&G.t>=ph.time*60;if(!G.vs)G.bl=[];if(!G.pv&&(G.hp<=0||G.ok))se('break')}}
+if((ph.type!='d'&&G.hp<=0)||G.t>=ph.time*60){G.st='gap';G.w=70;G.ok=ph.type=='d'&&G.t>=ph.time*60;if(!G.vs&&!G.pv)G.bl=[];if(!G.pv&&(G.hp<=0||G.ok))se('break')}}
 else if(G.st=='gap'){if(--G.w<=0){if(G.only||G.ph>=P.phases.length-1){G.st='clear'}else{G.ph++;sp()}}}
 const nb=[];
 for(const b of G.bl){const e=b.e;b.ag=(b.ag||0)+1;if(+e.life>0&&b.ag>=+e.life){b.dead=1;continue}if(b.zfe){const za=zAnchor(b.zfe);if(za){b.x=za.x+b.zfx;b.y=za.y+b.zfy}if(b.ztx!==undefined){const na=Math.atan2(b.zty-b.y,b.ztx-b.x);b.a+=Math.atan2(Math.sin(na-b.zaim),Math.cos(na-b.zaim));b.zaim=na}}if(b.lfe&&b.tr){if(b.ag>Math.max(2,(+e.ll|0)||60))b.lfe=null;else{const za=zAnchor(b.lfe);if(za){const nx=za.x+b.lfx,ny=za.y+b.lfy,dx=nx-b.tr[0][0],dy=ny-b.tr[0][1];if(dx||dy){for(const p of b.tr){p[0]+=dx;p[1]+=dy}b.x+=dx;b.y+=dy}if(b.ltx!==undefined){const na=Math.atan2(b.lty-ny,b.ltx-nx);b.a+=Math.atan2(Math.sin(na-b.laim),Math.cos(na-b.laim));b.laim=na}}}}if(b.cw>0){b.cw--;if(b.cw===0){b.cwd=0;b.s=b.cwv;doChg(b,nb,b.cws);b.cws=undefined}continue}if(b.spz){b.spz=0;spzChg(b,nb);continue}if(e.shape=='z'&&b.wd>0){b.wd--;if(b.wd>0)continue}b.t++;if(e.shape=='z'&&e.zdi!=1&&b.t>(b.ld||20)){b.dead=1;continue}
@@ -1227,13 +1227,18 @@ let lp=null;cv.addEventListener('pointerdown',e=>{lp=[e.clientX,e.clientY];cv.se
 cv.addEventListener('pointermove',e=>{if(!lp||!G)return;const k=384/cv.getBoundingClientRect().width;G.px+=(e.clientX-lp[0])*k;G.py+=(e.clientY-lp[1])*k;lp=[e.clientX,e.clientY]});
 cv.addEventListener('pointerup',()=>lp=null);
 // ===== エディタのプレビュー =====
-const PV={grid:0};let PG=null,pT=0,pL=0,pA=0;
-function pvStart(){const sv=G;G=PG={ph:Math.min(sel,P.phases.length-1),only:1,pvm:1,pv:1,hm:false,bl:[],sh:[],px:192,py:410,lives:5,miss:0,inv:0,slow:0,f:0};sp();G.st='run';G.w=0;G=sv}
+const PV={grid:0};let PG=null,pT=0,pL=0,pA=0,PVCHAR=0,PVGAP=0;
+function pvStart(){const sv=G;G=PG={ph:Math.min(sel,P.phases.length-1),only:1,pvm:1,pv:1,hm:false,bl:[],sh:[],px:192,py:410,lives:5,miss:0,inv:0,slow:0,f:0};sp();G.st='run';G.w=0;PVGAP=0;G=sv}
 function pv(){clearTimeout(pT);pT=setTimeout(pvStart,150)}
 function pvLoop(t){requestAnimationFrame(pvLoop);const k=$('#gp');if($('#pvp').hidden){pL=t;return}pA+=Math.min(100,t-pL);pL=t;if(!PG)pvStart();
 const w=Math.round(k.getBoundingClientRect().width*(window.devicePixelRatio||1));if(!w)return;if(k.width!=w){k.width=w;k.height=Math.round(w*448/384)}
 const x=k.getContext('2d'),sv=G,sc=c;if(!P.phases[PG.ph])pvStart();G=PG;c=x;x.globalAlpha=1;x.globalCompositeOperation='source-over';x.setLineDash([]);
-try{while(pA>=16.667){pA-=16.667;step();G.px=192+Math.sin(G.f/70)*90;G.sh=[];G.hp=G.mx;G.lives=5;if(G.st!='run'||G.t>720){pvStart();G=PG;break}}
+try{let ended=0;while(pA>=16.667){pA-=16.667;if(G.st=='gap'&&G.bl.length)G.w=Math.max(G.w,30);step();G.px=192+Math.sin(G.f/70)*90;G.sh=[];G.hp=G.mx;G.lives=5;
+// 発射時間(キャラプレビューではスロットの発射時間)が終わっても弾は消さず、
+// 画面の弾が全て消えたらプレビュー終了。キャラプレビューは一覧へ戻り、
+// つくるのプレビューは最初から再生し直す。消えない弾用の安全上限つき。
+if(G.st=='run')PVGAP=0;else if(G.st=='gap'||G.st=='clear'){if(!G.bl.length||++PVGAP>3600){ended=1;break}}}
+if(ended){if(PVCHAR){cpvStop();show('chars');return}pvStart();G=PG}
 BGI=Math.min(1,pA/16.667);G.grid=PV.grid;const s=k.width/384;x.setTransform(s,0,0,s,0,0);x.imageSmoothingQuality='high';draw();if(PV.grid)ov(x)}catch(err){k.width=k.width;PG=null}finally{G=sv;c=sc}}
 $('#pvg').onclick=()=>{PV.grid^=1;$('#pvg').classList.toggle('on',!!PV.grid)};$('#pvr').onclick=pvStart;requestAnimationFrame(pvLoop);
 
@@ -1338,20 +1343,24 @@ const shb=$('#chsharebtn');if(shb)shb.onclick=async()=>{const sm=t=>{const m2=$(
 let CPV=null,CHPVSEQ=0;
 async function cpvStart(id,idx){if(!SHCHARS.some(x=>x.id==id))return;let ch;try{ch=await tfGetChar(id)}catch(e){return}if(!ch||!ch.phases||!ch.phases.length)return;
 if(!CPV)CPV={P,sel,ship:CHSHIP};
-P={phases:ch.phases};P.boss='';P.bs=64;
 sel=Math.max(0,Math.min(idx,ch.phases.length-1));
+// 発射時間はパターン側の時間ではなく、このキャラクターのスロット設定
+// (発射時間 dur フレーム)を反映する(対戦の vBattleChar と同じ)。
+const dur=(ch.slots&&ch.slots[sel]&&+ch.slots[sel].dur)||360;
+P={phases:ch.phases.map((p,i)=>i===sel?Object.assign({},p,{time:dur/60}):p)};P.boss='';P.bs=64;
 CHSHIP={style:ch.ship.style,img:ch.ship.img||null};
 const T={n:'通常',s:'スペル',d:'耐久'},p=ch.phases[sel];
-$('#pvtitle').textContent=ch.name+' の弾幕'+(sel+1)+' 「'+(p.name||'無名')+'」('+(T[p.type]||'通常')+') をプレビュー中';
+$('#pvtitle').textContent=ch.name+' の弾幕'+(sel+1)+' 「'+(p.name||'無名')+'」('+(T[p.type]||'通常')+') をプレビュー中(発射時間 '+dur+'f・弾が全て消えたら終わります)';
+PVCHAR=1;
 $('#chars').hidden=true;$('#pvback').hidden=false;$('#pvp').hidden=false;
 try{window.scrollTo(0,0)}catch(e){}
 pvStart()}
-function cpvStop(){if(!CPV)return;P=CPV.P;sel=CPV.sel;CHSHIP=CPV.ship;CPV=null;PG=null;const b=$('#pvback');if(b)b.hidden=true}
+function cpvStop(){PVCHAR=0;if(!CPV)return;P=CPV.P;sel=CPV.sel;CHSHIP=CPV.ship;CPV=null;PG=null;const b=$('#pvback');if(b)b.hidden=true}
 $('#pvbackbtn').onclick=()=>{cpvStop();show('chars')};
 async function rChars(){const el=$('#chars');if(!el)return;const seq=++CHPVSEQ;const T={n:'通常',s:'スペル',d:'耐久'};
 const all=SHCHARS.map(x=>({id:x.id,name:x.name,own:0}));
 el.innerHTML=`<div class="row"><button data-go="menu">←</button><b>キャラクター</b></div>
-<div class="hint">共有キャラクター（みんなのキャラクター）ごとに、持っている弾幕1〜5の中身を確認できます。各弾幕の「プレビュー」を押すと、そのキャラクターがその弾幕を撃っている様子が見られます（下の自機は自動で動き、被弾はしません）。</div>`
+<div class="hint">共有キャラクター（みんなのキャラクター）ごとに、持っている弾幕1〜5の中身を確認できます。各弾幕の「プレビュー」を押すと、そのキャラクターがその弾幕を撃っている様子が見られます（下の自機は自動で動き、被弾はしません）。プレビューはその弾幕の発射時間だけ撃ち、発射が終わっても画面の弾は消えず、全て消えたら終わって一覧に戻ります。</div>`
 +(all.length?all.map((x,i)=>`<div class="card" id="chcard${i}"><b>${esc(x.name)}</b> <span class="tag">みんなのキャラクター(共有)</span><div class="hint">読み込み中…</div></div>`).join(''):`<div class="card"><div class="hint">共有キャラクターが読み込まれていません。</div></div>`)
 +`<div class="row"><button data-go="menu">もどる</button></div>`;
 for(let i=0;i<all.length;i++){let ch=null;try{ch=await tfGetChar(all[i].id)}catch(e){}
