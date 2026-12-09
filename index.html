@@ -180,7 +180,7 @@ button.big small{font-size:12px;font-weight:500;letter-spacing:.06em;opacity:.78
 </head>
 <body>
 <div id="menu" class="w">
-<h1>東方対戦 <small class="ver">ver.1.32</small></h1><div class="sub">自機を作って、弾幕で撃ち合う対戦ゲーム</div>
+<h1>東方対戦 <small class="ver">ver.1.33</small></h1><div class="sub">自機を作って、弾幕で撃ち合う対戦ゲーム</div>
 <button class="big p" data-go="vs">たいせん<small>保存したキャラクターで対人戦（オンライン）</small></button>
 <button class="big" data-go="cpu">れんしゅう<small>保存したキャラクターでCPU戦</small></button>
 <button class="big" data-go="edit">つくる<small>自機グラフィック・自機名・弾幕1〜5を作る（自動で保存・このブラウザ内）</small></button>
@@ -1431,7 +1431,10 @@ $('#pvg').onclick=()=>{PV.grid^=1;$('#pvg').classList.toggle('on',!!PV.grid)};$(
 // 対戦は保存済みキャラクターを選んで始める。弾幕は「発動」制:
 // 霊力(最大5=内部500カウント、時間で+30/秒、グレイズ+5/回)を消費して
 // 設定した発射時間だけ撃ち、別の弾幕を続けて発動すれば重なって同時
-// 発射される。同じ弾幕は発射終了から3秒クールタイム。
+// 発射される。同じ弾幕は発射終了から、その弾幕に設定したクールタイム
+// (弾幕ごとに設定可能、既定3秒)の間は再発動できない。種類が「スペル」の
+// 弾幕は発動時に、消費霊力に応じて自分の周りの相手の弾を消す
+// (半径=消費霊力÷4: 100→25、200→50、300→75)。
 function vsNet(){try{return window.__vsNet||null}catch(e){return null}}
 function tfDB(){try{return window.__tfDB||null}catch(e){return null}}
 function SA(){try{return !!window.__tfStandalone}catch(e){return false}}
@@ -1443,10 +1446,10 @@ const SHIP_STYLES=[
 {name:'緑・金',body:'#f2ffe9',line:'#3d8a4f',canopy:'#b9e6a3',core:'#e08a00',glow:'#a5e8b0'},
 {name:'黒・赤',body:'#1c1c26',line:'#e33a5c',canopy:'#7a2438',core:'#ffe27a',glow:'#ff7a8a'},
 {name:'水・白',body:'#eafcff',line:'#2f8fc2',canopy:'#a3ddf2',core:'#e33a5c',glow:'#9ae2ff'}];
-const slotDef=()=>({dur:360,cost:100});
+const slotDef=()=>({dur:360,cost:100,cd:180});
 let SHCHARS=[];
 let CHARS=[],CHFULL={},CURID=null,CHNAME='マイキャラクター',CHSHIP={style:0,img:null},CHSLOTS=[slotDef(),slotDef(),slotDef(),slotDef(),slotDef()],CHLOADED=false,CHDIRTY=false,CHSAVING=false,CHSAVEQ=false,CHTM=0,VSMODE='pvp',VSELCHAR=null,CPUSELCHAR=null;
-function chSlotsNorm(s){const o=[];for(let i=0;i<5;i++){const q=(Array.isArray(s)&&s[i])||{};let d=+q.dur;if(!(d>0))d=360;else if(d<60)d*=60;o.push({dur:Math.min(1800,Math.max(60,Math.round(d))),cost:Math.min(500,Math.max(0,q.cost===undefined?100:+q.cost||0))})}return o}
+function chSlotsNorm(s){const o=[];for(let i=0;i<5;i++){const q=(Array.isArray(s)&&s[i])||{};let d=+q.dur;if(!(d>0))d=360;else if(d<60)d*=60;let cdv=+q.cd;if(isNaN(cdv)||q.cd===undefined)cdv=180;o.push({dur:Math.min(1800,Math.max(60,Math.round(d))),cost:Math.min(500,Math.max(0,q.cost===undefined?100:+q.cost||0)),cd:Math.min(3600,Math.max(0,Math.round(cdv/30)*30))})}return o}
 function chShipNorm(s){s=s||{};return{style:Math.min(SHIP_STYLES.length-1,Math.max(0,+s.style||0)),img:null}}
 // ランタイム用キャラクター: {id,name,ship:{style,img},slots,phases[5]}
 function chPhasesNorm(ph){const o=(Array.isArray(ph)?ph:[]).map(p=>np(Object.assign({},p,{mst:nSt(p.mst),em:(p.em||[]).map(e=>ne(Object.assign({},e,{sst:nSt(e.sst)})))})));while(o.length<5)o.push(vsCl(o[o.length-1]||np()));return o.slice(0,5)}
@@ -1480,7 +1483,7 @@ async function tfInit(){const db=tfDB();if(!db){CHLOADED=true;return}try{const r
 function rCharBar(){const el=$('#charbar');if(!el)return;const T={n:'通常',s:'スペル',d:'耐久'};
 const phN=i=>{const p=P.phases[i];return p?('弾幕'+(i+1)+' 「'+esc(p.name||'無名')+'」('+(T[p.type]||'')+')'):'弾幕'+(i+1)+'(未作成・直前の弾幕で代用)'};
 el.innerHTML=`<div class="row"><button data-go="menu">←</button><b>つくる(キャラクター)</b></div>
-<div class="hint">作ったキャラクターは自動でこのブラウザ内に保存され、サイトを閉じても残ります。GitHub版など別の環境へは、このページ下の「ほかの環境へ同期」でコードを書き出して移せます。下のエディタで弾幕1〜5(カード1〜5)を作り、ここで自機と各弾幕の発射時間・消費霊力を設定してください。</div>
+<div class="hint">作ったキャラクターは自動でこのブラウザ内に保存され、サイトを閉じても残ります。GitHub版など別の環境へは、このページ下の「ほかの環境へ同期」でコードを書き出して移せます。下のエディタで弾幕1〜5(カード1〜5)を作り、ここで自機と各弾幕の発射時間・消費霊力・クールタイムを設定してください。</div>
 <div class="card"><b>キャラクター</b>
 <div class="row"><label>読み込む <select id="chsel" aria-label="読み込むキャラクター">${CHARS.map(x=>`<option value="${x.id}"${x.id==CURID?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label><button id="chnew">新規作成</button><button id="chdel">このキャラを削除</button></div>
 <div class="row"><label>自機名 <input id="chname" type="text" maxlength="60" value="${esc(CHNAME)}" aria-label="自機名"></label></div>
@@ -1488,8 +1491,8 @@ el.innerHTML=`<div class="row"><button data-go="menu">←</button><b>つくる(�
 <div class="card"><b>自機グラフィック</b>
 <div class="row"><label>色・形 <select id="chstyle" aria-label="自機グラフィック">${SHIP_STYLES.map((s,i)=>`<option value="${i}"${i==CHSHIP.style?' selected':''}>${s.name}</option>`).join('')}</select></label><span class="sw" id="chsw" style="background:${SHIP_STYLES[CHSHIP.style].body};border:2px solid ${SHIP_STYLES[CHSHIP.style].line};width:22px;height:22px;display:inline-block;border-radius:50%"></span></div>
 <div class="row"><label>画像を使う <input type="file" id="chimg" accept="image/*" aria-label="自機画像"></label>${CHSHIP.img?`<img src="${esc(CHSHIP.img)}" alt="自機画像" style="height:40px"><button id="chimgdel">画像を外す</button>`:'<span class="hint">画像を選ぶと、対戦ではその画像が自機になります</span>'}</div></div>
-<div class="card"><b>弾幕の発射時間と消費霊力</b><div class="hint">発動すると消費霊力を払い、発射時間だけ撃って終わります（撃ち終わっても、すでに画面に出た弾は消えずにそのまま飛び続けます）。発射時間はフレーム単位で設定します(60f=1秒)。発射終了から3秒は同じ弾幕を再発動できません。霊力は最大500カウント(5)、時間で+30/秒、グレイズで+5/回たまります。開始時は200カウントです。</div>
-${CHSLOTS.map((s,i)=>`<div class="row"><span style="flex:1;min-width:140px">${phN(i)}</span><label>発射時間 <input type="number" min="60" max="1800" step="30" value="${s.dur}" data-slot="${i}" data-sk="dur" aria-label="弾幕${i+1}の発射時間(フレーム)"> f</label><label>消費霊力 <input type="number" min="0" max="500" step="5" value="${s.cost}" data-slot="${i}" data-sk="cost" aria-label="弾幕${i+1}の消費霊力(カウント)"> カウント</label></div>`).join('')}</div>
+<div class="card"><b>弾幕の発射時間・消費霊力・クールタイム</b><div class="hint">発動すると消費霊力を払い、発射時間だけ撃って終わります（撃ち終わっても、すでに画面に出た弾は消えずにそのまま飛び続けます）。発射時間はフレーム単位で設定します(60f=1秒)。発射が終わると、その弾幕のクールタイム(秒)の間は同じ弾幕を再発動できません（0秒なら待ち時間なし）。種類が「スペル」の弾幕は、発動した瞬間に消費霊力に応じて自分の周りの相手の弾を消します（半径=消費霊力÷4：消費100で半径25、200で50、300で75）。霊力は最大500カウント(5)、時間で+30/秒、グレイズで+5/回たまります。開始時は200カウントです。</div>
+${CHSLOTS.map((s,i)=>`<div class="row"><span style="flex:1;min-width:140px">${phN(i)}</span><label>発射時間 <input type="number" min="60" max="1800" step="30" value="${s.dur}" data-slot="${i}" data-sk="dur" aria-label="弾幕${i+1}の発射時間(フレーム)"> f</label><label>消費霊力 <input type="number" min="0" max="500" step="5" value="${s.cost}" data-slot="${i}" data-sk="cost" aria-label="弾幕${i+1}の消費霊力(カウント)"> カウント</label><label>クールタイム <input type="number" min="0" max="60" step="0.5" value="${s.cd/60}" data-slot="${i}" data-sk="cd" aria-label="弾幕${i+1}のクールタイム(秒)"> 秒</label></div>`).join('')}</div>
 <div class="card"><b>ほかの環境へ同期（GitHub版など）</b><div class="hint">保存済みキャラクター全員分を1つのコードに書き出せます。GitHub版（mori-tyana.github.io）を開いて、「つくる」のこの欄にコードを貼り付けて「読み込む」を押すと、同じキャラクターがそちらでも使えるようになります。逆向き（GitHub版→こちら）も同じ手順です。同じ名前のキャラクターがある場合は、読み込んだ内容で置き換わります。</div>
 <textarea id="chexp" rows="4" placeholder="「コードを作る」を押すと、保存済みキャラクター全員分の同期コードがここに出ます" aria-label="同期コード(書き出し)"></textarea>
 <div class="row"><button class="p" id="chexpbtn">コードを作る</button><button id="chcopy">コピー</button><button id="chdl">ファイルで保存</button></div>
@@ -1505,7 +1508,7 @@ const del=$('#chdel');if(del)del.onclick=async()=>{const db=tfDB();if(!db||!CURI
 const sty=$('#chstyle');if(sty)sty.onchange=()=>{CHSHIP.style=+sty.value;charDirty();rCharBar()};
 const im=$('#chimg');if(im)im.onchange=()=>{const f=im.files&&im.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{const gi=new Image();gi.onload=()=>{try{const k=resizeTo(gi,128,128);let u=k.toDataURL('image/webp',.85);if(!u.startsWith('data:image/webp'))u=k.toDataURL('image/png');CHSHIP.img=u;charDirty();rCharBar()}catch(e){chStatus('画像を読み込めませんでした')}};gi.src=fr.result};fr.readAsDataURL(f)};
 const imd=$('#chimgdel');if(imd)imd.onclick=()=>{CHSHIP.img=null;charDirty();rCharBar()};
-el.querySelectorAll('[data-slot]').forEach(inp=>inp.addEventListener('input',()=>{const s=CHSLOTS[+inp.dataset.slot];if(!s)return;if(inp.dataset.sk=='dur')s.dur=Math.min(1800,Math.max(60,Math.round(parseFloat(inp.value)||360)));else s.cost=Math.min(500,Math.max(0,parseFloat(inp.value)||0));charDirty()}));
+el.querySelectorAll('[data-slot]').forEach(inp=>inp.addEventListener('input',()=>{const s=CHSLOTS[+inp.dataset.slot];if(!s)return;if(inp.dataset.sk=='dur')s.dur=Math.min(1800,Math.max(60,Math.round(parseFloat(inp.value)||360)));else if(inp.dataset.sk=='cd')s.cd=Math.min(3600,Math.max(0,Math.round((parseFloat(inp.value)||0)*60)));else s.cost=Math.min(500,Math.max(0,parseFloat(inp.value)||0));charDirty()}));
 const exb=$('#chexpbtn');if(exb)exb.onclick=()=>chExportRun();
 const cpb=$('#chcopy');if(cpb)cpb.onclick=async()=>{const ta=$('#chexp');if(!ta||!ta.value){chSyncMsg('先に「コードを作る」を押してください');return}ta.focus();ta.select();let ok=false;try{await navigator.clipboard.writeText(ta.value);ok=true}catch(e){try{ok=document.execCommand('copy')}catch(e2){}}chSyncMsg(ok?'コピーしました':'自動コピーできませんでした。選択された文字を長押しして「コピー」してください')};
 const dlb=$('#chdl');if(dlb)dlb.onclick=()=>{const ta=$('#chexp');if(!ta||!ta.value){chSyncMsg('先に「コードを作る」を押してください');return}try{const bl=new Blob([ta.value],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='touhou-taisen-chars.txt';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},400);chSyncMsg('ファイルを保存しました。GitHub版の「つくる」で「ファイルから読み込む」から読み込めます')}catch(e){chSyncMsg('保存できませんでした:'+((e&&e.message)||e))}};
@@ -1550,7 +1553,7 @@ if(seq!==CHPVSEQ)return;const card=$('#chcard'+i);if(!card)continue;
 if(!ch){card.innerHTML=`<b>${esc(all[i].name)}</b><div class="hint">読み込めませんでした</div>`;continue}
 const sty=SHIP_STYLES[ch.ship.style]||SHIP_STYLES[0];
 card.innerHTML=`<div class="row"><b>${esc(ch.name)}</b><span class="tag">みんなのキャラクター(共有)</span><span class="sw" style="background:${sty.body};border:2px solid ${sty.line};width:22px;height:22px;display:inline-block;border-radius:50%"></span><span class="hint">自機グラフィック:${esc(sty.name)}</span>${ch.ship.img?`<img src="${esc(ch.ship.img)}" alt="自機画像" style="height:36px">`:''}</div>`
-+ch.phases.map((p,j)=>`<div class="row" style="align-items:center"><span style="flex:1;min-width:150px">弾幕${j+1} 「${esc(p.name||'無名')}」 <span class="tag">${T[p.type]||'通常'}</span><br><span class="hint">発射時間 ${ch.slots[j].dur}f ／ 消費霊力 ${ch.slots[j].cost}カウント</span></span><button data-cpv="${esc(all[i].id)}" data-cpvi="${j}">▶ プレビュー</button></div>`).join('')}
++ch.phases.map((p,j)=>`<div class="row" style="align-items:center"><span style="flex:1;min-width:150px">弾幕${j+1} 「${esc(p.name||'無名')}」 <span class="tag">${T[p.type]||'通常'}</span><br><span class="hint">発射時間 ${ch.slots[j].dur}f ／ 消費霊力 ${ch.slots[j].cost}カウント ／ クールタイム ${parseFloat(((ch.slots[j].cd||0)/60).toFixed(1))}秒</span></span><button data-cpv="${esc(all[i].id)}" data-cpvi="${j}">▶ プレビュー</button></div>`).join('')}
 el.querySelectorAll('[data-cpv]').forEach(b=>b.onclick=()=>cpvStart(b.dataset.cpv,+b.dataset.cpvi))}
 
 // ===== たいせん/れんしゅう:ロビー =====
@@ -1559,8 +1562,8 @@ function vmsg(t){const m=$('#vmsg');if(m)m.textContent=t}
 function charOpts(selId){const own=CHARS.map(x=>`<option value="${x.id}"${x.id==selId?' selected':''}>${esc(x.name)}</option>`).join('');if(!SHCHARS.length)return own;const sh=SHCHARS.map(x=>`<option value="${x.id}"${x.id==selId?' selected':''}>${esc(x.name)}</option>`).join('');return (CHARS.length?`<optgroup label="自分のキャラクター">${own}</optgroup>`:'')+`<optgroup label="みんなのキャラクター(共有)">${sh}</optgroup>`}
 function rVs(){const cpu=VSMODE=='cpu';
 $('#vs').innerHTML=`<div class="row"><button data-go="menu">←</button><b>${cpu?'れんしゅう(CPU戦)':'たいせん(対人戦)'}</b></div>
-<div class="hint">「つくる」で保存したキャラクターを選んで対戦します。弾幕は発動制:ボタンを押すと霊力を消費して、その弾幕が設定した発射時間だけ撃たれます（発射が終わっても、画面に残った弾は消えずに飛び続けます）。別の弾幕を続けて発動すれば重なって同時発射。同じ弾幕は発射終了から3秒クールタイム。霊力は最大500カウント、時間で+30/秒、グレイズで+5/回。自分の弾は半透明で暗く表示され、避けるべきは相手の弾です。自分は下半分、相手は上半分を動けます。残機5、99秒で勝敗が決まります。</div>
-<div class="card"><b>自分のキャラクター</b>${(CHARS.length||SHCHARS.length)?`<div class="row"><select id="vmychar" aria-label="自分のキャラクター">${charOpts(VSELCHAR)}</select></div><div class="hint">弾幕の中身・発射時間・消費霊力は「つくる」で編集できます。${SHCHARS.length?'「みんなのキャラクター(共有)」はGitHub上の共有ファイルから自動で読み込まれたキャラクターで、読み込み操作なしでそのまま対戦に使えます（編集はできません）。':''}</div>`:`<div class="hint">保存済みキャラクターがありません。「つくる」でキャラクターを作ってください。</div><div class="row"><button class="p" data-go="edit">つくるへ</button></div>`}</div>
+<div class="hint">「つくる」で保存したキャラクターを選んで対戦します。弾幕は発動制:ボタンを押すと霊力を消費して、その弾幕が設定した発射時間だけ撃たれます（発射が終わっても、画面に残った弾は消えずに飛び続けます）。別の弾幕を続けて発動すれば重なって同時発射。同じ弾幕は発射終了から、その弾幕のクールタイム(弾幕ごとに設定)の間は再発動できません。種類が「スペル」の弾幕を発動すると、消費霊力に応じて自分の周りの相手の弾が消えます(消費100で半径25、200で50、300で75)。霊力は最大500カウント、時間で+30/秒、グレイズで+5/回。自分の弾は半透明で暗く表示され、避けるべきは相手の弾です。自分は下半分、相手は上半分を動けます。残機5、99秒で勝敗が決まります。</div>
+<div class="card"><b>自分のキャラクター</b>${(CHARS.length||SHCHARS.length)?`<div class="row"><select id="vmychar" aria-label="自分のキャラクター">${charOpts(VSELCHAR)}</select></div><div class="hint">弾幕の中身・発射時間・消費霊力・クールタイムは「つくる」で編集できます。${SHCHARS.length?'「みんなのキャラクター(共有)」はGitHub上の共有ファイルから自動で読み込まれたキャラクターで、読み込み操作なしでそのまま対戦に使えます（編集はできません）。':''}</div>`:`<div class="hint">保存済みキャラクターがありません。「つくる」でキャラクターを作ってください。</div><div class="row"><button class="p" data-go="edit">つくるへ</button></div>`}</div>
 ${cpu?`<div class="card"><b>CPUと対戦(練習)</b><div class="row"><label>CPUのキャラクター <select id="vcpuchar" aria-label="CPUのキャラクター">${charOpts(CPUSELCHAR||VSELCHAR)}</select></label></div><div class="hint">CPUも同じ霊力ルールで弾幕を発動します。</div><div class="row"><button class="p" id="vcpu">CPUと対戦</button></div><div id="vmsg" class="hint"></div></div>`
 :(!vsNet()?`<div class="card"><b>オンライン対戦</b><div class="hint">オンライン対戦の準備ができませんでした。「れんしゅう」(CPU戦)と「つくる」は遊べます。</div><div id="vmsg" class="hint"></div></div>`:`<div class="card"><b>オンライン対戦</b><div class="hint">部屋を作った人が6文字のコードを伝え、相手がそのコードで入ります。両方が「じゅんびOK」を押すと対戦が始まります。相手の発動した弾幕は、そのまま自分の画面にも発動されます。接続は無料のPeerJS Cloudで相手を探し、WebRTCで直接つながる方式です（ゲーム用サーバーは使いません）。相手が見つからない・つながらない環境では接続できません。その場合は「れんしゅう」で遊んでください。</div>
 <div class="row"><button class="p" id="vmk">部屋を作る</button></div>
@@ -1619,6 +1622,13 @@ const g=vsG();g.pv=side==0?1:0;const ph=S.ch.phases[idx];
 withSim(g,[ph],()=>{sp();g.st='run';g.w=0});
 if(side==0){g.px=384-V.oppX;g.py=448-V.oppY}else{g.px=V.gA.px;g.py=V.gA.py;g.inv=V.gA.inv}
 const ins={idx,g,ph,lg:0,lm:g.miss};S.insts.push(ins);
+// 種類が「スペル」の弾幕は、発動した瞬間に消費霊力に応じて自分の周りの
+// 相手の弾を消す(半径=消費霊力÷4: 100→25、200→50、300→75)。消す対象は
+// 相手側の全インスタンスの弾で、中心は発動した側の自機位置(相手側の
+// シミュレーション内での座標)。消した範囲はリング演出(bfx)で表示する。
+if(ph.type=='s'&&cost>0){const cr=cost/4;
+if(side==0){for(const o of V.opp.insts)o.g.bl=o.g.bl.filter(b=>Math.hypot(b.x-V.gA.px,b.y-V.gA.py)>cr);(V.bfx=V.bfx||[]).push({x:V.gA.px,y:V.gA.py,r:cr,t:0})}
+else{const ox=384-V.oppX,oy=448-V.oppY;for(const o of V.my.insts)o.g.bl=o.g.bl.filter(b=>Math.hypot(b.x-ox,b.y-oy)>cr);(V.bfx=V.bfx||[]).push({x:V.oppX,y:V.oppY,r:cr,t:0})}}
 // ネットワーク遅延で相手の発動が遅れて届いた分、その弾幕だけを早送りして
 // 相手側の進行に追いつかせる(同期ズレの巻き戻し)。早送り中は無敵にして
 // 巻き戻し弾で理不尽に被弾しないようにし、グレイズ/ミスは取り込まない。
@@ -1657,10 +1667,10 @@ else{ph.ex=V.oppX-192;ph.ey=V.oppY-224;g.px=V.gA.px;g.py=V.gA.py;g.inv=V.gA.inv;
 const gz=(g.graze||0)-ins.lg;ins.lg=g.graze||0;if(gz>0)S.spirit=Math.min(500,S.spirit+gz*5);
 if(side==1){if(g.miss>ins.lm){ins.lm=g.miss;if(V.gA.inv<=0){V.gA.lives--;V.gA.inv=120;(V.hfx=V.hfx||[]).push({x:V.gA.px,y:V.gA.py,t:0});for(const o of V.opp.insts){o.g.inv=120;o.g.bl=o.g.bl.filter(b=>Math.hypot(b.x-V.gA.px,b.y-V.gA.py)>100)}}}}
 else{if(g.miss>ins.lm){ins.lm=g.miss;V.fx.push({x:V.oppX,y:V.oppY,t:0});V.oppBlink=8;if(V.mode=='cpu'){V.oppLives--;for(const o of V.my.insts)o.g.inv=120}}}
-if(g.st=='gap'&&!ins.spent){ins.spent=1;S.cd[ins.idx]=180}
+if(g.st=='gap'&&!ins.spent){ins.spent=1;const sl=S.ch.slots[ins.idx];S.cd[ins.idx]=(sl&&sl.cd!=null)?sl.cd:180}
 if(g.st=='gap'&&(g.bl.length||(g.E||[]).some(q=>q._wq&&q._wq.length)))g.w=Math.max(g.w,2);else if(g.st=='gap'||g.st=='clear'||g.st=='over')done.push(ins)}
 if(done.length)S.insts=S.insts.filter(q=>!done.includes(q));vSpcCross(S)}
-function vStep(){if(!V||V.over)return;V.fx=V.fx.filter(f=>++f.t<20);V.hfx=(V.hfx||[]).filter(f=>++f.t<30);if(V.oppBlink>0)V.oppBlink--;
+function vStep(){if(!V||V.over)return;V.fx=V.fx.filter(f=>++f.t<20);V.hfx=(V.hfx||[]).filter(f=>++f.t<30);V.bfx=(V.bfx||[]).filter(f=>++f.t<18);if(V.oppBlink>0)V.oppBlink--;
 if(V.cd>0){V.cd--;if(V.cd==0&&V.pendEv.length){const q=V.pendEv;V.pendEv=[];for(const p of q){const extra=Math.round((performance.now()-p.at)/16.667);vActivate(1,p.idx,true,Math.min(90,p.ff+extra))}}return}
 V.t++;
 for(const S of[V.my,V.opp]){S.spirit=Math.min(500,S.spirit+30/60);for(let i=0;i<5;i++)if(S.cd[i]>0)S.cd[i]--}
@@ -1747,6 +1757,7 @@ const vDrawB=en=>{if(en.my){FLIP=1;try{x.save();x.globalAlpha=.15;DIML=.15;withS
 for(const en of vAll)if(en.b.e.nhit==1)vDrawB(en);
 for(const en of vAll)if(en.b.e.nhit!=1)vDrawB(en);
 for(const f of V.fx){const k=f.t/20;x.save();x.globalAlpha=1-k;x.strokeStyle='#c9a0ff';x.lineWidth=3;x.beginPath();x.arc(f.x,f.y,8+k*92,0,7);x.stroke();x.restore()}
+for(const f of V.bfx||[]){const k=f.t/18;x.save();x.globalCompositeOperation='lighter';x.globalAlpha=(1-k)*.9;x.strokeStyle='#bfe9ff';x.lineWidth=2.5;x.beginPath();x.arc(f.x,f.y,Math.max(1,f.r*k),0,7);x.stroke();x.globalAlpha=(1-k)*.3;x.fillStyle='#7fd4ff';x.beginPath();x.arc(f.x,f.y,Math.max(1,f.r*k),0,7);x.fill();x.restore()}
 for(const f of V.hfx||[]){const k=f.t/30;x.save();x.globalCompositeOperation='lighter';x.globalAlpha=(1-k)*(1-k)*.22;x.fillStyle='#ff2a3c';x.fillRect(0,0,384,448);x.globalAlpha=1-k;x.beginPath();x.arc(f.x,f.y,6+k*94,0,7);x.strokeStyle='#ff5f6e';x.lineWidth=4*(1-k)+1;x.stroke();x.globalAlpha=(1-k)*.85;x.beginPath();x.arc(f.x,f.y,4+k*40,0,7);x.strokeStyle='#fff';x.lineWidth=2;x.stroke();x.globalAlpha=(1-k)*(1-k)*.35;x.fillStyle='#ff8090';x.beginPath();x.arc(f.x,f.y,10+k*30,0,7);x.fill();x.restore()}
 if(!(V.oppBlink>0&&V.t%6<3))vShip(V.oppX,V.oppY,SHIP_STYLES[V.opp.ch.ship.style],V.oppImg,true,SHIP_STYLES[V.opp.ch.ship.style].glow);
 if(!(V.gA.inv>0&&V.gA.f%6<3))vShip(V.gA.px,V.gA.py,SHIP_STYLES[V.my.ch.ship.style],V.myImg,false,SHIP_STYLES[V.my.ch.ship.style].glow);
