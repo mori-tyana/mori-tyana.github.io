@@ -327,6 +327,261 @@ input,select,textarea{font-family:inherit}
   #timerText{font-size:24px}
   #phaseText{font-size:11px;white-space:nowrap}
 }
+/* ================================================================
+   中世ファンタジーRPG風UI（プレイヤーが触れる画面のみ）
+   深い紺〜黒の地 / 金の細い装飾枠と角の菱形 / 羊皮紙色の文字 /
+   札・バナー型ボタン。デバッグ（製作者モード）の部品には
+   スコープを切って適用しない（.miniBtn / .dbg* / #debug* は不変、
+   スキルノード・拡大縮小もプレイヤー画面側だけに限定）。
+   ================================================================ */
+:root{
+  --ink:#050914;--navy:#0a1128;--navy2:#0e1738;--navy3:#13204a;
+  --goldline:#d4af5f;--goldbright:#f0d48a;--golddim:#8a6d2f;
+  --parch:#ead9b0;--parchdim:#b3a27e;
+}
+/* ---------- タイトル画面の地 ---------- */
+#titleScreen{background:
+  radial-gradient(1.5px 1.5px at 12% 18%,rgba(240,212,138,.75) 50%,transparent 52%),
+  radial-gradient(1px 1px at 28% 8%,rgba(234,217,176,.6) 50%,transparent 52%),
+  radial-gradient(1.5px 1.5px at 71% 14%,rgba(240,212,138,.65) 50%,transparent 52%),
+  radial-gradient(1px 1px at 86% 30%,rgba(234,217,176,.55) 50%,transparent 52%),
+  radial-gradient(1px 1px at 6% 46%,rgba(234,217,176,.45) 50%,transparent 52%),
+  radial-gradient(1.5px 1.5px at 93% 58%,rgba(240,212,138,.5) 50%,transparent 52%),
+  radial-gradient(900px 520px at 50% -12%,#1b2a5e 0%,transparent 62%),
+  radial-gradient(760px 460px at 88% 112%,#2a1030 0%,transparent 56%),
+  linear-gradient(180deg,#070d24 0%,var(--ink) 100%)}
+#gameTitle{color:var(--goldbright);letter-spacing:.1em;
+  text-shadow:0 2px 0 #3a2a08,0 4px 14px rgba(0,0,0,.75),0 0 26px rgba(212,175,95,.28)}
+#gameSub{color:var(--parchdim)}
+#gameSub::before,#gameSub::after{content:"◆"/"";color:var(--golddim);font-size:8px;vertical-align:2px;margin:0 12px}
+#coinBar{color:var(--goldbright)}
+#coinBar>span{background:linear-gradient(180deg,rgba(19,32,74,.92),rgba(10,17,40,.94));
+  border:1px solid var(--golddim);border-radius:3px;padding:3px 16px;
+  box-shadow:inset 0 0 0 1px rgba(5,9,20,.9),inset 0 0 0 2px rgba(212,175,95,.28)}
+#clearCount:empty{display:none}
+/* タブ（あそぶ/スキル）: 金縁の札型。デバッグタブは不変 */
+.tabBtn{position:relative;isolation:isolate;color:var(--parchdim);border:none;border-radius:0;
+  background:linear-gradient(180deg,var(--goldline),var(--golddim));
+  clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%,0 14px)}
+.tabBtn::before{content:"";position:absolute;inset:2px;z-index:-1;
+  background:linear-gradient(180deg,#101a3d,#0a1128);
+  clip-path:polygon(13px 0,calc(100% - 13px) 0,100% 13px,100% 100%,0 100%,0 13px)}
+.tabBtn.on{color:var(--goldbright);background:linear-gradient(180deg,var(--goldbright),var(--goldline));box-shadow:none}
+.tabBtn.on::before{background:linear-gradient(180deg,#1a2a5e,#101a3d)}
+.tabBtn:focus-visible{outline:2px solid var(--goldbright);outline-offset:2px}
+/* 本体パネル: 金の二重枠（デバッグ表示中は従来の見た目に戻す） */
+#tabBody{background:linear-gradient(180deg,rgba(14,23,56,.96),rgba(7,13,36,.98));
+  border:1px solid var(--goldline);border-radius:4px;
+  box-shadow:inset 0 0 0 1px rgba(5,9,20,.95),inset 0 0 0 3px rgba(212,175,95,.30),0 14px 40px rgba(0,0,0,.55)}
+#titleScreen:has(#debugPage.on){background:
+  radial-gradient(900px 500px at 50% -10%,#352a6e 0%,transparent 60%),
+  radial-gradient(700px 400px at 85% 110%,#4a1430 0%,transparent 55%),var(--bg)}
+#tabBody:has(#debugPage.on){background:var(--panel2);border:2px solid var(--gold2);
+  border-radius:12px;box-shadow:none}
+/* ---------- あそぶ画面 ---------- */
+#heroCanvas{border:1px solid var(--goldline);border-radius:999px 999px 6px 6px;padding:10px 6px 2px;
+  background:
+    radial-gradient(1.5px 1.5px at 22% 26%,rgba(240,212,138,.8) 50%,transparent 52%),
+    radial-gradient(1px 1px at 78% 18%,rgba(234,217,176,.7) 50%,transparent 52%),
+    radial-gradient(1px 1px at 62% 44%,rgba(234,217,176,.5) 50%,transparent 52%),
+    radial-gradient(120px 90px at 50% 38%,#1d2c63 0%,transparent 70%),
+    linear-gradient(180deg,#0d173c,#060b20);
+  box-shadow:inset 0 0 0 1px rgba(5,9,20,.95),inset 0 0 0 3px rgba(212,175,95,.30),0 10px 28px rgba(0,0,0,.5)}
+#playDesc{color:var(--parch)}
+#startBtn{position:relative;isolation:isolate;color:#fdf3d8;border:none;border-radius:0;
+  background:linear-gradient(180deg,var(--goldbright),var(--golddim));
+  clip-path:polygon(22px 0,calc(100% - 22px) 0,100% 50%,calc(100% - 22px) 100%,22px 100%,0 50%);
+  box-shadow:none;filter:drop-shadow(0 8px 18px rgba(0,0,0,.55))}
+#startBtn::before{content:"";position:absolute;inset:3px;z-index:-1;
+  background:linear-gradient(180deg,#a31630,#6d0f22 78%,#570b1b);
+  clip-path:polygon(20px 0,calc(100% - 20px) 0,100% 50%,calc(100% - 20px) 100%,20px 100%,0 50%)}
+#startBtn:hover,#startBtn:focus-visible{filter:drop-shadow(0 8px 22px rgba(212,175,95,.35)) brightness(1.08)}
+#startBtn:active{transform:translateY(3px);box-shadow:none}
+#bestLine{color:var(--goldbright)}
+.ctrlHint{color:var(--parchdim)}
+.ctrlHint b{color:var(--parch);background:rgba(10,17,40,.9);border:1px solid var(--golddim);border-radius:3px}
+/* ---------- 共通ボタン（プレイヤー画面のみで使用） ---------- */
+.bigBtn{position:relative;isolation:isolate;border:none;border-radius:0;color:#2e2106;
+  background:linear-gradient(180deg,var(--goldbright),var(--golddim));
+  clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,16px 100%,0 50%)}
+.bigBtn::before{content:"";position:absolute;inset:2px;z-index:-1;
+  background:linear-gradient(180deg,#f6e2a4,#d9b45f);
+  clip-path:polygon(15px 0,calc(100% - 15px) 0,100% 50%,calc(100% - 15px) 100%,15px 100%,0 50%)}
+.bigBtn:hover:not(:disabled),.bigBtn:focus-visible:not(:disabled){filter:brightness(1.07)}
+.bigBtn:disabled{opacity:.38}
+.ghostBtn{position:relative;isolation:isolate;border:none;border-radius:0;color:var(--parch);
+  background:linear-gradient(180deg,var(--goldline),var(--golddim));
+  clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,16px 100%,0 50%)}
+.ghostBtn::before{content:"";position:absolute;inset:2px;z-index:-1;
+  background:linear-gradient(180deg,#13204a,#0a1128);
+  clip-path:polygon(15px 0,calc(100% - 15px) 0,100% 50%,calc(100% - 15px) 100%,15px 100%,0 50%)}
+.ghostBtn:hover,.ghostBtn:focus-visible{color:var(--goldbright);filter:brightness(1.12)}
+.bigBtn:focus-visible,.ghostBtn:focus-visible{outline:2px solid var(--goldbright);outline-offset:2px}
+/* ---------- スキル画面 ---------- */
+#skillHint{color:var(--parchdim)}
+#skillHint b{color:var(--goldbright)}
+#skillLegend span{background:rgba(10,17,40,.92);border-radius:3px}
+#skillSummary{color:var(--parch);background:rgba(10,17,40,.92);border:1px solid var(--golddim);
+  border-radius:3px;box-shadow:inset 0 0 0 1px rgba(5,9,20,.9),inset 0 0 0 2px rgba(212,175,95,.22)}
+#skillSummary b{color:var(--goldbright)}
+#skillRefundNote{color:var(--goldbright)}
+#skillViewport{border:1px solid var(--goldline);border-radius:4px;
+  box-shadow:inset 0 0 0 1px rgba(5,9,20,.95),inset 0 0 0 3px rgba(212,175,95,.26);
+  background:
+    radial-gradient(circle at 50% 50%,transparent 0 116px,rgba(212,175,95,.16) 117px 118px,transparent 119px),
+    radial-gradient(circle at 50% 50%,transparent 0 166px,rgba(212,175,95,.11) 167px 168px,transparent 169px),
+    radial-gradient(circle at 50% 50%,transparent 0 222px,rgba(212,175,95,.07) 223px 224px,transparent 225px),
+    repeating-conic-gradient(from 0deg at 50% 50%,rgba(212,175,95,.045) 0deg 1deg,transparent 1deg 30deg),
+    radial-gradient(640px 440px at 50% 50%,#101a3d 0%,#060b20 80%)}
+#skillToolbar .pzControls button,#respecBtn{border:1px solid var(--golddim);border-radius:3px;
+  background:linear-gradient(180deg,#13204a,#0a1128);color:var(--parch);
+  box-shadow:inset 0 0 0 1px rgba(5,9,20,.9),inset 0 0 0 2px rgba(212,175,95,.20)}
+#skillToolbar .pzControls button:hover:not(:disabled),#respecBtn:hover{color:var(--goldbright);border-color:var(--goldline)}
+#skillToolbar .pzPct{color:var(--goldbright);background:rgba(10,17,40,.92);
+  border:1px solid var(--golddim);border-radius:3px}
+#skillToolbar .pzHint{color:var(--parchdim)}
+/* スキルノード: 魔法陣の円環（プレイヤー画面側だけ） */
+#skillGrid .skillNode{color:var(--parch)}
+#skillGrid .skillNode .ic{border-radius:50%;background:radial-gradient(circle at 50% 38%,#16245a,#0a1128 78%);
+  box-shadow:inset 0 0 0 2px rgba(5,9,20,.9),inset 0 0 0 3px rgba(212,175,95,.35)}
+#skillGrid .skillNode.center .ic{border-color:var(--goldline);color:var(--goldbright);
+  box-shadow:inset 0 0 0 2px rgba(5,9,20,.9),inset 0 0 0 3px rgba(240,212,138,.55),0 0 16px rgba(212,175,95,.45)}
+#skillGrid .skillNode.avail .ic{border-color:var(--goldbright);color:var(--goldbright);
+  box-shadow:inset 0 0 0 2px rgba(5,9,20,.9),inset 0 0 0 3px rgba(240,212,138,.5),0 0 14px rgba(212,175,95,.5)}
+#skillGrid .skillNode.owned .ic{background:radial-gradient(circle at 50% 38%,#1d4a30,#0d2a1a 80%);color:#eafff0}
+#skillGrid .skillNode.maxed .ic{background:radial-gradient(circle at 50% 34%,#f6e2a4,#c99a35 82%);color:#2e2106}
+#skillGrid .skillNode.sel .ic{outline-color:var(--goldbright)}
+#skillGrid .skillNode .lv{background:#0a1128;border-color:var(--golddim);color:var(--goldbright);border-radius:3px}
+#skillDetail{position:relative;background:linear-gradient(180deg,#101a3d,#080f28);
+  border:1px solid var(--goldline);border-radius:4px;color:var(--parch);
+  box-shadow:inset 0 0 0 1px rgba(5,9,20,.95),inset 0 0 0 3px rgba(212,175,95,.28),0 -8px 24px rgba(0,0,0,.4)}
+#skillDetail::before{content:"◆"/"";position:absolute;top:-8px;left:-6px;color:var(--goldline);font-size:13px;text-shadow:0 1px 2px #000}
+#skillDetail::after{content:"◆"/"";position:absolute;bottom:-8px;right:-6px;color:var(--goldline);font-size:13px;text-shadow:0 1px 2px #000}
+#skillDetail h3{color:var(--goldbright)}
+#skillDetail p{color:var(--parchdim)}
+#skillDetail p b{color:var(--goldbright)}
+#skillDetail .detailToggle{border:1px solid var(--golddim);border-radius:3px;
+  background:linear-gradient(180deg,#13204a,#0a1128);color:var(--parch)}
+#skillDetail .buyRow p{color:var(--goldbright)}
+/* ---------- プレイ中HUD（背景は不変、札と枠だけ装飾） ---------- */
+#expBarWrap{background:rgba(5,8,20,.78);border-bottom:1px solid var(--golddim)}
+#expBar{background:linear-gradient(180deg,#f6e2a4,#d4af5f 55%,#a37f33);
+  box-shadow:0 0 10px rgba(212,175,95,.55)}
+#lvBadge{top:22px;color:var(--goldbright);background:rgba(8,13,32,.82);
+  border:1px solid var(--golddim);border-radius:3px;padding:2px 12px;
+  box-shadow:inset 0 0 0 1px rgba(5,9,20,.9),inset 0 0 0 2px rgba(212,175,95,.25);
+  text-shadow:1px 1px 0 #000}
+#timerBox{background:rgba(8,13,32,.82);border:1px solid var(--golddim);border-radius:3px;
+  padding:4px 20px 5px;box-shadow:inset 0 0 0 1px rgba(5,9,20,.9),inset 0 0 0 2px rgba(212,175,95,.25)}
+#timerText{color:var(--parch)}
+#phaseText{color:var(--goldbright)}
+#killBox{color:var(--parch);background:rgba(8,13,32,.78);border:1px solid rgba(138,109,47,.75);
+  border-radius:3px;padding:3px 12px}
+#pauseBtn{background:linear-gradient(180deg,#13204a,#0a1128);color:var(--parch);
+  border:1px solid var(--goldline);border-radius:3px;
+  box-shadow:inset 0 0 0 1px rgba(5,9,20,.9),inset 0 0 0 2px rgba(212,175,95,.25)}
+#pauseBtn:hover,#pauseBtn:focus-visible{color:var(--goldbright)}
+#speedBtn{background:rgba(8,13,32,.85)!important;border:1px solid var(--golddim)!important;
+  border-radius:3px!important;color:var(--parch)!important}
+#speedBtn.hot{color:var(--goldbright)!important;border-color:var(--goldline)!important}
+#hud .barOuter{background:rgba(5,8,20,.78);border:1px solid var(--golddim);border-radius:2px;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.8),0 1px 4px rgba(0,0,0,.5);
+  clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 50%,calc(100% - 7px) 100%,7px 100%,0 50%)}
+#hpText{color:var(--parch)}
+#hpBar{background:linear-gradient(180deg,#ff9aa8,#c81e38 55%,#8f1226)}
+#ultBar{background:linear-gradient(90deg,#7a4fd0,#d4af5f)}
+#ultText{color:var(--goldbright)}
+.invSlot{background:rgba(8,13,32,.82);border:1px solid var(--golddim);
+  border-radius:999px 999px 5px 5px;color:var(--parch);
+  box-shadow:inset 0 0 0 1px rgba(5,9,20,.9),inset 0 0 0 2px rgba(212,175,95,.20)}
+.invSlot small{color:var(--goldbright)}
+.invSlot.evo{border-color:var(--goldbright);box-shadow:inset 0 0 0 1px rgba(5,9,20,.9),0 0 14px rgba(212,175,95,.65)}
+#bossName{color:var(--parch);letter-spacing:.08em}
+#bossSpell{color:var(--goldbright)}
+#bossPips{color:var(--goldbright)}
+#ultBtn{color:var(--parch);border:2px solid var(--golddim);
+  background:radial-gradient(circle at 50% 38%,#1d2c63,#0a1128 78%);
+  box-shadow:inset 0 0 0 2px rgba(5,9,20,.9),inset 0 0 0 4px rgba(212,175,95,.35),0 8px 22px rgba(0,0,0,.55)}
+#ultBtn::before{content:"";position:absolute;inset:6px;border-radius:50%;
+  border:1px dashed rgba(212,175,95,.55);animation:ultRing 26s linear infinite;pointer-events:none}
+@keyframes ultRing{to{transform:rotate(360deg)}}
+#ultBtn.ready{border-color:var(--goldbright);color:var(--goldbright);
+  box-shadow:inset 0 0 0 2px rgba(5,9,20,.9),inset 0 0 0 4px rgba(240,212,138,.6),0 0 26px rgba(212,175,95,.85)}
+#joyBase{border:1px solid rgba(212,175,95,.55);background:rgba(10,17,40,.28);
+  box-shadow:inset 0 0 0 6px rgba(212,175,95,.10)}
+#joyKnob{background:radial-gradient(circle at 50% 38%,rgba(240,212,138,.85),rgba(163,127,51,.75));
+  border:1px solid rgba(240,212,138,.8)}
+/* 出現バナー: 金の縁取りリボン */
+#banner{padding:16px 12px 18px;color:var(--parch);letter-spacing:.08em;
+  text-shadow:0 2px 0 #000,0 0 22px rgba(212,175,95,.35);
+  background:
+    linear-gradient(90deg,transparent,rgba(212,175,95,.9) 18%,rgba(240,212,138,1) 50%,rgba(212,175,95,.9) 82%,transparent) top/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,rgba(212,175,95,.9) 18%,rgba(240,212,138,1) 50%,rgba(212,175,95,.9) 82%,transparent) bottom/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,rgba(7,12,30,.88) 16%,rgba(10,17,40,.94) 50%,rgba(7,12,30,.88) 84%,transparent)}
+#banner small{color:var(--goldbright)}
+/* ---------- レベルアップ / ポーズ / 結果 ---------- */
+.overlay{background:rgba(3,5,14,.74)}
+.modal{position:relative;background:linear-gradient(180deg,#101a3d,#070d24);
+  border:1px solid var(--goldline);border-radius:4px;color:var(--parch);
+  box-shadow:inset 0 0 0 1px rgba(5,9,20,.95),inset 0 0 0 3px rgba(212,175,95,.28),0 22px 60px rgba(0,0,0,.7)}
+.modal::before{content:"◆"/"";position:absolute;top:-9px;left:-7px;color:var(--goldline);font-size:15px;text-shadow:0 1px 3px #000}
+.modal::after{content:"◆"/"";position:absolute;bottom:-9px;right:-7px;color:var(--goldline);font-size:15px;text-shadow:0 1px 3px #000}
+.modal h2{color:var(--goldbright);text-shadow:0 2px 0 #3a2a08,0 0 20px rgba(212,175,95,.30)}
+.modal h2::after{content:"— ◆ —"/"";display:block;font-size:11px;letter-spacing:.5em;
+  color:var(--golddim);margin-top:6px;text-shadow:none}
+.modal .sub{color:var(--parchdim)}
+/* 選択カード: 縦長バナー（下端が尖る旗型） */
+.choice{position:relative;isolation:isolate;border:none;border-radius:0;color:var(--parch);
+  padding:18px 12px 30px;
+  background:linear-gradient(180deg,var(--goldline),var(--golddim));
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 20px),50% 100%,0 calc(100% - 20px))}
+.choice::before{content:"";position:absolute;inset:2px;z-index:-1;
+  background:linear-gradient(180deg,#13204a,#080f28 80%);
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 19px),50% 100%,0 calc(100% - 19px))}
+.choice:hover,.choice:focus{background:linear-gradient(180deg,var(--goldbright),var(--goldline));filter:brightness(1.1)}
+.choice:focus-visible{outline:2px solid var(--goldbright);outline-offset:2px}
+.choice .ic{border-radius:50%;background:radial-gradient(circle at 50% 38%,#1d2c63,#0a1128 80%);
+  border:1px solid var(--golddim);
+  box-shadow:inset 0 0 0 2px rgba(5,9,20,.9),inset 0 0 0 3px rgba(212,175,95,.35)}
+.choice.evoC .ic{border-color:var(--goldbright);background:radial-gradient(circle at 50% 38%,#5a4408,#2e2106 82%);
+  box-shadow:inset 0 0 0 2px rgba(5,9,20,.9),inset 0 0 0 3px rgba(240,212,138,.55),0 0 16px rgba(212,175,95,.5)}
+.choice .nm{color:var(--parch)}
+.choice .tag{color:#9fd8e8}
+.choice.evoC .tag{color:var(--goldbright)}
+.choice .ds{color:var(--parchdim)}
+.resultGrid{color:var(--parch)}
+.resultGrid b{color:var(--goldbright)}
+/* ---------- 会話: 羊皮紙の巻物 ---------- */
+#dlgBox{position:absolute;color:#2e2113;border:1px solid #8a6d2f;border-radius:4px;
+  background:
+    radial-gradient(180px 60px at 18% 20%,rgba(163,127,51,.16),transparent 70%),
+    radial-gradient(220px 80px at 84% 88%,rgba(163,127,51,.18),transparent 70%),
+    linear-gradient(180deg,#f0e2bc,#e2cf9e 60%,#d8c28c);
+  box-shadow:inset 0 0 0 1px rgba(255,250,230,.65),inset 0 0 0 3px rgba(138,109,47,.45),0 16px 44px rgba(0,0,0,.6)}
+#dlgBox::before{content:"◆"/"";position:absolute;top:-8px;left:-6px;color:var(--goldline);font-size:13px;text-shadow:0 1px 2px #000}
+#dlgBox::after{content:"◆"/"";position:absolute;bottom:-8px;right:-6px;color:var(--goldline);font-size:13px;text-shadow:0 1px 2px #000}
+#dlgFace{background:#13204a;border:1px solid #8a6d2f;border-radius:999px 999px 5px 5px;
+  box-shadow:inset 0 0 0 2px rgba(234,217,176,.35)}
+#dlgName{color:#7a1f2b}
+#dlgText{color:#2e2113}
+#dlgNext{color:#6d5836}
+@media(max-width:560px){
+  #gameTitle{font-size:clamp(19px,6.3vw,27px);letter-spacing:.02em;white-space:nowrap}
+  #gameSub{font-size:11.5px;letter-spacing:.06em;white-space:nowrap}
+  #gameSub::before,#gameSub::after{margin:0 6px}
+  #heroCanvas{width:min(200px,52vw)}
+  #playPage{padding:12px 14px 16px}
+  .tabBtn{padding:8px 18px}
+  #timerBox{padding:3px 12px 4px}
+  #lvBadge{font-size:17px;padding:2px 9px}
+  #killBox{padding:2px 9px}
+  .choice{padding:14px 12px 26px}
+}
+@media(prefers-reduced-motion:reduce){
+  #ultBtn{animation:none}
+  #ultBtn::before{animation:none}
+  #banner{transition:none}
+}
 </style>
 </head>
 <body>
