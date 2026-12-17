@@ -4485,6 +4485,43 @@ function spawnPart(x,y,vx,vy,life,color,size,grav,drag,src,opt){
     grow:opt&&opt.grow||0,alpha:opt&&opt.alpha,fade:opt&&opt.fade||"",
     shape:opt&&opt.shape||"",len:opt&&opt.len||0});
 }
+/* 敵弾が消える時の粒子: 画面内(見えている範囲)で消える弾だけ、
+   その弾の色の小さな四角いドット粒子を散らして、ふっと消える
+   感じにする。画面外で消える弾には出さない。budgetを渡すと
+   その回に出す粒子総数の上限になり、perで1発あたりの数も
+   抑えられる(必殺技やスペル終了で弾が一斉に消える時に
+   重くならないように)。弾の判定・動きは変えない */
+function bulletOnScreen(b){
+  if(!G||!(cv._w>0))return false;
+  const v=viewSize(),r=b.r||8;
+  return Math.abs(b.x-G.cam.x)<=v.w/2+r&&Math.abs(b.y-G.cam.y)<=v.h/2+r;
+}
+function spawnBulletVanish(b,budget,per){
+  if(!bulletOnScreen(b))return;
+  const r=b.r||8;
+  let n=per||(r>=14?7:r>=10?6:5);
+  if(budget){n=Math.min(n,Math.max(0,budget.left));budget.left-=n;if(n<=0)return}
+  /* 弾の進む向きへ少しだけ勢いを残して、周りへふわっと散らす */
+  const ivx=Math.cos(b.ang||0)*(b.spd||0)*0.22,ivy=Math.sin(b.ang||0)*(b.spd||0)*0.22;
+  for(let i=0;i<n;i++){
+    const a=rand(0,TAU),s=rand(22,86);
+    spawnPart(b.x+rand(-r*.45,r*.45),b.y+rand(-r*.45,r*.45),
+      ivx+Math.cos(a)*s,ivy+Math.sin(a)*s,
+      rand(0.26,0.48),b.color||"#ff5a7a",
+      Math.random()<0.3?6:4,0,0.08,"ebullet",{alpha:0.95});
+  }
+}
+/* 敵弾の一斉消去(必殺技・スペル/フェーズ終了・ボス戦移行など):
+   画面内の弾だけ色に合った粒子を散らす。画面内の弾が多いほど
+   1発あたりを減らし、粒子総数にも上限(300)を付ける */
+function clearEnemyBullets(){
+  let vis=0;
+  for(const b of G.ebullets)if(bulletOnScreen(b))vis++;
+  const per=vis<=40?0:vis<=75?3:vis<=150?2:1;
+  const budget={left:300};
+  for(const b of G.ebullets)spawnBulletVanish(b,budget,per);
+  G.ebullets=[];
+}
 /* 龍の金色の飛散: 鱗の四角い粒子と、進行方向へ伸びる光の帯を混ぜて散らす。
    angは龍の進行方向で、粒子は後ろ寄りに飛ぶ。powerで勢いを調整する */
 function spawnDragonBurst(x,y,ang,n,power){
@@ -5332,9 +5369,12 @@ function updateWeapons(dt){
       const vs2=viewSize();
       const len=Math.hypot(vs2.w,vs2.h)+80,wid=s.area;
       const root=Math.min(len*0.5,Math.max(100,wid*1.6));
-      /* 余韻は形が変わるアニメーション(芯→開く→崩れて散る)が
-         読み取れる長さにする。クールタイム・威力・判定は従来通り */
-      const charge=w.evo?0.18:0.38,linger=w.evo?0.40:0.60;
+      /* 余韻(持続)は形が変わる24フレームのアニメーション(芯→開く→
+         崩れて散る)が最後の消え際まで読み取れるよう、通常0.80秒・
+         進化0.54秒と少し長めにする。フレーム・伸び・薄れ・発光は
+         すべて余韻の進行率kで決まるので、持続に合わせてゆっくりに
+         なる。溜め・クールタイム・威力・太さ・判定は従来通り */
+      const charge=w.evo?0.18:0.38,linger=w.evo?0.54:0.80;
       sfx("charge",charge+0.06);
       const bd={x:p.x,y:p.y-10,ang:baseA,len,w:wid,root,dmg:s.dmg,
         charge,t:0,dur:charge+linger,
@@ -5516,8 +5556,8 @@ function activateUlt(free){
   spawnExplosionFx(p.x,p.y,300,"gold",1.2);
   G.rings.push({x:p.x,y:p.y,r:20,maxR:620,t:0,color:"#e8c15a"});
   G.rings.push({x:p.x,y:p.y,r:10,maxR:460,t:-0.12,color:"#9b5de5"});
-  for(const b of G.ebullets){particles(b.x,b.y,2,"#e8c15a",90,4);if(Math.random()<.06)dropGem(b.x,b.y,1)}
-  G.ebullets=[];G.lasers=G.lasers.filter(l=>l.from==="player");
+  for(const b of G.ebullets)if(Math.random()<.06)dropGem(b.x,b.y,1);
+  clearEnemyBullets();G.lasers=G.lasers.filter(l=>l.from==="player");
   const dmg=170+p.level*13;
   for(const e of[...G.enemies]){
     if(dist2(p.x,p.y,e.x,e.y)<640*640){
@@ -5531,8 +5571,8 @@ function activateUlt(free){
 /* ---- ボス ---- */
 function transitionToBoss(){
   for(const e of G.enemies)particles(e.x,e.y,8,"#9b5de5",160,5);
-  for(const b of G.ebullets)particles(b.x,b.y,2,"#c07dff",80,4);
-  G.enemies=[];G.ebullets=[];G.lasers=[];
+  clearEnemyBullets();
+  G.enemies=[];G.lasers=[];
   if(!G.test&&!SAVE.seenBoss&&CFG.dialogue.boss.length){
     showDialogue(CFG.dialogue.boss,()=>{SAVE.seenBoss=true;saveSave();beginBoss()});
   }else beginBoss();
@@ -5540,7 +5580,7 @@ function transitionToBoss(){
 function beginBoss(){
   const p=G.player;
   G.mode="boss";G.bossT=0;
-  G.enemies=[];G.ebullets=[];G.lasers=G.lasers.filter(l=>l.from==="player");
+  G.enemies=[];clearEnemyBullets();G.lasers=G.lasers.filter(l=>l.from==="player");
   // 全画面固定アリーナ: 現在位置を中心にカメラを固定し、画面端から端までを戦闘範囲にする
   syncZoom();
   G.cam.x=p.x;G.cam.y=p.y;
@@ -5577,8 +5617,7 @@ function damageBoss(dmg){
 }
 function nextPhase(){
   const b=G.boss;
-  for(const bl of G.ebullets)particles(bl.x,bl.y,2,"#e8c15a",90,4);
-  G.ebullets=[];G.lasers=G.lasers.filter(l=>l.from==="player");
+  clearEnemyBullets();G.lasers=G.lasers.filter(l=>l.from==="player");
   particles(b.x,b.y,50,"#ff9de2",320,6);sfx("chest");G.shake=9;
   dropGem(b.x,b.y,15);G.items.push({kind:"heal",x:b.x,y:b.y+30,t:0,vx:0,vy:0});
   if(b.phase+1>=CFG.boss.phases.length){bossDefeated();return}
@@ -5587,7 +5626,7 @@ function nextPhase(){
 function bossDefeated(){
   const b=G.boss;b.dead=true;
   particles(b.x,b.y,140,"#e8c15a",420,7);particles(b.x,b.y,90,"#ff4d6d",320,6);
-  G.ebullets=[];G.lasers=[];G.shake=16;sfx("ult");
+  clearEnemyBullets();G.lasers=[];G.shake=16;sfx("ult");
   $("bossWrap").style.display="none";
   const run=G;
   setTimeout(()=>{
@@ -5890,6 +5929,11 @@ function update(dt){
       if(b.x<arena.left-90||b.x>arena.right+90||b.y<arena.top-90||b.y>arena.bottom+90)b.life=0;
     }else if(Math.abs(b.x-p.x)>1250||Math.abs(b.y-p.y)>1250)b.life=0;
   }
+  /* 寿命・被弾・消去で消える敵弾は、画面内ならその弾の色の
+     小さな四角い粒子を散らしてから取り除く(画面外では出さない。
+     同じフレームに多く消えても粒子総数に上限を付ける) */
+  {const vanishBudget={left:180};
+   for(const b of G.ebullets)if(b.life<=0)spawnBulletVanish(b,vanishBudget);}
   G.ebullets=G.ebullets.filter(b=>b.life>0);
   // lasers
   for(const l of G.lasers){
