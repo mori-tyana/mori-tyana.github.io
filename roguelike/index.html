@@ -195,6 +195,7 @@ button{font-family:inherit;cursor:pointer}
   font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
 #cfgModal .rowBtns{margin-top:12px}
 #cfgModal .miniBtn{min-height:44px}
+#cfgModal a.miniBtn{display:inline-grid;place-items:center;text-decoration:none}
 .sprPrev{width:64px;height:64px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;margin-right:8px;
   background:#17142e;border:1px solid var(--line);border-radius:8px}
 .dbgSearch{width:100%;min-height:44px;padding:8px 12px;font-size:16px;color:var(--text);
@@ -3761,7 +3762,7 @@ function renderDebug(){
           '</div></div>';
       }).join("")+'</div>';
     h+='<div class="dbgCard"><h3>設定データ</h3><p class="dbgNote">敵・弾幕・武器・スキルツリーなどデバッグ設定の書き出し／読み込みです。'+
-      '書き出しはテキスト表示になるので、ダウンロードできない環境でもコピーして取り出せます。読み込みはファイル選択のほか、テキストの貼り付けでもできます。</p><div class="rowBtns">'+
+      '書き出しはファイルのダウンロードのほか、共有・新しいタブ・コピーでも取り出せます。読み込みはファイル選択のほか、テキストの貼り付けでもできます。</p><div class="rowBtns">'+
       '<button class="miniBtn" data-act="exportCfg">JSONを書き出す</button>'+
       '<label class="miniBtn" style="display:inline-grid;place-items:center">JSONファイルを読み込む<input type="file" accept=".json,application/json" id="importCfg" style="display:none"></label>'+
       '<button class="miniBtn" data-act="importCfgText">テキストを貼り付けて読み込む</button>'+
@@ -3852,8 +3853,45 @@ function applyCfgText(txt){
   }catch(err){alert2("読み込めませんでした");return false}
 }
 /* 設定JSONの書き出し／読み込み用モーダル。
-   ダウンロードが使えない環境(アプリ内表示など)でも、テキストを
-   コピーして取り出せるようにする。読み込みも貼り付けでできる。 */
+   ダウンロードは環境で塞がれ方が違うので、複数の経路を用意する:
+   - 通常のブラウザ: 実物の<a download>＋Blob URL(合成クリックにしない)
+   - iPhone/iPad: Blobダウンロードが効かないことがあるため、
+     Web Share APIの共有シート(「ファイルに保存」)を優先する
+   - どちらも塞がれるアプリ内表示など: 新しいタブで開く／全文コピー */
+const CFG_FILENAME="roguelike-shooter-config.json";
+let cfgBlobUrl=null;
+function cfgFile(text){
+  try{return new File([text],CFG_FILENAME,{type:"application/json"})}catch(e){return null}
+}
+function cfgCanShare(text){
+  const f=cfgFile(text||"{}");
+  try{return !!(f&&navigator.share&&navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){return false}
+}
+function cfgIsIOS(){
+  return /iP(hone|ad|od)/.test(navigator.userAgent)||
+    (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+}
+async function shareCfgFile(text){
+  const f=cfgFile(text);
+  if(!f||!cfgCanShare(text))return false;
+  try{await navigator.share({files:[f],title:CFG_FILENAME});return true}
+  catch(e){return !!(e&&e.name==="AbortError")} // 自分で閉じた場合は失敗扱いにしない
+}
+/* ダウンロード用／新しいタブ用リンクのhrefを現在のテキストに合わせる */
+function refreshCfgLinks(){
+  const t=$("cfgText"),dl=$("cfgDownloadBtn"),op=$("cfgOpenBtn");
+  if(!t||!dl||!op)return;
+  let href=null;
+  try{
+    const url=URL.createObjectURL(new Blob([t.value],{type:"application/json"}));
+    if(cfgBlobUrl){const old=cfgBlobUrl;setTimeout(()=>URL.revokeObjectURL(old),60000)}
+    cfgBlobUrl=url;href=url;
+  }catch(e){
+    href="data:application/json;charset=utf-8,"+encodeURIComponent(t.value);
+  }
+  dl.href=href;dl.setAttribute("download",CFG_FILENAME);
+  op.href=href;
+}
 function showCfgModal(text,isExport){
   let m=$("cfgModal");
   if(!m){
@@ -3862,14 +3900,17 @@ function showCfgModal(text,isExport){
       '<h3 id="cfgModalTitle"></h3><p id="cfgModalNote"></p>'+
       '<textarea id="cfgText" spellcheck="false" aria-label="設定JSON"></textarea>'+
       '<div class="rowBtns">'+
-      '<button class="miniBtn on" id="cfgCopyBtn">全文をコピー</button>'+
-      '<button class="miniBtn" id="cfgDownloadBtn">ファイルとしてダウンロード</button>'+
-      '<button class="miniBtn" id="cfgImportBtn">この内容を読み込む</button>'+
+      '<a class="miniBtn on" id="cfgDownloadBtn" href="#" download="'+CFG_FILENAME+'">ダウンロード</a>'+
+      '<button class="miniBtn" id="cfgShareBtn">共有して保存</button>'+
+      '<a class="miniBtn" id="cfgOpenBtn" href="#" target="_blank" rel="noopener">新しいタブで開く</a>'+
+      '<button class="miniBtn" id="cfgCopyBtn">全文をコピー</button>'+
+      '<button class="miniBtn on" id="cfgImportBtn">この内容を読み込む</button>'+
       '<button class="miniBtn" id="cfgCloseBtn">閉じる</button></div></div>';
     document.body.appendChild(m);
     const ta=()=>$("cfgText");
     $("cfgCloseBtn").addEventListener("click",()=>m.classList.remove("on"));
     m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("on")});
+    ta().addEventListener("input",()=>{clearTimeout(ta()._cfgT);ta()._cfgT=setTimeout(refreshCfgLinks,300)});
     $("cfgCopyBtn").addEventListener("click",async()=>{
       const t=ta();t.focus();t.select();t.setSelectionRange(0,t.value.length);
       let ok=false;
@@ -3877,36 +3918,50 @@ function showCfgModal(text,isExport){
       if(!ok){try{ok=document.execCommand("copy")}catch(e){}}
       alert2(ok?"コピーしました":"選択したので、長押し／Ctrl+Cでコピーしてください");
     });
-    $("cfgDownloadBtn").addEventListener("click",()=>{
-      try{
-        const blob=new Blob([ta().value],{type:"application/json"});
-        const a=document.createElement("a");
-        a.href=URL.createObjectURL(blob);a.download="roguelike-shooter-config.json";
-        document.body.appendChild(a);a.click();a.remove();
-        setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-        alert2("ダウンロードを開始しました。できない場合はコピーを使ってください");
-      }catch(e){alert2("ダウンロードできません。コピーを使ってください")}
+    /* 押した瞬間にhrefを最新化してから、リンク本来の動作に任せる */
+    $("cfgDownloadBtn").addEventListener("pointerdown",refreshCfgLinks);
+    $("cfgOpenBtn").addEventListener("pointerdown",refreshCfgLinks);
+    $("cfgDownloadBtn").addEventListener("click",async e=>{
+      const text=ta().value;
+      if(cfgIsIOS()&&cfgCanShare(text)){
+        e.preventDefault();
+        if(!await shareCfgFile(text))
+          alert2("共有できませんでした。「新しいタブで開く」か「全文をコピー」を試してください",4500);
+        return;
+      }
+      alert2("ダウンロードを開始しました。始まらない場合は"+(cfgCanShare(text)?"「共有して保存」か":"")+"「新しいタブで開く」を試してください",4500);
+    });
+    $("cfgShareBtn").addEventListener("click",async()=>{
+      if(!await shareCfgFile(ta().value))
+        alert2("共有できませんでした。「ダウンロード」か「全文をコピー」を試してください",4500);
     });
     $("cfgImportBtn").addEventListener("click",()=>{
       if(applyCfgText(ta().value))m.classList.remove("on");
     });
   }
+  const canShare=isExport&&cfgCanShare(text||"");
   $("cfgModalTitle").textContent=isExport?"設定JSONの書き出し":"設定JSONの読み込み";
   $("cfgModalNote").textContent=isExport
-    ?"下のテキストが現在の設定データです。「全文をコピー」で取り出して、メモやファイルに保存してください。ファイルとしてダウンロードもできます。"
+    ?"「ダウンロード」で設定JSONファイルを保存できます。"+
+      (cfgIsIOS()&&canShare?"共有シートが開くので「ファイルに保存」を選んでください。":"")+
+      "ダウンロードが始まらない場合は"+(canShare?"「共有して保存」":"")+"「新しいタブで開く」「全文をコピー」のどれかを使ってください。"
     :"書き出した設定JSONを下に貼り付けて、「この内容を読み込む」を押してください。";
   const t=$("cfgText");t.value=text||"";
+  ["cfgDownloadBtn","cfgOpenBtn","cfgCopyBtn"].forEach(id=>$(id).style.display=isExport?"":"none");
+  $("cfgShareBtn").style.display=canShare?"":"none";
+  $("cfgImportBtn").style.display=isExport?"none":"";
+  if(isExport)refreshCfgLinks();
   m.classList.add("on");
   t.focus();if(isExport){t.select();t.setSelectionRange(0,t.value.length);t.scrollTop=0}
 }
-function alert2(msg){ // in-page toast
+function alert2(msg,ms){ // in-page toast
   let el=$("toast");
   if(!el){el=document.createElement("div");el.id="toast";
     el.style.cssText="position:fixed;left:50%;bottom:calc(24px + var(--bottom-pad));transform:translateX(-50%);"+
-      "background:#241d55;border:2px solid var(--gold);color:#fff;padding:12px 22px;border-radius:12px;z-index:99;font-weight:700";
+      "background:#241d55;border:2px solid var(--gold);color:#fff;padding:12px 22px;border-radius:12px;z-index:200;font-weight:700;max-width:min(92vw,560px);text-align:center;line-height:1.5";
     document.body.appendChild(el)}
   el.textContent=msg;el.style.display="block";
-  clearTimeout(el._t);el._t=setTimeout(()=>el.style.display="none",2200);
+  clearTimeout(el._t);el._t=setTimeout(()=>el.style.display="none",ms||2200);
 }
 $("debugBody").addEventListener("click",e=>{
   const b=e.target.closest("[data-act]");if(!b)return;
