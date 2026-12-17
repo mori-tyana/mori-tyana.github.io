@@ -5310,7 +5310,7 @@ function updateWeapons(dt){
           vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,
           /* 龍は多段ヒットなので1回あたりの威力を区間数で割る */
           dmg:w.evo?s.dmg/DRAGON_SEGMENTS:s.dmg,
-          pierce:s.pierce,r:(w.evo?34:17)*s.areaMul, /* 龍は太くなった体に合わせて判定も広く */
+          pierce:s.pierce,r:(w.evo?56:17)*s.areaMul, /* 龍の判定半径。判定は頭から尾までの直線だが、見た目の体は太さ約72(半径約36)で上下に約35うねるので、その包絡(約71)に敵の半径ぶんを引いた56にして、見た目に重なった敵へ当たるようにする */
           /* 長い体全体に当たり判定がある(頭がx,y、尾はlenぶん後ろ)。
              判定は頭から尾まで区間に分かれ、segHitsに敵ごとの
              当たった区間のビットマスクを持って、同じ区間が同じ敵に
