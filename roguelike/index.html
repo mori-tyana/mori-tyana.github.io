@@ -6160,20 +6160,19 @@ function render(){
       ctx.restore();
     }
   }
-  // player
-  const pBob=p.moving?Math.abs(Math.sin(p.walkT))*4:Math.sin(G.t*3)*2;
+  // player(画像の中央=当たり判定の中心p.x,p.y。上下動でずらさない)
   const blink=p.invulnT>0&&Math.floor(G.t*16)%2===0;
   const custom=customImg(CFG.player.img);
   const pImg=custom||charSprite()||SPR.player;
   if(p.hurtT>0.15)ctx.filter="brightness(2) sepia(1) hue-rotate(-40deg)";
   ctx.imageSmoothingEnabled=pImg.width>128; // 立ち絵は滑らかに縮小
   if(custom||pImg===SPR.player){ // デバッグ差し替え画像/読み込み前は従来の大きさ
-    shadow(p.x,p.y+24,17);
-    drawSprite(pImg,p.x,p.y-8-pBob,52,p.face<0,blink?0.35:1);
-  }else{ // 立ち絵を縮小して使う(当たり判定・移動はそのまま)
+    shadow(p.x,p.y+26*pImg.height/pImg.width,17);
+    drawSprite(pImg,p.x,p.y,52,p.face<0,blink?0.35:1);
+  }else{ // 立ち絵を縮小して使う(当たり判定の半径・移動はそのまま)
     const ph=82,pw=ph*pImg.width/pImg.height;
-    shadow(p.x,p.y+24,clamp(pw*0.34,13,24));
-    drawSprite(pImg,p.x,p.y+22-ph/2-pBob,pw,p.face<0,blink?0.35:1);
+    shadow(p.x,p.y+ph/2,clamp(pw*0.34,13,24));
+    drawSprite(pImg,p.x,p.y,pw,p.face<0,blink?0.35:1);
   }
   ctx.imageSmoothingEnabled=false;
   ctx.filter="none";
