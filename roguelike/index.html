@@ -598,6 +598,126 @@ input,select,textarea{font-family:inherit}
 #dlgName{color:#7a1f2b}
 #dlgText{color:#2e2113}
 #dlgNext{color:#6d5836}
+
+/* ---------- 宝箱の開封演出(1個/3個/5個) ----------
+   蓋が開いて光が吹き出し、アイテムカードが宝箱から
+   順番に飛び出して並ぶ。5個の時は光と放射を強くする */
+.modal h2,.modal .sub{position:relative;z-index:1}
+#chestFx{display:none;position:relative;height:138px;margin:2px auto 6px;
+  overflow:visible;pointer-events:none}
+#chestFx.on{display:block}
+.chestRays{position:absolute;left:50%;top:54%;width:300px;height:300px;
+  margin:-150px 0 0 -150px;border-radius:50%;opacity:0;--raysOp:.6;
+  background:repeating-conic-gradient(from 0deg,
+    rgba(240,212,138,.30) 0deg 7deg,transparent 7deg 18deg);
+  -webkit-mask-image:radial-gradient(circle,#000 0 26%,transparent 68%);
+  mask-image:radial-gradient(circle,#000 0 26%,transparent 68%)}
+#chestFx.count5 .chestRays{width:380px;height:380px;margin:-190px 0 0 -190px;--raysOp:.9}
+#chestFx.play .chestRays{animation:chestRaysIn .5s ease-out .24s both,
+  chestRaysSpin 14s linear .24s infinite}
+#chestFx.count5.play .chestRays{animation:chestRaysIn .5s ease-out .24s both,
+  chestRaysSpin 7s linear .24s infinite}
+@keyframes chestRaysIn{from{opacity:0}to{opacity:var(--raysOp,.6)}}
+@keyframes chestRaysSpin{to{rotate:360deg}}
+.chestBeam{position:absolute;left:50%;bottom:42px;width:150px;height:96px;
+  transform:translateX(-50%) scaleY(0);transform-origin:50% 100%;opacity:0;
+  background:linear-gradient(180deg,rgba(255,246,216,0),
+    rgba(255,233,163,.55) 45%,rgba(240,212,138,.95));
+  clip-path:polygon(38% 100%,62% 100%,100% 0,0 0)}
+#chestFx.play .chestBeam{animation:chestBeamIn .55s ease-out .26s both}
+@keyframes chestBeamIn{0%{opacity:0;transform:translateX(-50%) scaleY(0)}
+  35%{opacity:1}100%{opacity:.75;transform:translateX(-50%) scaleY(1)}}
+.chestBox{position:absolute;left:50%;bottom:6px;width:104px;height:104px;
+  transform:translateX(-50%)}
+#chestFx.play .chestBox{animation:chestShake .34s ease-in-out both}
+@keyframes chestShake{0%,100%{transform:translateX(-50%) rotate(0)}
+  20%{transform:translateX(calc(-50% - 3px)) rotate(-2.4deg)}
+  45%{transform:translateX(calc(-50% + 3px)) rotate(2.4deg)}
+  70%{transform:translateX(calc(-50% - 2px)) rotate(-1.6deg) scale(1.04)}}
+.chestImg{position:absolute;inset:0;width:104px;height:104px;
+  object-fit:contain;image-rendering:auto;
+  filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
+.chestBottom{clip-path:inset(58% 0 0 0)}
+.chestLid{clip-path:inset(0 0 42% 0);transform-origin:50% 58%}
+.chestMouth{position:absolute;left:7%;top:41%;width:86%;height:17%;
+  border-radius:50%;opacity:0;
+  background:radial-gradient(ellipse at 50% 50%,#fff6d8 0,#f2c14e 42%,#7a4a08 78%,rgba(58,36,4,0) 100%)}
+#chestFx.play .chestMouth{animation:chestMouthIn .45s ease-out .3s both}
+@keyframes chestMouthIn{from{opacity:0;transform:scaleY(.3)}
+  to{opacity:1;transform:scaleY(1)}}
+#chestFx.play .chestLid{animation:chestLidOpen .6s cubic-bezier(.25,1.35,.45,1) .3s both}
+@keyframes chestLidOpen{0%{transform:translateY(0) rotate(0)}
+  55%{transform:translateY(-42px) rotate(-17deg) scale(1.03)}
+  100%{transform:translateY(-35px) rotate(-12deg)}}
+.chestSparkles i{position:absolute;left:50%;top:58%;width:5px;height:5px;
+  background:#ffe9a3;box-shadow:0 0 8px 2px rgba(240,212,138,.8);opacity:0}
+#chestFx.play .chestSparkles i{animation:chestSpark .8s ease-out both;
+  animation-delay:calc(.3s + var(--d)*.07s)}
+@keyframes chestSpark{0%{opacity:0;transform:translate(0,0) scale(.4) rotate(0)}
+  25%{opacity:1}100%{opacity:0;
+  transform:translate(var(--sx),var(--sy)) scale(1.15) rotate(160deg)}}
+#chestCountBadge{position:absolute;right:calc(50% - 108px);top:8px;
+  font-size:30px;font-weight:900;color:var(--goldbright);
+  text-shadow:0 2px 0 #3a2a08,0 0 18px rgba(212,175,95,.75);opacity:0}
+#chestFx.count5 #chestCountBadge{font-size:40px;color:#ffe9a3}
+#chestFx.play #chestCountBadge{animation:chestBadgePop .5s cubic-bezier(.2,1.6,.4,1) .42s both}
+@keyframes chestBadgePop{0%{opacity:0;transform:scale(.3) rotate(-14deg)}
+  100%{opacity:1;transform:scale(1) rotate(6deg)}}
+#choiceOverlay.chest5 .modal{width:min(800px,100%);
+  box-shadow:inset 0 0 0 1px rgba(5,9,20,.95),inset 0 0 0 3px rgba(240,212,138,.5),
+  0 0 44px rgba(212,175,95,.45),0 22px 60px rgba(0,0,0,.7)}
+#choiceOverlay.chest3 .modal{width:min(700px,100%)}
+.choiceRow.chestCount1{grid-template-columns:1fr;justify-items:center}
+.choiceRow.chestCount1 .chestItem{width:min(340px,100%)}
+.choiceRow.chestCount5{grid-template-columns:repeat(5,1fr);gap:8px}
+.choiceRow.chestCount5 .chestItem{padding:13px 7px 24px}
+.choiceRow.chestCount5 .ic{width:48px;height:48px}
+.choiceRow.chestCount5 .ic img{width:40px;height:40px}
+.choiceRow.chestCount5 .nm{font-size:13.5px}
+.choiceRow.chestCount5 .ds{font-size:11px}
+.chestItem{cursor:default}
+#chestFx.on~.choiceRow .chestItem{animation:chestItemFly .58s cubic-bezier(.2,1.35,.4,1) both;
+  animation-delay:calc(.44s + var(--i)*.17s)}
+@keyframes chestItemFly{0%{opacity:0;
+  transform:translate(var(--fromX,0px),-104px) scale(.22) rotate(-9deg)}
+  55%{opacity:1}
+  100%{opacity:1;transform:translate(0,0) scale(1) rotate(0)}}
+#chestClaimBtn{display:none}
+#chestClaimBtn.on{display:inline-block;animation:chestClaimIn .4s ease-out both}
+@keyframes chestClaimIn{from{opacity:0;transform:translateY(8px)}
+  to{opacity:1;transform:none}}
+@media(max-width:560px){
+  #choiceOverlay.chest3 .modal,#choiceOverlay.chest5 .modal{padding:14px 12px}
+  #choiceOverlay.chest5 .modal h2{font-size:23px;letter-spacing:.03em;white-space:nowrap}
+  #choiceOverlay.chest3 .modal h2{font-size:25px;white-space:nowrap}
+  #chestFx{height:92px}
+  .chestBox,.chestImg{width:70px;height:70px}
+  .chestBeam{bottom:32px;height:72px}
+  #chestFx.count5 .chestRays{width:320px;height:320px;margin:-160px 0 0 -160px}
+  .choiceRow.chestCount3 .chestItem .ds,.choiceRow.chestCount5 .chestItem .ds{
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .choiceRow.chestCount5 .chestItem{padding:7px 10px 13px}
+  .choiceRow.chestCount5 .chestItem .ic{width:42px;height:42px}
+  .choiceRow.chestCount5 .chestItem .ds{-webkit-line-clamp:1}
+  #chestCountBadge{right:calc(50% - 92px);font-size:25px}
+  #chestFx.count5 #chestCountBadge{font-size:33px}
+  .choiceRow.chestCount3,.choiceRow.chestCount5{grid-template-columns:1fr;gap:7px}
+  .choiceRow.chestCount3 .chestItem,.choiceRow.chestCount5 .chestItem{
+    flex-direction:row;text-align:left;align-items:center;
+    padding:9px 12px 15px;gap:11px}
+  .choiceRow.chestCount3 .chestItem .ic,.choiceRow.chestCount5 .chestItem .ic{
+    flex:none;width:48px;height:48px}
+  .chestItem .chestText{display:flex;flex-direction:column;gap:2px;min-width:0}
+}
+@media(min-width:561px){.chestItem .chestText{display:contents}}
+@media(prefers-reduced-motion:reduce){
+  #chestFx.play .chestRays,#chestFx.play .chestBeam,#chestFx.play .chestBox,
+  #chestFx.play .chestLid,#chestFx.play .chestSparkles i,
+  #chestFx.play #chestCountBadge,#chestFx.on~.choiceRow .chestItem,
+  #chestClaimBtn.on{animation:none;opacity:1}
+  .chestBeam{transform:translateX(-50%)}
+}
+
 @media(max-width:560px){
   #gameTitle{font-size:clamp(19px,6.3vw,27px);letter-spacing:.02em;white-space:nowrap}
   #gameSub{font-size:11.5px;letter-spacing:.06em;white-space:nowrap}
@@ -726,9 +846,21 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
       <div class="modal">
         <h2 id="choiceTitle">レベルアップ！</h2>
         <div class="sub" id="choiceSub"></div>
+        <div id="chestFx" aria-hidden="true">
+          <div class="chestRays"></div>
+          <div class="chestBeam"></div>
+          <div class="chestBox">
+            <div class="chestMouth"></div>
+            <img class="chestImg chestBottom" data-ic="chest" alt="">
+            <img class="chestImg chestLid" data-ic="chest" alt="">
+          </div>
+          <div class="chestSparkles"><i style="--d:0;--sx:-92px;--sy:-72px"></i><i style="--d:1;--sx:-58px;--sy:-104px"></i><i style="--d:2;--sx:-20px;--sy:-118px"></i><i style="--d:3;--sx:24px;--sy:-112px"></i><i style="--d:4;--sx:64px;--sy:-96px"></i><i style="--d:5;--sx:98px;--sy:-62px"></i><i style="--d:6;--sx:-112px;--sy:-28px"></i><i style="--d:7;--sx:116px;--sy:-22px"></i><i style="--d:8;--sx:-40px;--sy:-86px"></i><i style="--d:9;--sx:44px;--sy:-80px"></i></div>
+          <div id="chestCountBadge"></div>
+        </div>
         <div class="choiceRow" id="choiceRow"></div>
         <div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
           <button class="ghostBtn" id="rerollBtn">リロール</button>
+          <button class="bigBtn" id="chestClaimBtn">受け取る</button>
         </div>
       </div>
     </div>
@@ -5545,12 +5677,24 @@ function sfx(name,dur){
     case "gem":tone(1320,1760,.07,"sine",.035);break;
     case "coin":tone(1560,2090,.1,"square",.03);break;
     case "hurt":tone(220,70,.22,"sawtooth",.09);break;
-    case "level":{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,f,.16,"triangle",.07),i*80))}break;
+    case "level":{ /* レベルアップのファンファーレ: 上昇アルペジオ+きらめき+締めの和音 */
+      [523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>{
+        tone(f,f,.22,"triangle",.09);tone(f*2,f*2,.14,"sine",.028)},i*75));
+      setTimeout(()=>[1047,1319,1568].forEach(f=>tone(f,f,.4,"triangle",.055)),400);
+    }break;
     case "ult":tone(160,1400,.5,"sawtooth",.08);break;
     case "charge":tone(220,920,dur||.34,"triangle",.03);break;
     case "swing":tone(760,240,.16,"triangle",.018);break; /* 大剣が1周するたびの風切り音 */
     case "graze":tone(1980,2400,.05,"sine",.02);break;
-    case "chest":{[784,988,1175,1568].forEach((f,i)=>setTimeout(()=>tone(f,f,.18,"triangle",.07),i*90))}break;
+    case "chest":{ /* 宝箱: 蓋の音→中身の個数ぶん、カードが飛び出すのに合わせて鳴る */
+      const n=dur===5?5:dur===3?3:1;
+      tone(196,392,.16,"triangle",.06);
+      [784,988,1175,1568].forEach((f,i)=>setTimeout(()=>tone(f,f,.18,"triangle",.07),120+i*80));
+      for(let i=0;i<n;i++)setTimeout(()=>{
+        const f=[1047,1319,1568,2093,2637][i];
+        tone(f,f,.2,"sine",.075);tone(f/2,f/2,.16,"triangle",.045)},440+i*170);
+      if(n===5)setTimeout(()=>[1568,2093,2637].forEach(f=>tone(f,f,.45,"triangle",.05)),440+5*170);
+    }break;
     case "boss":tone(98,65,.8,"sawtooth",.1);break;
     case "click":tone(700,700,.05,"square",.03);break;
   }
@@ -6719,6 +6863,7 @@ function spawnPart(x,y,vx,vy,life,color,size,grav,drag,src,opt){
     breakAt:opt&&opt.breakAt,
     seed:opt&&opt.seed!==undefined?opt.seed:Math.random(),
     cx:opt&&opt.cx||0,cy:opt&&opt.cy||0,
+    under:!!(opt&&opt.under), /* アンク爆発の粒子は一番下のレイヤー */
     fine:!!(opt&&opt.fine)});
 }
 /* 拳(通常)の火の粉: 小さなオレンジ〜金の四角いドット粒子。
@@ -6833,7 +6978,7 @@ function spawnFeathers(x,y,n,spread,power){
       Math.sin(a)*out*0.6-rand(90,260)*pw,
       rand(1.7,2.9),"#9b5de5",big?rand(30,42):rand(17,29),
       0,0.55,"feather",
-      {shape:"feather",glow:randi(0,2),
+      {shape:"feather",glow:randi(0,2),under:true, /* 羽はアンク進化の爆発の一部として一番下 */
        alpha:big?0.98:rand(0.72,0.95),
        ang:rand(0,TAU),angV:rand(-3.2,3.2),seed:Math.random()});
   }
@@ -6846,7 +6991,7 @@ function spawnSmokePuffs(x,y,maxR,kind){
     spawnPart(x+Math.cos(a)*rr,y+Math.sin(a)*rr*0.78,
       Math.cos(a)*rand(18,80),-rand(26,88),rand(0.9,1.7),
       kind==="ankhEvo"?"#6a4fa8":"#55456e",rand(52,128),-18,0.35,"boom",
-      {shape:"smoke",grow:rand(46,86),
+      {shape:"smoke",grow:rand(46,86),under:kind==="ankhEvo",
        alpha:kind==="ankhEvo"?rand(0.13,0.26):rand(0.10,0.22),
        glow:kind==="ankhEvo"?1:0, /* アンク進化は彩度の高い紫の煙の塊 */
        seed:Math.random()});
@@ -6854,6 +6999,7 @@ function spawnSmokePuffs(x,y,maxR,kind){
 }
 function spawnExplosionFx(x,y,maxR,kind,scale,mini){
   const pal=BOOM_PARTS[kind]||BOOM_PARTS.fire;
+  const under=kind==="gold"||kind==="ankhEvo"; /* アンク爆発(通常/進化)の粒子は一番下のレイヤー */
   const sc=scale||1;
   /* 大きな爆発でも細かい粒が一瞬で画面外へ消えないよう、速さに上限を付ける */
   const spd=clamp(maxR*3.1,190,920);
@@ -6882,7 +7028,7 @@ function spawnExplosionFx(x,y,maxR,kind,scale,mini){
       fast?rand(0.18,0.36):rand(0.3,0.65),
       pal.ember[randi(0,pal.ember.length-1)],
       fast?rand(1,1.8):1.4+1.2*Math.pow(Math.random(),1.4),
-      fast?260:520,0.22,"boom",{fine:true,alpha:0.95});
+      fast?260:520,0.22,"boom",{fine:true,alpha:0.95,under});
   }
   if(!mini){ /* 破片: 細かくして数を増やし、重く放物線で落ちる */
     for(let i=0;i<nDebris&&room();i++,budget--){
@@ -6890,7 +7036,7 @@ function spawnExplosionFx(x,y,maxR,kind,scale,mini){
       spawnPart(x,y,Math.cos(a)*s,Math.sin(a)*s-rand(60,190),rand(0.4,0.8),
         Math.random()<0.35?pal.ember[2]:pal.debris,
         Math.random()<0.18?rand(3.2,4):rand(1.8,3.2),
-        780,0.55,"boom",{fine:true,alpha:0.95});
+        780,0.55,"boom",{fine:true,alpha:0.95,under});
     }
     /* 地面を這う土煙: 細かい粒が横へ広がって沈む */
     for(let i=0;i<nDust&&room();i++,budget--){
@@ -6898,7 +7044,7 @@ function spawnExplosionFx(x,y,maxR,kind,scale,mini){
       spawnPart(x+Math.cos(a)*maxR*0.3,y+Math.sin(a)*maxR*0.3+6,
         Math.cos(a)*s,Math.sin(a)*s*0.45,rand(0.45,0.85),
         pal.dust[randi(0,1)],rand(2.4,4),120,0.05,"boom",
-        {fine:true,grow:4,alpha:0.35});
+        {fine:true,grow:4,alpha:0.35,under});
     }
   }
   /* 煙: 細かい粒がゆっくり膨らみながら上へ流れる */
@@ -6907,7 +7053,7 @@ function spawnExplosionFx(x,y,maxR,kind,scale,mini){
     spawnPart(x+Math.cos(a)*rr,y+Math.sin(a)*rr*0.8,
       Math.cos(a)*rand(14,64),-rand(34,96),rand(0.6,1.15),
       pal.smoke[randi(0,2)],rand(2.8,4.6),-46,0.14,"boom",
-      {fine:true,grow:5.5,alpha:0.38});
+      {fine:true,grow:5.5,alpha:0.38,under});
   }
   /* アンク進化と必殺技だけ煙の塊を重ねる。紫の羽はアンク進化だけ
      (必殺技のブラックホールには羽を出さない) */
@@ -7493,11 +7639,13 @@ function explodeAnkh(w,s){
   const visR=w.evo?radius:Math.min(radius,340);
   /* 進化は専用の大きな爆発絵(ankhEvo)、通常は従来の金の爆発。
      威力と持続は従来通り */
+  /* under: 描画レイヤーを一番下(背景の上・敵/自機/弾の下)にして、
+     爆発で敵や弾が見えなくならないようにする */
   G.booms.push({x:p.x,y:p.y,maxR:visR,t:0,dur:w.evo?1.05:0.85,
-    kind:w.evo?"ankhEvo":"gold",flip:Math.random()<0.5,popIdx:0});
+    kind:w.evo?"ankhEvo":"gold",flip:Math.random()<0.5,popIdx:0,under:true});
   spawnExplosionFx(p.x,p.y,visR,w.evo?"ankhEvo":"gold",w.evo?1.5:1.15);
-  G.rings.push({x:p.x,y:p.y,r:16,maxR:w.evo?radius:Math.min(radius,900),t:0,color:w.evo?"#c95da8":"#e8c15a",ellipse:w.evo?0.42:0});
-  G.rings.push({x:p.x,y:p.y,r:10,maxR:w.evo?radius*.72:Math.min(radius*.72,660),t:-0.09,color:w.evo?"#ffd23d":"#c9a8ff"});
+  G.rings.push({x:p.x,y:p.y,r:16,maxR:w.evo?radius:Math.min(radius,900),t:0,color:w.evo?"#c95da8":"#e8c15a",ellipse:w.evo?0.42:0,under:true});
+  G.rings.push({x:p.x,y:p.y,r:10,maxR:w.evo?radius*.72:Math.min(radius*.72,660),t:-0.09,color:w.evo?"#ffd23d":"#c9a8ff",under:true});
   sfx("ult");G.shake=Math.max(G.shake,w.evo?11:6);
   areaDamage(p.x,p.y,radius,dmg,320);
 }
@@ -8542,7 +8690,8 @@ function buildChoices(){
 }
 let curChoices=[];
 function openLevelUp(){
-  G.choiceOpen=true;sfx("level");
+  hideChestFx();
+  G.choiceOpen=true;audio();sfx("level");
   $("choiceTitle").textContent="レベルアップ！ Lv."+G.player.level;
   $("choiceSub").textContent="武器枠 "+G.weapons.length+"/3　パッシブ枠 "+G.passives.length+"/3";
   curChoices=buildChoices();renderChoices();
@@ -8587,45 +8736,146 @@ function applyChoice(c){
   if(G.pendingLevels>0){openLevelUp()}
   else{G.choiceOpen=false;$("choiceOverlay").classList.remove("on")}
 }
+/* 宝箱の中身の個数: 1個25% / 3個50% / 5個25% */
+function chestItemCount(){
+  const r=Math.random();
+  return r<0.25?1:r<0.75?3:5;
+}
+/* 宝箱の中身を count 個ぶん決める。中身は所持武器・パッシブの強化と
+   進化(進化条件を満たしていれば最優先)。同じ武器が複数回当たって
+   Lv5に届いた場合は、その宝箱の中で進化まで進むこともある。
+   強化できるものが無くなったらコイン/HP全回復で埋める。
+   実際の反映は applyChestItems でまとめて行うため、ここでは
+   所持状態のコピー(sim)で先読みして上限を超えないようにする */
+function rollChestItems(count){
+  const simW=G.weapons.map(w=>({id:w.id,lv:w.lv,evo:w.evo}));
+  const simP=G.passives.map(p=>({id:p.id,lv:p.lv}));
+  const items=[];let healGiven=false;
+  for(let i=0;i<count;i++){
+    const evos=simW.filter(w=>w.lv>=5&&!w.evo&&
+      simP.some(p=>p.id===weaponById(w.id).evoPassive));
+    if(evos.length){
+      const w=evos[0],def=weaponById(w.id);w.evo=true;
+      items.push({kind:"evo",id:w.id,icon:def.icon,iconKey:def.iconKey,
+        tag:"宝箱から進化！",evo:true,name:def.evoName,
+        desc:def.evoDesc||(def.name+" が進化した！")});
+      continue;
+    }
+    const pool=[];
+    simW.forEach(w=>{if(w.lv<5)pool.push({t:"weaponUp",w})});
+    simP.forEach(p=>{if(p.lv<3)pool.push({t:"passiveUp",p})});
+    if(pool.length){
+      const pick=pool[randi(0,pool.length-1)];
+      if(pick.t==="weaponUp"){
+        const w=pick.w,def=weaponById(w.id),from=w.lv;
+        const desc=weaponUpDesc({id:w.id,lv:from,evo:w.evo},def);
+        w.lv++;
+        items.push({kind:"weaponUp",id:w.id,icon:def.icon,iconKey:def.iconKey,
+          evo:!!w.evo,tag:"武器 Lv."+from+"→"+w.lv,
+          name:w.evo?def.evoName:def.name,desc});
+      }else{
+        const p=pick.p,def=passiveById(p.id),from=p.lv;p.lv++;
+        items.push({kind:"passiveUp",id:p.id,icon:def.icon,iconKey:def.iconKey,
+          tag:"パッシブ Lv."+from+"→"+p.lv,name:def.name,desc:def.desc});
+      }
+    }else if(!healGiven&&Math.random()<0.4){
+      healGiven=true;
+      items.push({kind:"healFull",icon:"回",iconKey:"heart",tag:"宝箱",
+        name:"HP全回復",desc:"体力が満タンになった"});
+    }else{
+      const n=randi(40,110);
+      items.push({kind:"coinsN",n,icon:"金",iconKey:"coin",tag:"宝箱",
+        name:"コイン+"+n,desc:"持ち帰りコインが増えた"});
+    }
+  }
+  return items;
+}
+function applyChestItems(items){
+  let evoName="";
+  for(const c of items){
+    if(c.kind==="coinsN")G.coins+=c.n;
+    else if(c.kind==="healFull")G.player.hp=G.player.maxHp;
+    else if(c.kind==="evo"){
+      const w=G.weapons.find(w=>w.id===c.id);
+      if(w&&!w.evo){w.evo=true;evoName=weaponById(c.id).evoName;
+        if(weaponById(c.id).behavior==="ankh")ATK.boostNova()}
+    }
+    else if(c.kind==="weaponUp"){
+      const w=G.weapons.find(w=>w.id===c.id);
+      if(w)w.lv=Math.min(5,w.lv+1);
+    }
+    else if(c.kind==="passiveUp"){
+      const p=G.passives.find(p=>p.id===c.id);
+      if(p)p.lv=Math.min(3,p.lv+1);
+    }
+  }
+  /* パッシブ強化で最大HPが伸びたぶんは今のHPにも足す(レベルアップと同じ) */
+  const p=G.player,st=computeStats(),newMax=CFG.player.maxHp+st.hpBonus;
+  if(newMax>p.maxHp){p.hp+=newMax-p.maxHp;p.maxHp=newMax}
+  updateInvHud();updateHud();
+  if(evoName)banner("進化！",evoName);
+}
+function hideChestFx(){
+  $("chestFx").className="";
+  $("chestClaimBtn").className="bigBtn";
+  $("choiceOverlay").classList.remove("chest3","chest5");
+  $("choiceRow").className="choiceRow";
+}
 function openChest(){
   if(G.test){ // 武器テスト中は進化・武器追加をせず、回復だけにする
     G.player.hp=G.player.maxHp;
     floatText(G.player.x,G.player.y-44,"HP全回復","#5fe08a");
     sfx("chest");updateHud();return;
   }
-  G.choiceOpen=true;sfx("chest");
-  const evos=evoEligible();
-  let c;
-  if(evos.length){const w=evos[0],def=weaponById(w.id);
-    c={kind:"evo",id:w.id,icon:def.icon,iconKey:def.iconKey,tag:"宝箱から進化！",evo:true,name:def.evoName,desc:def.evoDesc||(def.name+" が進化した！")};
-  }else{
-    const ups=G.weapons.filter(w=>w.lv<5);
-    const roll=Math.random();
-    if(ups.length&&roll<0.45){const w=ups[randi(0,ups.length-1)],def=weaponById(w.id);
-      c={kind:"weaponUp",id:w.id,icon:def.icon,iconKey:def.iconKey,evo:!!w.evo,tag:"宝箱",name:(w.evo?def.evoName:def.name)+" Lv."+(w.lv+1),desc:"武器が強化された"}}
-    else if(roll<0.75){const n=randi(40,110);
-      c={kind:"coinsN",n,icon:"金",iconKey:"coin",tag:"宝箱",name:"コイン+"+n,desc:"持ち帰りコインが増えた"}}
-    else c={kind:"healFull",icon:"回",iconKey:"heart",tag:"宝箱",name:"HP全回復",desc:"体力が満タンになった"};
-  }
-  $("choiceTitle").textContent="宝箱を開けた！";
-  $("choiceSub").textContent="";
+  const count=chestItemCount(),items=rollChestItems(count);
+  G.choiceOpen=true;sfx("chest",count);
+  $("choiceTitle").textContent=count===5?"宝箱から5つ！大当たり！"
+    :count===3?"宝箱から3つ！":"宝箱を開けた！";
+  $("choiceSub").textContent=count===1?"アイテムが1つ出てきた"
+    :"アイテムが"+count+"つ飛び出した！";
   $("rerollBtn").style.display="none";
-  $("choiceRow").innerHTML="";
-  const b=document.createElement("button");
-  b.className="choice"+(c.evo?" evoC":"");b.style.gridColumn="1/-1";
-  b.innerHTML='<span class="tag">'+esc(c.tag)+'</span><span class="ic">'+iconHTML(c)+
-    '</span><span class="nm">'+esc(c.name)+'</span><span class="ds">'+esc(c.desc)+"</span>";
-  b.addEventListener("click",()=>{
-    if(c.kind==="coinsN")G.coins+=c.n;
-    else if(c.kind==="healFull")G.player.hp=G.player.maxHp;
-    else if(c.kind==="evo"){G.weapons.find(w=>w.id===c.id).evo=true;
-      if(weaponById(c.id).behavior==="ankh")ATK.boostNova()}
-    else if(c.kind==="weaponUp")G.weapons.find(w=>w.id===c.id).lv++;
-    updateInvHud();updateHud();
-    G.choiceOpen=false;$("choiceOverlay").classList.remove("on");
+  const overlay=$("choiceOverlay");
+  overlay.classList.toggle("chest3",count===3);
+  overlay.classList.toggle("chest5",count===5);
+  /* 開封演出: 蓋が開いて光が吹き出し、カードが宝箱から飛び出す。
+     アニメーションはクラス付け直しで毎回最初から再生する */
+  const fx=$("chestFx");
+  const chestSrc=iconSrc("chest")||(SPR.chest?SPR.chest.toDataURL():"");
+  if(chestSrc)fx.querySelectorAll(".chestImg")
+    .forEach(img=>{img.src=chestSrc});
+  $("chestCountBadge").textContent="×"+count;
+  fx.className="on count"+count;
+  void fx.offsetWidth;
+  fx.classList.add("play");
+  const row=$("choiceRow");
+  row.className="choiceRow chestCount"+count;
+  row.innerHTML="";
+  items.forEach((c,i)=>{
+    const d=document.createElement("div");
+    d.className="choice chestItem"+(c.evo?" evoC":"");
+    d.style.setProperty("--i",i);
+    d.style.setProperty("--fromX",
+      Math.round(((count-1)/2-i)*86)+"px");
+    d.innerHTML='<span class="ic">'+iconHTML(c)+'</span>'+
+      '<span class="chestText"><span class="tag">'+esc(c.tag)+'</span>'+
+      '<span class="nm">'+esc(c.name)+'</span>'+
+      '<span class="ds">'+esc(c.desc)+"</span></span>";
+    row.appendChild(d);
   });
-  $("choiceRow").appendChild(b);
-  $("choiceOverlay").classList.add("on");
+  const claim=$("chestClaimBtn");
+  claim.textContent=count>1?count+"つのアイテムを受け取る":"受け取る";
+  claim.disabled=false;
+  claim.className="bigBtn on";
+  claim.style.animationDelay=(0.55+count*0.17)+"s";
+  claim.onclick=()=>{
+    if(claim.disabled)return;claim.disabled=true;
+    applyChestItems(items);sfx("gem");
+    hideChestFx();
+    G.choiceOpen=false;overlay.classList.remove("on");
+    if(G.pendingLevels>0&&!G.dlgOpen&&!G.over)openLevelUp();
+  };
+  overlay.classList.add("on");
+  claim.focus({preventScroll:true});
 }
 /* ---- メイン更新 ---- */
 function update(dt){
@@ -9022,6 +9272,205 @@ function drawSprite(spr,x,y,w,flip,alpha){
   ctx.drawImage(spr,-w/2,-h/2,w,h);ctx.restore();
   return h;
 }
+/* 爆発の描画。under=true はアンク爆発(通常/進化)だけを
+   背景のすぐ上・敵や自機や弾より下に描くための一番下のレイヤー */
+function drawBooms(under){
+  // 爆発: 閃光→膨らむ火球→煙になって消えるまで連続して滑らかに描く。
+  // 火球本体は細かいドット絵の多フレーム、大きさ・濃さ・閃光も
+  // 段階を付けず連続して変える。閃光と芯の光はなめらかなグラデーション
+  for(const bm of G.booms){
+    if(!!bm.under!==under)continue; /* アンク爆発だけ一番下で描く */
+    const k=clamp(bm.t/bm.dur,0,1);
+    const frames=bm.kind==="dark"?ATK.boomDark
+      :bm.kind==="ankhEvo"?ATK.boomAnkhEvo
+      :bm.kind==="ult"?ATK.boomUlt
+      :bm.kind==="gold"?ATK.boomGold:ATK.boom;
+    const fi=Math.min(frames.length-1,Math.floor(k*frames.length));
+    let spr=frames[fi];
+    if(!spr){ /* 事前生成が間に合っていない間は、生成済みの近い
+                 フレーム、それも無ければ金の爆発で代用して止まらない。
+                 アンク進化は生成が終わるまで爆発自体を待たせるので
+                 ここには来ない */
+      for(let d=1;d<frames.length&&!spr;d++)
+        spr=frames[fi-d]||frames[fi+d];
+      if(!spr)spr=ATK.boomGold[fi];
+    }
+    /* 膨らみ: 最初速く、後はゆっくり広がり続けて煙になる。
+       スプライト周りの余白ぶん大きく描き、火球の大きさは従来通り */
+    const grow=0.86+0.20*(1-Math.pow(1-k,2.6));
+    const sz=bm.maxR*2.3*grow*ATK.boomScale;
+    ctx.save();ctx.translate(bm.x,bm.y);
+    if(bm.flip)ctx.scale(-1,1);
+    /* 閃光と火球の芯の光(加算) */
+    ctx.globalCompositeOperation="lighter";
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+    const flash=ATK.flash[bm.kind]||ATK.flash.fire;
+    const glow=bm.glow==null?1:bm.glow; /* 爆発ごとの閃光の強さ(進化黒魔術は弱める) */
+    if(k<0.18){
+      const fk=k/0.18;
+      const fs=bm.maxR*(2.1+2.3*(1-Math.pow(1-fk,2)));
+      ctx.globalAlpha=Math.pow(1-fk,1.6)*0.95*glow;
+      ctx.drawImage(flash,-fs/2,-fs/2,fs,fs);
+    }
+    if(k<0.55){
+      const cs=bm.maxR*(2.2+0.7*(k/0.55));
+      ctx.globalAlpha=0.34*Math.pow(1-k/0.55,1.25)*glow;
+      ctx.drawImage(flash,-cs/2,-cs/2,cs,cs);
+    }
+    ctx.globalCompositeOperation="source-over";
+    ctx.imageSmoothingEnabled=false;
+    /* 煙になるにつれて滑らかに薄くなり、最後に急に消えない */
+    const fade=clamp((k-0.66)/0.34,0,1);
+    ctx.globalAlpha=1-0.82*(fade*fade*(3-2*fade));
+    ctx.drawImage(spr,-sz/2,-sz/2,sz,sz);
+    ctx.restore();
+  }
+  ctx.globalAlpha=1;
+}
+function drawRings(under){
+  // rings / particles / floats(リングもドットの粒で描く)
+  for(const r of G.rings){
+    if(!!r.under!==under)continue; /* アンク爆発の衝撃波も一番下 */
+    if(r.t<0)continue;
+    /* 衝撃波: 太い外側の輪と薄い内側の輪の2重で、広がるほど薄くなる */
+    const a=clamp(1-r.t/0.6,0,1);
+    ctx.fillStyle=r.color;
+    /* 大剣の輪(fine)は細かい粒を密に並べる。他の輪は従来通り */
+    const step=r.fine?Math.max(28,Math.round(r.r/3.2))
+      :Math.max(12,Math.round(r.r/6));
+    for(let row=0;row<2;row++){
+      const rr=row?r.r*0.9:r.r;
+      const bs=r.fine?(row?(a>0.5?2.4:1.8):(a>0.55?3.4:a>0.3?2.8:2.2))
+        :(row?(a>0.5?5:4):(a>0.55?8:a>0.3?6:5));
+      /* 濃さは段階を付けず、広がるにつれて連続して薄くなる */
+      ctx.globalAlpha=Math.pow(a,0.8)*(row?0.45:1);
+      for(let i=0;i<step;i++){
+        if(row&&i%2&&!r.fine)continue;
+        let th=(i+(row?0.5:0))/step*TAU,rr2=rr,bs2=bs;
+        if(r.fine){
+          /* 大剣の輪は等間隔の粒にせず、角度・半径・大きさを
+             個ごとにずらし、一部を欠けさせる(seed固定でちらつかない) */
+          const sd=(r.seed||0)+i*17.31+row*91.7;
+          const h1=((Math.sin(sd*127.1)*43758.5453)%1+1)%1;
+          const h2=((Math.sin(sd*269.5)*28001.8384)%1+1)%1;
+          const h3=((Math.sin(sd*419.2)*12543.1234)%1+1)%1;
+          if(h3<0.16)continue;
+          th+=(h1-0.5)*2.4/step;
+          rr2=rr*(0.90+0.20*h2);
+          bs2=bs*(0.55+1.0*h3);
+          ctx.globalAlpha=Math.pow(a,0.8)*(row?0.45:1)*(0.45+0.55*h1);
+        }
+        const px=r.fine?r.x+Math.cos(th)*rr2
+          :Math.round((r.x+Math.cos(th)*rr2)/2)*2;
+        const py=r.fine?r.y+Math.sin(th)*rr2*(r.ellipse||1)
+          :Math.round((r.y+Math.sin(th)*rr2*(r.ellipse||1)
+            +(r.ellipse?4:0))/2)*2;
+        ctx.fillRect(px-bs2/2,py-bs2/2,bs2,bs2);
+      }
+    }
+  }
+  ctx.globalAlpha=1;
+}
+function drawParts(under){
+  /* 七色の光: 進化斬撃の細い線状の光と、龍の丸い玉を加算で重ねる。
+     どちらも出た直後に濃くなり、飛びながら色相が少し移って、
+     縁から透明へ溶けて消える */
+  /* 煙の塊: 火球の前面を流れる柔らかい暗紫の煙 */
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  for(const pt of G.parts){
+    if(!!pt.under!==under)continue; /* アンク爆発の煙も一番下 */
+    if(pt.shape!=="smoke")continue;
+    const pk=clamp(pt.t/pt.life,0,1);
+    const d=pt.size+(pt.grow||0)*pt.t;
+    ctx.globalAlpha=(pt.alpha||0.16)*Math.sin(Math.PI*Math.min(1,pk*1.15));
+    ctx.drawImage(pt.glow?ATK.smokePuffAnkh:ATK.smokePuff,
+      pt.x-d/2,pt.y-d*0.42,d,d*0.84);
+  }
+  ctx.globalAlpha=1;
+  ctx.globalCompositeOperation="lighter";
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  for(const pt of G.parts){
+    if(!!pt.under!==under)continue;
+    if(pt.shape!=="rainbow"&&pt.shape!=="rainbowOrb")continue;
+    const pk=clamp(pt.t/pt.life,0,1);
+    const rise=Math.min(1,pk/0.10);
+    ctx.globalAlpha=rise*rise*(3-2*rise)*Math.pow(1-pk,1.25)
+      *(pt.alpha==null?0.75:pt.alpha);
+    if(pt.shape==="rainbowOrb"){ /* 龍の七色の玉: 丸いぼんやり光 */
+      const d=(pt.size||18)*(0.6+0.4*Math.min(1,pk/0.18))*(1-pk*0.25);
+      const orb=ATK.dragonRainbowOrbs[((pt.glow||0)+Math.floor(pk*2))%7]
+        ||ATK.dragonRainbowOrbs[0];
+      ctx.drawImage(orb,pt.x-d/2,pt.y-d/2,d,d);
+      continue;
+    }
+    const ln=(pt.len||60)*(0.55+0.45*Math.min(1,pk/0.18))*(1-pk*0.35);
+    const th=pt.size*(1-pk*0.45);
+    const spr=ATK.slashRainbowStreaks[((pt.glow||0)+Math.floor(pk*2))%7]
+      ||ATK.slashRainbowStreaks[0];
+    ctx.save();ctx.translate(pt.x,pt.y);
+    ctx.rotate(Math.atan2(pt.vy,pt.vx));
+    ctx.drawImage(spr,-ln/2,-th*1.8,ln,th*3.6);
+    ctx.restore();
+  }
+  ctx.globalCompositeOperation="source-over";
+  ctx.imageSmoothingEnabled=false;
+  ctx.globalAlpha=1;
+  for(const pt of G.parts){
+    if(!!pt.under!==under)continue; /* アンク爆発の粒子・羽も一番下 */
+    if(pt.shape==="rainbow"||pt.shape==="rainbowOrb"||pt.shape==="smoke")continue; /* 七色の光・玉・煙は上で描画済み */
+    const pk=clamp(pt.t/pt.life,0,1);
+    /* fade:"in"の粒子(大剣の溜め)は集まるほど濃くなる。
+       大剣の点は最初濃く、後半で霧散して薄れる */
+    const baseAlpha=(pt.fade==="in"?clamp(pt.t/(pt.life*0.45),0,1)
+      :pt.fine?Math.pow(1-pk,1.25)
+      :1-pk)*(pt.alpha==null?1:pt.alpha);
+    ctx.globalAlpha=baseAlpha;
+    ctx.fillStyle=pt.color;
+    if(pt.shape==="feather"){
+      /* 紫の羽: 地面の影を落とし、舞いながら裏返るように
+         横幅が伸縮する */
+      const spr=ATK.feathers[(pt.glow||0)%ATK.feathers.length];
+      const fh=pt.size,fw=fh*spr.width/spr.height;
+      const a0=(pt.alpha==null?1:pt.alpha)
+        *clamp(pt.t/0.12,0,1)*clamp((1-pk)/0.22,0,1);
+      const flip=Math.cos(pt.t*3.4+(pt.seed||0)*TAU);
+      ctx.save();ctx.translate(pt.x,pt.y);
+      ctx.globalAlpha=a0*0.20;
+      ctx.drawImage(ATK.featherShadow,-fw/2+7,-fh/2+11,fw,fh);
+      ctx.globalAlpha=a0;
+      ctx.rotate(pt.ang+Math.sin(pt.t*2.3+(pt.seed||0)*TAU)*0.35);
+      ctx.scale(Math.max(0.22,Math.abs(flip))*(flip<0?-1:1),1);
+      ctx.drawImage(spr,-fw/2,-fh/2,fw,fh);
+      ctx.restore();
+      continue;
+    }
+    if(pt.shape==="infall"){
+      /* 吸い込まれる光の筋: 中心に近いほど長く伸びる */
+      ctx.save();ctx.translate(pt.x,pt.y);
+      ctx.rotate(Math.atan2(pt.vy,pt.vx));
+      const ln=16+Math.max(0,300-(pt.len||300))*0.08;
+      ctx.fillRect(-ln/2,-pt.size/2,ln,pt.size);
+      ctx.restore();
+      continue;
+    }
+    if(pt.shape==="streak"){ /* 光の帯: 速度の向きへ伸びるなめらかな筋 */
+      ctx.save();ctx.translate(pt.x,pt.y);
+      ctx.rotate(Math.atan2(pt.vy,pt.vx));
+      const ln=(pt.len||24)*(1-pk*0.55);
+      ctx.fillRect(-ln/2,-pt.size/2,ln,pt.size);
+      ctx.restore();
+      continue;
+    }
+    if(pt.fine){ /* 細かい粒: 1〜4pxのまま、格子に丸めずに描く */
+      const sz=Math.max(1,pt.size+(pt.grow||0)*pt.t);
+      ctx.fillRect(pt.x-sz/2,pt.y-sz/2,sz,sz);
+      continue;
+    }
+    const sz=Math.max(2,Math.round((pt.size+(pt.grow||0)*pt.t)/2)*2);
+    ctx.fillRect(Math.round(pt.x/2)*2-sz/2,Math.round(pt.y/2)*2-sz/2,sz,sz);
+  }
+  ctx.globalAlpha=1;
+}
 function render(){
   if(!G)return;
   const dpr=cv._dpr,W=cv._w,H=cv._h,p=G.player;
@@ -9043,6 +9492,10 @@ function render(){
                                :TILES.grass[Math.floor(hash2(tx,ty)*4)];
     ctx.drawImage(tile,wx,wy,TS,TS);
   }
+  /* アンクの爆発(通常・進化とも)は一番下のレイヤー:
+     背景の上、経験値ジェム・アイテム・敵・自機・弾より下に描く。
+     爆発の絵・閃光・衝撃波・粒子・煙・羽がすべてここに入る */
+  drawBooms(true);drawRings(true);drawParts(true);
   // gems
   for(const g of G.gems){
     const s=g.val>=12?17:g.val>=4?13:10;
@@ -9507,56 +9960,7 @@ function render(){
   // 残像・軌跡はドット絵フレーム、進化時は発光つき
   for(const bd of G.orbitBlades)drawGreatswordSwing(bd);
   ctx.globalAlpha=1;
-  // 爆発: 閃光→膨らむ火球→煙になって消えるまで連続して滑らかに描く。
-  // 火球本体は細かいドット絵の多フレーム、大きさ・濃さ・閃光も
-  // 段階を付けず連続して変える。閃光と芯の光はなめらかなグラデーション
-  for(const bm of G.booms){
-    const k=clamp(bm.t/bm.dur,0,1);
-    const frames=bm.kind==="dark"?ATK.boomDark
-      :bm.kind==="ankhEvo"?ATK.boomAnkhEvo
-      :bm.kind==="ult"?ATK.boomUlt
-      :bm.kind==="gold"?ATK.boomGold:ATK.boom;
-    const fi=Math.min(frames.length-1,Math.floor(k*frames.length));
-    let spr=frames[fi];
-    if(!spr){ /* 事前生成が間に合っていない間は、生成済みの近い
-                 フレーム、それも無ければ金の爆発で代用して止まらない。
-                 アンク進化は生成が終わるまで爆発自体を待たせるので
-                 ここには来ない */
-      for(let d=1;d<frames.length&&!spr;d++)
-        spr=frames[fi-d]||frames[fi+d];
-      if(!spr)spr=ATK.boomGold[fi];
-    }
-    /* 膨らみ: 最初速く、後はゆっくり広がり続けて煙になる。
-       スプライト周りの余白ぶん大きく描き、火球の大きさは従来通り */
-    const grow=0.86+0.20*(1-Math.pow(1-k,2.6));
-    const sz=bm.maxR*2.3*grow*ATK.boomScale;
-    ctx.save();ctx.translate(bm.x,bm.y);
-    if(bm.flip)ctx.scale(-1,1);
-    /* 閃光と火球の芯の光(加算) */
-    ctx.globalCompositeOperation="lighter";
-    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
-    const flash=ATK.flash[bm.kind]||ATK.flash.fire;
-    const glow=bm.glow==null?1:bm.glow; /* 爆発ごとの閃光の強さ(進化黒魔術は弱める) */
-    if(k<0.18){
-      const fk=k/0.18;
-      const fs=bm.maxR*(2.1+2.3*(1-Math.pow(1-fk,2)));
-      ctx.globalAlpha=Math.pow(1-fk,1.6)*0.95*glow;
-      ctx.drawImage(flash,-fs/2,-fs/2,fs,fs);
-    }
-    if(k<0.55){
-      const cs=bm.maxR*(2.2+0.7*(k/0.55));
-      ctx.globalAlpha=0.34*Math.pow(1-k/0.55,1.25)*glow;
-      ctx.drawImage(flash,-cs/2,-cs/2,cs,cs);
-    }
-    ctx.globalCompositeOperation="source-over";
-    ctx.imageSmoothingEnabled=false;
-    /* 煙になるにつれて滑らかに薄くなり、最後に急に消えない */
-    const fade=clamp((k-0.66)/0.34,0,1);
-    ctx.globalAlpha=1-0.82*(fade*fade*(3-2*fade));
-    ctx.drawImage(spr,-sz/2,-sz/2,sz,sz);
-    ctx.restore();
-  }
-  ctx.globalAlpha=1;
+  drawBooms(false);
   // lasers(多層の光・流れるエネルギー・火花。太さと判定は従来通り)
   for(const l of G.lasers){
     const ex=l.x+Math.cos(l.ang)*l.len,ey=l.y+Math.sin(l.ang)*l.len;
@@ -9633,142 +10037,8 @@ function render(){
     ctx.restore();
   }
   ctx.imageSmoothingEnabled=false;
-  // rings / particles / floats(リングもドットの粒で描く)
-  for(const r of G.rings){
-    if(r.t<0)continue;
-    /* 衝撃波: 太い外側の輪と薄い内側の輪の2重で、広がるほど薄くなる */
-    const a=clamp(1-r.t/0.6,0,1);
-    ctx.fillStyle=r.color;
-    /* 大剣の輪(fine)は細かい粒を密に並べる。他の輪は従来通り */
-    const step=r.fine?Math.max(28,Math.round(r.r/3.2))
-      :Math.max(12,Math.round(r.r/6));
-    for(let row=0;row<2;row++){
-      const rr=row?r.r*0.9:r.r;
-      const bs=r.fine?(row?(a>0.5?2.4:1.8):(a>0.55?3.4:a>0.3?2.8:2.2))
-        :(row?(a>0.5?5:4):(a>0.55?8:a>0.3?6:5));
-      /* 濃さは段階を付けず、広がるにつれて連続して薄くなる */
-      ctx.globalAlpha=Math.pow(a,0.8)*(row?0.45:1);
-      for(let i=0;i<step;i++){
-        if(row&&i%2&&!r.fine)continue;
-        let th=(i+(row?0.5:0))/step*TAU,rr2=rr,bs2=bs;
-        if(r.fine){
-          /* 大剣の輪は等間隔の粒にせず、角度・半径・大きさを
-             個ごとにずらし、一部を欠けさせる(seed固定でちらつかない) */
-          const sd=(r.seed||0)+i*17.31+row*91.7;
-          const h1=((Math.sin(sd*127.1)*43758.5453)%1+1)%1;
-          const h2=((Math.sin(sd*269.5)*28001.8384)%1+1)%1;
-          const h3=((Math.sin(sd*419.2)*12543.1234)%1+1)%1;
-          if(h3<0.16)continue;
-          th+=(h1-0.5)*2.4/step;
-          rr2=rr*(0.90+0.20*h2);
-          bs2=bs*(0.55+1.0*h3);
-          ctx.globalAlpha=Math.pow(a,0.8)*(row?0.45:1)*(0.45+0.55*h1);
-        }
-        const px=r.fine?r.x+Math.cos(th)*rr2
-          :Math.round((r.x+Math.cos(th)*rr2)/2)*2;
-        const py=r.fine?r.y+Math.sin(th)*rr2*(r.ellipse||1)
-          :Math.round((r.y+Math.sin(th)*rr2*(r.ellipse||1)
-            +(r.ellipse?4:0))/2)*2;
-        ctx.fillRect(px-bs2/2,py-bs2/2,bs2,bs2);
-      }
-    }
-  }
-  ctx.globalAlpha=1;
-  /* 七色の光: 進化斬撃の細い線状の光と、龍の丸い玉を加算で重ねる。
-     どちらも出た直後に濃くなり、飛びながら色相が少し移って、
-     縁から透明へ溶けて消える */
-  /* 煙の塊: 火球の前面を流れる柔らかい暗紫の煙 */
-  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
-  for(const pt of G.parts){
-    if(pt.shape!=="smoke")continue;
-    const pk=clamp(pt.t/pt.life,0,1);
-    const d=pt.size+(pt.grow||0)*pt.t;
-    ctx.globalAlpha=(pt.alpha||0.16)*Math.sin(Math.PI*Math.min(1,pk*1.15));
-    ctx.drawImage(pt.glow?ATK.smokePuffAnkh:ATK.smokePuff,
-      pt.x-d/2,pt.y-d*0.42,d,d*0.84);
-  }
-  ctx.globalAlpha=1;
-  ctx.globalCompositeOperation="lighter";
-  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
-  for(const pt of G.parts){
-    if(pt.shape!=="rainbow"&&pt.shape!=="rainbowOrb")continue;
-    const pk=clamp(pt.t/pt.life,0,1);
-    const rise=Math.min(1,pk/0.10);
-    ctx.globalAlpha=rise*rise*(3-2*rise)*Math.pow(1-pk,1.25)
-      *(pt.alpha==null?0.75:pt.alpha);
-    if(pt.shape==="rainbowOrb"){ /* 龍の七色の玉: 丸いぼんやり光 */
-      const d=(pt.size||18)*(0.6+0.4*Math.min(1,pk/0.18))*(1-pk*0.25);
-      const orb=ATK.dragonRainbowOrbs[((pt.glow||0)+Math.floor(pk*2))%7]
-        ||ATK.dragonRainbowOrbs[0];
-      ctx.drawImage(orb,pt.x-d/2,pt.y-d/2,d,d);
-      continue;
-    }
-    const ln=(pt.len||60)*(0.55+0.45*Math.min(1,pk/0.18))*(1-pk*0.35);
-    const th=pt.size*(1-pk*0.45);
-    const spr=ATK.slashRainbowStreaks[((pt.glow||0)+Math.floor(pk*2))%7]
-      ||ATK.slashRainbowStreaks[0];
-    ctx.save();ctx.translate(pt.x,pt.y);
-    ctx.rotate(Math.atan2(pt.vy,pt.vx));
-    ctx.drawImage(spr,-ln/2,-th*1.8,ln,th*3.6);
-    ctx.restore();
-  }
-  ctx.globalCompositeOperation="source-over";
-  ctx.imageSmoothingEnabled=false;
-  ctx.globalAlpha=1;
-  for(const pt of G.parts){
-    if(pt.shape==="rainbow"||pt.shape==="rainbowOrb"||pt.shape==="smoke")continue; /* 七色の光・玉・煙は上で描画済み */
-    const pk=clamp(pt.t/pt.life,0,1);
-    /* fade:"in"の粒子(大剣の溜め)は集まるほど濃くなる。
-       大剣の点は最初濃く、後半で霧散して薄れる */
-    const baseAlpha=(pt.fade==="in"?clamp(pt.t/(pt.life*0.45),0,1)
-      :pt.fine?Math.pow(1-pk,1.25)
-      :1-pk)*(pt.alpha==null?1:pt.alpha);
-    ctx.globalAlpha=baseAlpha;
-    ctx.fillStyle=pt.color;
-    if(pt.shape==="feather"){
-      /* 紫の羽: 地面の影を落とし、舞いながら裏返るように
-         横幅が伸縮する */
-      const spr=ATK.feathers[(pt.glow||0)%ATK.feathers.length];
-      const fh=pt.size,fw=fh*spr.width/spr.height;
-      const a0=(pt.alpha==null?1:pt.alpha)
-        *clamp(pt.t/0.12,0,1)*clamp((1-pk)/0.22,0,1);
-      const flip=Math.cos(pt.t*3.4+(pt.seed||0)*TAU);
-      ctx.save();ctx.translate(pt.x,pt.y);
-      ctx.globalAlpha=a0*0.20;
-      ctx.drawImage(ATK.featherShadow,-fw/2+7,-fh/2+11,fw,fh);
-      ctx.globalAlpha=a0;
-      ctx.rotate(pt.ang+Math.sin(pt.t*2.3+(pt.seed||0)*TAU)*0.35);
-      ctx.scale(Math.max(0.22,Math.abs(flip))*(flip<0?-1:1),1);
-      ctx.drawImage(spr,-fw/2,-fh/2,fw,fh);
-      ctx.restore();
-      continue;
-    }
-    if(pt.shape==="infall"){
-      /* 吸い込まれる光の筋: 中心に近いほど長く伸びる */
-      ctx.save();ctx.translate(pt.x,pt.y);
-      ctx.rotate(Math.atan2(pt.vy,pt.vx));
-      const ln=16+Math.max(0,300-(pt.len||300))*0.08;
-      ctx.fillRect(-ln/2,-pt.size/2,ln,pt.size);
-      ctx.restore();
-      continue;
-    }
-    if(pt.shape==="streak"){ /* 光の帯: 速度の向きへ伸びるなめらかな筋 */
-      ctx.save();ctx.translate(pt.x,pt.y);
-      ctx.rotate(Math.atan2(pt.vy,pt.vx));
-      const ln=(pt.len||24)*(1-pk*0.55);
-      ctx.fillRect(-ln/2,-pt.size/2,ln,pt.size);
-      ctx.restore();
-      continue;
-    }
-    if(pt.fine){ /* 細かい粒: 1〜4pxのまま、格子に丸めずに描く */
-      const sz=Math.max(1,pt.size+(pt.grow||0)*pt.t);
-      ctx.fillRect(pt.x-sz/2,pt.y-sz/2,sz,sz);
-      continue;
-    }
-    const sz=Math.max(2,Math.round((pt.size+(pt.grow||0)*pt.t)/2)*2);
-    ctx.fillRect(Math.round(pt.x/2)*2-sz/2,Math.round(pt.y/2)*2-sz/2,sz,sz);
-  }
-  ctx.globalAlpha=1;
+  drawRings(false);
+  drawParts(false);
   ctx.font="15px EnkaDotMincho24, sans-serif";ctx.textAlign="center";
   for(const f of G.floats){
     ctx.globalAlpha=1-f.t/0.85;ctx.fillStyle="#000";ctx.fillText(f.txt,f.x+1.5,f.y+1.5);
