@@ -985,7 +985,7 @@ function builtinConfig(){return {
      evoName:"全画面アンク",evoDesc:"終わる時の爆発が全画面に広がる",
      evoPassive:"feather"},
     {id:"greatsword",name:"大剣",icon:"大剣",iconKey:"greatsword",behavior:"greatsword",
-     desc:"短く溜めて振りかぶり、大剣を自機の周りでぐるっと一周させる。刃が通った範囲の敵全員に当たる。クールタイムは長く、レベルアップで剣が大きくなって回る半径が広がる",
+     desc:"短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に大剣が現れて自機の周りを素早く一周する。刃が通った範囲の敵全員に当たる。クールタイムは長く、レベルアップで剣が大きくなって回る半径が広がる",
      dmg:34,cd:3.2,count:1,speed:0,pierce:99,area:66,
      evoName:"連発大剣",evoDesc:"溜めが短くなり、大きくなって発光する金の大剣を連発できるようになる",
      evoPassive:"bandage"},
@@ -1510,6 +1510,16 @@ function migrateCfg(cfg){
       if(w.evoDesc==="溜めが短くなり、太くなって発光する大剣を連発できるようになる")w.evoDesc="溜めが短くなり、大きくなって発光する金の大剣を連発できるようになる";
     });
     cfg.version=36;cfg._migrated=true;
+  }
+  if((cfg.version||0)<37){
+    /* 大剣: 溜め中は剣を出さず粒子だけにし、回転を素早くした
+       (通常0.55→0.38秒、進化0.40→0.28秒。威力・クールタイム・
+       判定範囲は不変)。旧初期値の説明文だけ新しくする */
+    (cfg.weapons||[]).forEach(w=>{
+      if(w.behavior!=="greatsword")return;
+      if(w.desc==="短く溜めて振りかぶり、大剣を自機の周りでぐるっと一周させる。刃が通った範囲の敵全員に当たる。クールタイムは長く、レベルアップで剣が大きくなって回る半径が広がる")w.desc="短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に大剣が現れて自機の周りを素早く一周する。刃が通った範囲の敵全員に当たる。クールタイムは長く、レベルアップで剣が大きくなって回る半径が広がる";
+    });
+    cfg.version=37;cfg._migrated=true;
   }
   return cfg;
 }
@@ -5610,7 +5620,7 @@ function explodeAnkh(w,s){
 }
 /* 大剣の溜め粒子: 回転を始める前の短い溜め時間に、自機の周りの
    輪から光や火花の粒子が根本へ集まってくる。溜めの間は自機周辺で
-   振りかぶる剣とこの粒子が見える。集まるほど濃く速くなり、溜め終わりの
+   剣は出さずこの粒子だけが見える。集まるほど濃く速くなり、溜め終わりの
    瞬間に根本へ吸い込まれて消える */
 function spawnGreatswordCharge(bd,dt){
   const k=clamp(bd.t/bd.charge,0,1);
@@ -5641,16 +5651,16 @@ function spawnGreatswordCharge(bd,dt){
       rand(0.1,0.18),"#ffffff",Math.random()<0.4?8:6,0,0.2,"greatsword",
       {alpha:0.9,fade:"in"});
 }
-/* 大剣の回転: 溜めの間に後ろへ振りかぶって構え(回転の始まりの
-   構え)、溜め終わりから自機を中心にぐるっと1周回って、少し
+/* 大剣の回転: 溜め中は剣を描かず(角度だけ回転開始の位置に置く)、
+   溜め終わりの瞬間に剣が現れて自機を中心に素早く1周回って、少し
    振り切って消える。戻り値は基準方向(bd.ang)からの角度のずれと
    濃さ。回転は加速してから減速する(smoothstep)ので、重い剣が
    勢いよく回って収まる動きになる */
 function greatswordSwingAt(bd,t){
-  const C=bd.charge,spin=bd.spin||0.55;
+  const C=bd.charge,spin=bd.spin||0.38;
   if(t<0||t>C+spin+0.30)return null;
   let off,alpha=1;
-  if(t<C){ /* 構え: 後ろへ振りかぶって、溜め終わりまで震えて待つ */
+  if(t<C){ /* 溜め中: 剣は描かれない。回転開始の角度へ寄せておくだけ */
     const k=clamp(t/Math.max(0.01,C*0.72),0,1);
     off=-2.05-0.70*(1-Math.pow(1-k,3));
     off+=Math.sin(t*70)*0.012*clamp((t-C*0.72)/Math.max(0.01,C*0.28),0,1);
@@ -5670,7 +5680,7 @@ function greatswordSwingAt(bd,t){
    1回の発動で1回だけ当たる。一周するので、半径内の敵は
    どの方向にいても刃が通る時に当たる */
 function greatswordSwingHit(bd,t0,t1){
-  const C=bd.charge,spin=bd.spin||0.55;
+  const C=bd.charge,spin=bd.spin||0.38;
   const s0=Math.max(t0,C),s1=Math.min(t1,C+spin+0.10);
   if(s1<=s0)return;
   const a0=greatswordSwingAt(bd,s0),a1=greatswordSwingAt(bd,s1);
@@ -5708,19 +5718,23 @@ function greatswordSwingHit(bd,t0,t1){
     bd.swingBossHit=true;damageBoss(bd.dmg);
   }
 }
-/* 大剣の描画: 構え→一周→振り切り。剣・残像・軌跡は全部ドット絵の
+/* 大剣の描画: 回転開始の瞬間に現れて一周→振り切り(溜め中は描かない)。
+   剣・残像・軌跡は全部ドット絵の
    24フレーム(ATK.bladeFrames/bladeEvoFrames)で、形は振りの速さに
    応じて選び、回転の角度は段階(1/44回転刻み)で進める。
    刃先が判定半径(swingR)に届く大きさで、ドットを補間せずに
    そのまま出す。進化時は金の剣の下に滑らかな発光ブラーを敷く
    (龍・アンクと同じ普通のエフェクトとしての発光) */
 function drawGreatswordSwing(bd){
+  /* 溜め中は剣を出さない(溜め粒子だけ)。回転が始まる瞬間に
+     剣が現れる。進化時の発光もここで描くので一緒に消える */
+  if(bd.t<bd.charge)return;
   const cur=greatswordSwingAt(bd,bd.t);
   if(!cur||cur.alpha<=0)return;
   const frames=bd.evo?ATK.bladeEvoFrames:ATK.bladeFrames;
   const meta=ATK.bladeSwing;
   if(!frames||!meta)return;
-  const C=bd.charge,spin=bd.spin||0.55;let u;
+  const C=bd.charge,spin=bd.spin||0.38;let u;
   if(bd.t<C)u=0.40*clamp(bd.t/Math.max(0.01,C*0.72),0,1);
   else if(bd.t<C+spin){
     /* 速い時ほど振りフレームの後半(しなり・残像・軌跡が大きい)を使う */
@@ -6039,13 +6053,13 @@ function updateWeapons(dt){
           segHits:w.evo?new Map():null});
       }
     }else if(def.behavior==="greatsword"){
-      /* 短い溜めの間に自機の周りで大剣を振りかぶり、光の粒子が
-         根本へ集まってから、大剣が自機を中心にぐるっと一周する。
+      /* 短い溜めの間は剣を出さず光の粒子だけが集まり、回転が
+         始まる瞬間に大剣が現れて自機を中心に素早く一周する。
          判定は回転中に刃が通った範囲へ順に出る
          (greatswordSwingHit)。溜めと回転は進化後ほど短くして
          連発の勢いを保つ。常に1本だけで、レベルアップと進化で
          剣が大きくなって回る半径が広がる */
-      const charge=w.evo?0.18:0.38,spin=w.evo?0.40:0.55;
+      const charge=w.evo?0.18:0.38,spin=w.evo?0.28:0.38;
       sfx("charge",charge+0.06);
       const bd={x:p.x,y:p.y-10,ang:baseA,dmg:s.dmg,
         charge,spin,t:0,dur:charge+spin+0.30,
@@ -6683,7 +6697,7 @@ function update(dt){
     bd.t+=dt;bd.x=p.x;bd.y=p.y-10; /* 回転の中心は自機につながったまま */
     greatswordSwingHit(bd,prevT,bd.t); /* 刃が通った範囲の判定 */
     if(!bd.spun&&bd.t>=bd.charge){bd.spun=true;startGreatswordSpin(bd)}
-    else if(!bd.spun)spawnGreatswordCharge(bd,dt); /* 溜め中は振りかぶり+粒子 */
+    else if(!bd.spun)spawnGreatswordCharge(bd,dt); /* 溜め中は粒子だけ(剣は出さない) */
     /* 回転中は刃の通り道からドットの火花・破片を接線方向へ散らす */
     if(bd.spun&&bd.t<bd.charge+bd.spin+0.10){
       bd.partAcc=(bd.partAcc||0)+dt*(bd.evo?130:95);
@@ -6865,8 +6879,8 @@ function render(){
     drawSprite(img,b.x,b.y+bob,CFG.boss.size,p.x<b.x,b.invulnT>0&&Math.floor(G.t*14)%2?0.55:1);
     ctx.filter="none";
   }
-  // 大剣の溜め中は自機の周りで振りかぶる剣と集まる粒子が見える
-  // (剣は後段の大剣描画で、粒子はパーティクル描画で描く)
+  // 大剣の溜め中は剣を出さず、集まる粒子だけが見える
+  // (剣は回転開始から後段の大剣描画で、粒子はパーティクル描画で描く)
   // アンク(周回) — 本体はドット絵、その下に発光ブラーと後光を強く出す。
   // 消える直前ほど光が強く大きく明滅して、爆発の予兆になる
   for(const w of G.weapons){
@@ -7159,7 +7173,7 @@ function render(){
     ctx.restore();
   }
   ctx.globalAlpha=1;
-  // 大剣: 振りかぶりの構えから自機を一周する回転斬り。
+  // 大剣: 回転開始の瞬間に現れて自機を一周する回転斬り(溜め中は剣なし)。
   // 剣・残像・軌跡はドット絵フレーム、進化時は金の剣+発光
   for(const bd of G.orbitBlades)drawGreatswordSwing(bd);
   ctx.globalAlpha=1;
