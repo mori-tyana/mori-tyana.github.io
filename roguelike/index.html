@@ -196,6 +196,8 @@ input,select,textarea{font-family:inherit}
 .weaponTestBtns .miniBtn{min-height:44px}
 @media(max-width:560px){.weaponTestBtns{flex:1 1 100%}.weaponTestBtns .miniBtn{flex:1}}
 .dbgNote{color:var(--dim);font-size:13px;line-height:1.7;margin:0 0 12px}
+.dbgDps{margin:10px 0 0;padding:8px 10px;background:#17142e;border:1px solid var(--gold2);border-radius:8px;color:var(--dim);font-size:13px;line-height:1.7}
+.dbgDps b{color:var(--gold);font-size:15px}
 .rowBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 #cfgModal{position:fixed;inset:0;z-index:120;background:rgba(5,4,18,.78);display:none;place-items:center;padding:16px}
 #cfgModal.on{display:grid}
@@ -988,7 +990,7 @@ function builtinConfig(){return {
      evoName:"全画面アンク",evoDesc:"終わる時の爆発が全画面に広がる",
      evoPassive:"feather"},
     {id:"greatsword",name:"大剣",icon:"大剣",iconKey:"greatsword",behavior:"greatsword",
-     desc:"短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に太く長い棒状の光が現れて自機の周りを素早く一回転する。一回転ぶんの重い一撃で、判定範囲に入った敵弾も消す。クールタイムは長く、レベルアップで光が大きくなって回る半径が広がる。進化すると三回転になる",
+     desc:"短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に太く長い棒状の光が現れて自機の周りを素早く一回転する。一回転ぶんの重い一撃。クールタイムは長く、レベルアップで光が大きくなって回る半径が広がる。進化すると三回転になり、判定範囲に入った敵弾も消すようになる",
      dmg:34,evoDmg:61.2,cd:3.2,count:1,speed:0,pierce:99,area:66,
      evoName:"三回転の金大剣",evoDesc:"一回転から三回転に増え、溜めは短くなるがクールタイムは長くなる。大きくなって発光する金の棒状の光で三回転する。刃が通るたびに当たり、判定範囲に入った敵弾も消す",
      evoPassive:"bandage"},
@@ -1112,7 +1114,7 @@ const CHARACTERS=[
    src:CHAR_DATA.mage},
   {id:"winged",name:"紫の翼のキャラ",weapon:"ankh",weaponName:"アンク",weaponDesc:"周回して終わりに爆発",
    src:CHAR_DATA.winged},
-  {id:"greatsword",name:"白ターバンの大剣使い",weapon:"greatsword",weaponName:"大剣",weaponDesc:"溜めて大剣を自機一回転し敵弾を消す。進化で三回転",
+  {id:"greatsword",name:"白ターバンの大剣使い",weapon:"greatsword",weaponName:"大剣",weaponDesc:"溜めて大剣を自機一回転する。進化で三回転になり敵弾も消す",
    src:CHAR_DATA.greatsword},
 ];
 const CHAR_IMG={};
@@ -1603,6 +1605,16 @@ function migrateCfg(cfg){
       if(!Number.isFinite(+w.evoDmg))w.evoDmg=defaultEvoDmg(w);
     });
     cfg.version=43;cfg._migrated=true;
+  }
+  if((cfg.version||0)<44){
+    /* 大剣: 敵弾を消すのは進化後だけにした(通常は消さない)。
+       威力・クールタイムやデバッグで変えた数値は残し、
+       旧初期値の説明文だけ新しくする */
+    (cfg.weapons||[]).forEach(w=>{
+      if(w.behavior!=="greatsword")return;
+      if(w.desc==="短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に太く長い棒状の光が現れて自機の周りを素早く一回転する。一回転ぶんの重い一撃で、判定範囲に入った敵弾も消す。クールタイムは長く、レベルアップで光が大きくなって回る半径が広がる。進化すると三回転になる")w.desc="短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に太く長い棒状の光が現れて自機の周りを素早く一回転する。一回転ぶんの重い一撃。クールタイムは長く、レベルアップで光が大きくなって回る半径が広がる。進化すると三回転になり、判定範囲に入った敵弾も消すようになる";
+    });
+    cfg.version=44;cfg._migrated=true;
   }
   return cfg;
 }
@@ -5714,7 +5726,7 @@ const MOVE_OPTS=[["chase","自機を追う"],["sine","蛇行しながら追う"]
 const TRIGGER_OPTS=[["spawn","出現直後から"],["enter","画面に入ったら"],["hp","HPが減ったら"],["death","死んだら(1回)"]];
 const AIM_OPTS=[["aim","自機狙い"],["rotate","回転放射"],["fixed","固定角度"],["random","ランダム"]];
 const BOSS_MOVE_OPTS=[["sway","左右に揺れる"],["teleport","ワープ移動"],["center","自機の上で静止"],["chase","ゆっくり追う"],["orbit","円運動"]];
-const BEHAVIOR_OPTS=[["slash","斬撃(平たいスウッシュ形・敵の位置に出現)"],["dark","黒魔術(炎の弾)"],["fist","拳(小さい衝撃を扇型に0.1秒間隔で5回連続→休止→画面を横切るほど長い龍1匹を約1.8秒間隔)"],["ankh","アンク(周回+爆発)"],["greatsword","大剣(溜めの粒子→太く長い棒状の光が自機を素早く一回転し、判定範囲の敵弾を消す。進化後は三回転になり溜めは短いがクールタイムは長い)"]];
+const BEHAVIOR_OPTS=[["slash","斬撃(平たいスウッシュ形・敵の位置に出現)"],["dark","黒魔術(炎の弾)"],["fist","拳(小さい衝撃を扇型に0.1秒間隔で5回連続→休止→画面を横切るほど長い龍1匹を約1.8秒間隔)"],["ankh","アンク(周回+爆発)"],["greatsword","大剣(溜めの粒子→太く長い棒状の光が自機を素早く一回転する。進化後は三回転になって判定範囲の敵弾も消し、溜めは短いがクールタイムは長い)"]];
 const STAT_OPTS=[["atk","攻撃力%"],["speed","移動速度%"],["area","攻撃範囲%"],["magnet","吸引範囲%"],["hp","最大HP"],["exp","経験値%"],
   ["cd","クールタイム短縮%"],["coin","コイン%"],["regen","毎秒回復"],["ult","必殺充填%"],
   ["reroll","リロール+回"],["revive","復活回数"],["hit","当たり判定半径±"]];
@@ -6009,7 +6021,8 @@ function renderDebug(){
     h+='<p class="dbgNote">武器はLv5まで、パッシブはLv3まで。武器Lv5＋対応パッシブ所持で進化が候補に出ます。レベルごとの伸びは自動計算です（斬撃=連続攻撃回数アップ、黒魔術=発射速度アップで常に1発、大剣=回る半径アップで常に1本、拳=小さい衝撃を0.1秒間隔で5回連続で出してから休み、進化後は画面を横切るほど長い龍1匹を約1.8秒間隔で速く飛ばし、頭から尾まで6区間で多段ヒットする）。「弾数/個数」は拳（進化前）の1回に出る数・アンクの個数と斬撃の連続回数の基礎値で、黒魔術・大剣と進化後の龍（常に1匹）では使いません。拳のクールダウンは5回連続のあとの休止の長さの基礎値で、変えると龍の発射間隔も比例して変わります。'+
       '対応は '+CFG.weapons.map(w=>esc(w.name)+'←'+esc((passiveById(w.evoPassive)||{}).name||"")).join("、")+'。'+
       '「進化ダメージ」は進化後の基礎ダメージで、通常の「ダメージ」とは別に武器ごとに設定できます（レベル補正と攻撃力％は従来通り掛かります。拳の進化・龍は6区間合計ぶん、大剣は1回転あたり・アンクの爆発などは従来の割合で計算されます）。'+
-      '「範囲」は斬撃=斬撃の半径、黒魔術=進化時の爆発半径、拳=射程、アンク=周回半径、大剣=回る半径(剣の大きさ)です。</p>';
+      '「範囲」は斬撃=斬撃の半径、黒魔術=進化時の爆発半径、拳=射程、アンク=周回半径、大剣=回る半径(剣の大きさ)です。'+
+      '各武器カードの「DPS」は単体の敵に全部当たった場合の理論値です（通常Lv1／Lv5と進化Lv5。レベル補正・連続回数・発射間隔・クールタイム・爆発や多段ヒットの割合を含み、パッシブ・スキル補正は含みません。アンクは周回に触れ続けた場合の値です。大剣が敵弾を消すのは進化後だけです）。設定を変えるとその場で変わります。</p>';
     CFG.weapons.forEach((w,i)=>{
       const p="weapons."+i;
       h+='<div class="dbgCard"><h3><img class="wicon" alt="" title="通常" src="'+esc(iconSrc(w.iconKey))+'">'+(iconSrc(w.iconKey+"_evo")?'<img class="wicon" alt="" title="進化" src="'+esc(iconSrc(w.iconKey+"_evo"))+'">':"")+esc(w.name)+'</h3><div class="dbgGrid">'+
@@ -6021,7 +6034,8 @@ function renderDebug(){
         F("貫通数",p+".pierce","num")+F("範囲(半径/射程/幅)",p+".area","num")+
         F("進化名",p+".evoName","text")+
         F("進化に必要なパッシブ",p+".evoPassive","select",CFG.passives.map(x=>[x.id,x.name]))+
-        '</div><div class="rowBtns"><button class="miniBtn danger" data-act="delWeapon" data-i="'+i+'">削除</button></div></div>';
+        '</div><p class="dbgDps" id="weaponDps'+i+'">'+weaponDpsHtml(w)+'</p>'+
+        '<div class="rowBtns"><button class="miniBtn danger" data-act="delWeapon" data-i="'+i+'">削除</button></div></div>';
     });
     h+='<button class="miniBtn add" data-act="addWeapon">＋ 武器を追加</button><div style="height:14px"></div>';
     CFG.passives.forEach((w,i)=>{
@@ -6106,6 +6120,9 @@ $("debugBody").addEventListener("input",e=>{
     const list=$("dbgEnemyList");if(list)list.innerHTML=enemyListHtml();
     return;
   }
+  if(t.dataset&&t.dataset.path&&/^weapons\.\d+\./.test(t.dataset.path)){
+    refreshWeaponDpsInput(t);return; /* 武器設定の入力中もDPS表示をその場で更新 */
+  }
   if(!t.dataset||!t.dataset.path||!t.dataset.path.startsWith("skills."))return;
   let v=t.value;
   if(t.dataset.type==="num"){v=parseFloat(v);if(isNaN(v))return;}
@@ -6121,6 +6138,9 @@ $("debugBody").addEventListener("change",e=>{
     const sm=path.match(/^skills\.(\d+)\.(max|cost)$/);
     if(sm){v=sm[2]==="max"?Math.max(1,Math.round(v)):Math.max(0,Math.round(v));t.value=v;}
     setPath(CFG,path,v);saveCfg();
+    const wm=path.match(/^weapons\.(\d+)\./);
+    if(wm){const el=$("weaponDps"+wm[1]);
+      if(el&&CFG.weapons[+wm[1]])el.innerHTML=weaponDpsHtml(CFG.weapons[+wm[1]]);}
     if(sm&&sm[2]==="max"){
       const s=CFG.skills[+sm[1]],lv=s?skillLv(s.id):0;
       if(s&&lv>s.max){ // 最大ランクを下げたら超過分を返還して取得状況を保つ
@@ -7043,9 +7063,9 @@ function gainExp(n){
    黒魔術=炎の弾を素早く一番近くの敵へ1発ずつ。レベルで発射速度アップ→進化で赤黒く着弾爆発
    拳=小さい半透明の衝撃を扇型に0.1秒間隔で5回連続→休止→進化で長い龍1匹を約1.8秒間隔で速く遠距離まで飛ばし、頭から尾まで6区間で多段ヒット
    アンク=周回して終わりに爆発→進化で全画面爆発
-   大剣=溜めて、太く長い棒状の光が自機の周りを素早く一回転する回転斬り。判定範囲の敵弾を消す。レベルで回る半径アップ→進化で三回転になり、溜めは短くなるがクールタイムは長くなる。金の光 */
-function wStats(w){
-  const def=weaponById(w.id),st=computeStats(),lv=w.lv,evo=w.evo,bh=def.behavior;
+   大剣=溜めて、太く長い棒状の光が自機の周りを素早く一回転する回転斬り。レベルで回る半径アップ→進化で三回転になって判定範囲の敵弾も消すようになり、溜めは短くなるがクールタイムは長くなる。金の光 */
+function wStats(w,stIn,defIn){
+  const def=defIn||weaponById(w.id),st=stIn||computeStats(),lv=w.lv,evo=w.evo,bh=def.behavior;
   /* レベルアップの伸び方:
      斬撃=連続攻撃回数が増える(威力・範囲の伸びは控えめ)
      黒魔術=常に1発で発射速度(発射間隔と弾速)が上がる(威力の伸びは控えめ)
@@ -7080,6 +7100,47 @@ function wStats(w){
     areaMul:st.area,
     pierce:(def.pierce||0)+(lv>=4?1:0)+((evo&&(bh==="slash"||bh==="fist"))?99:0),
     speed:(def.speed||0)*(bh==="dark"?(1+.06*(lv-1)):1)};
+}
+/* デバッグ表示用DPS: 単体の敵に全部当たった場合の理論値。
+   wStatsをパッシブ・スキル補正なし(atk/cd/area=1)で計算し、
+   挙動ごとの連続回数・発射間隔・クールタイム・多段/爆発の
+   割合を実際の発射仕様(updateWeapons等)に合わせて割る */
+function weaponDps(def,lv,evo){
+  const s=wStats({id:def.id,lv,evo:!!evo},{atk:1,cd:1,area:1},def);
+  const bh=def.behavior;let total,cycle;
+  if(bh==="slash"){ /* 連続count回(間隔 通常0.13/進化0.10秒)→クールタイム */
+    total=s.dmg*s.count;cycle=s.cd+(s.count-1)*(evo?0.10:0.13);
+  }else if(bh==="dark"){ /* 1発ずつ。進化は着弾爆発の1回ぶん(直撃とは重ならない) */
+    total=s.dmg;cycle=s.cd;
+  }else if(bh==="fist"&&!evo){ /* count個を0.1秒間隔で5回→休止(s.cd) */
+    total=s.dmg*s.count*5;cycle=s.cd+0.4;
+  }else if(bh==="fist"){ /* 龍1匹。s.dmgは6区間全部当たった合計 */
+    total=s.dmg;cycle=s.cd;
+  }else if(bh==="ankh"){ /* 周回に触れ続けると0.38秒ごとに1回+終わりの爆発。
+       周回時間のあとクールタイム(s.cd)に入る */
+    const active=3.2+0.3*(lv-1)+(evo?1.0:0);
+    total=s.dmg*(active/0.38+(evo?3.2:2.4));cycle=active+s.cd;
+  }else if(bh==="greatsword"){ /* 通常1回転で1.05倍を1回、進化3回転で0.38倍を最大3回。
+       発動間隔はs.cd(溜め+回転を含む)だが、回転が終わるまでは次を始めない */
+    total=s.dmg*(evo?0.38*3:1.05);
+    cycle=Math.max(s.cd,(evo?0.18+0.75:0.38+(1.40/3-0.15))+0.30);
+  }else{total=s.dmg*s.count;cycle=s.cd;}
+  return cycle>0?total/cycle:0;
+}
+function fmtDps(v){return (Math.round(v*10)/10).toFixed(1)}
+function weaponDpsHtml(def){
+  return 'DPS（単体に全部当たった場合）　通常 Lv1 <b>'+fmtDps(weaponDps(def,1,false))+'</b>'
+    +' ／ Lv5 <b>'+fmtDps(weaponDps(def,5,false))+'</b>'
+    +'　進化 Lv5 <b>'+fmtDps(weaponDps(def,5,true))+'</b>';
+}
+/* デバッグの武器欄で入力中の値を、保存前でもDPS表示へ反映する */
+function refreshWeaponDpsInput(t){
+  const m=t.dataset.path.match(/^weapons\.(\d+)\.(.+)$/);if(!m)return;
+  const base=CFG.weapons[+m[1]];if(!base)return;
+  let v=t.value;
+  if(t.dataset.type==="num"){v=parseFloat(v);if(isNaN(v))return;}
+  const def=Object.assign({},base);def[m[2]]=v;
+  const el=$("weaponDps"+m[1]);if(el)el.innerHTML=weaponDpsHtml(def);
 }
 function nearestTarget(x,y,maxD){
   let best=null,bd=maxD*maxD;
@@ -7276,8 +7337,8 @@ function greatswordRevAt(bd,t){
    (周回番号で管理)で、さらに最短間隔(通常0.22秒・進化0.16秒)を
    空けるので、自機のすぐそばの敵にも極端に短い間隔では当たらない。
    判定半径は棒の長さ(従来の1.5倍)に合わせ、角度の余裕も太さ
-   1.5倍ぶん広げる。同じ範囲に入った敵弾は消えて、弾の色の
-   消滅粒子が出る(レーザーはG.lasers側なので消えない) */
+   1.5倍ぶん広げる。進化後のみ、同じ範囲に入った敵弾も消えて
+   弾の色の消滅粒子が出る(通常は消さない。レーザーはG.lasers側なので消えない) */
 function greatswordSwingHit(bd,t0,t1){
   const C=bd.charge,spin=bd.spin||(bd.evo?0.75:1.40/3-0.15);
   const s0=Math.max(t0,C),s1=Math.min(t1,C+spin+0.10);
@@ -7326,16 +7387,18 @@ function greatswordSwingHit(bd,t0,t1){
       bd.bossHitRev=rev;bd.bossHitCdT=bd.t+minGap;damageBoss(bd.dmg);
     }
   }
-  /* 敵弾消し: 刃が掃いた範囲に入った敵弾は消え、弾の色の
-     消滅粒子(spawnBulletVanish)が出る。消した弾はその場で
-     取り除き、次フレームに自機へ当たったり消滅粒子が二重に
-     出たりしないようにする。粒子総数には上限を付ける */
-  let erased=0;const vanishBudget={left:160};
-  for(const b of G.ebullets){
-    if(b.life<=0||!inSwing(b.x,b.y,b.r||8))continue;
-    b.life=0;erased++;spawnBulletVanish(b,vanishBudget);
+  /* 敵弾消しは進化後だけ: 刃が掃いた範囲に入った敵弾は消え、
+     弾の色の消滅粒子(spawnBulletVanish)が出る。通常は消さない。
+     消した弾はその場で取り除き、次フレームに自機へ当たったり
+     消滅粒子が二重に出たりしないようにする。粒子総数には上限を付ける */
+  if(bd.evo){
+    let erased=0;const vanishBudget={left:160};
+    for(const b of G.ebullets){
+      if(b.life<=0||!inSwing(b.x,b.y,b.r||8))continue;
+      b.life=0;erased++;spawnBulletVanish(b,vanishBudget);
+    }
+    if(erased)G.ebullets=G.ebullets.filter(b=>b.life>0);
   }
-  if(erased)G.ebullets=G.ebullets.filter(b=>b.life>0);
 }
 /* 大剣の描画: 回転開始の瞬間に棒状の光が現れて回転→
    振り切り(溜め中は描かない)。通常・進化とも同じ形で、
@@ -7724,7 +7787,8 @@ function updateWeapons(dt){
          (通常一回転で1.40/3-0.15≈0.32秒、進化三回転で0.75秒のまま)。
          進化は溜めが短い(0.38→0.18秒)ぶん、クールタイムは
          wStatsで0.36倍+3秒と長くなる。判定は刃が通るたびに
-         出て、判定範囲に入った敵弾も消す(greatswordSwingHit)。
+         出て、進化後は判定範囲に入った敵弾も消すが通常は消さない
+         (greatswordSwingHit)。
          威力は、通常は一回転で当たるのが1回だけになるぶん
          1回あたりを重くして1.05倍にする(従来は0.40倍×三回転で
          合計1.2倍ぶんだったので、秒間威力は約9割を保つ)。
