@@ -54,6 +54,15 @@ input,select,textarea{font-family:inherit}
 .charThumb{flex:1 1 0;min-width:0;min-height:44px;padding:6px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;color:var(--dim)}
 .charThumb img{height:76px;max-width:100%;object-fit:contain;object-position:bottom;pointer-events:none}
 .charThumb span{font-size:13px;font-weight:900;letter-spacing:.08em;line-height:1.2;white-space:nowrap}
+#stageSelectWrap{max-width:560px;margin:14px auto 0}
+#stageSelectLabel{margin:0 0 6px;font-size:13px;font-weight:900;letter-spacing:.3em}
+#stageSelect{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.stageBtn{flex:1 1 140px;max-width:190px;min-height:48px;padding:8px 6px;
+  font-size:16px;font-weight:900;letter-spacing:.08em;cursor:pointer;
+  font-family:inherit}
+.stageBtn small{display:block;margin-top:2px;font-size:11.5px;font-weight:700;
+  letter-spacing:.04em}
+#stageDesc{margin-top:7px;font-size:13px;line-height:1.6;min-height:21px}
 #playDesc{color:var(--dim);font-size:14px;line-height:1.7;max-width:560px;margin:0 auto}
 #startBtn{margin:18px auto 6px;display:block;min-height:64px;padding:12px 64px;font-size:26px;font-weight:900;letter-spacing:.25em;
   color:#fff;background:linear-gradient(180deg,#f0516a,#b81f38);border:3px solid var(--gold);border-radius:14px;
@@ -408,17 +417,23 @@ input,select,textarea{font-family:inherit}
   background:rgba(10,17,40,.72);border:1px solid var(--goldline)}
 #charZoom{position:fixed;inset:0;z-index:130;display:none;flex-direction:column;align-items:center;
   justify-content:center;gap:10px;cursor:zoom-out;padding:18px 14px max(18px,var(--bottom-pad,0px));
+  overflow:hidden;touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;
   background:radial-gradient(720px 520px at 50% 42%,rgba(29,44,99,.88),transparent 72%),rgba(4,7,18,.94)}
 #charZoom.on{display:flex}
+#charZoom.zoomed{cursor:grab}
+#charZoom.dragging{cursor:grabbing}
 #charZoomImg{width:min(96vw,calc((100dvh - 128px)*0.8));height:calc(100dvh - 128px);object-fit:contain;pointer-events:none;
-  user-select:none;-webkit-user-select:none;filter:drop-shadow(0 16px 28px rgba(0,0,0,.65));
+  user-select:none;-webkit-user-select:none;-webkit-user-drag:none;transform-origin:center center;will-change:transform;
+  filter:drop-shadow(0 16px 28px rgba(0,0,0,.65));
   animation:charZoomIn .18s ease-out}
 @keyframes charZoomIn{from{transform:scale(.92);opacity:.4}to{transform:scale(1);opacity:1}}
-#charZoomName{color:var(--goldbright);font-size:21px;font-weight:900;letter-spacing:.12em;line-height:1.25;text-align:center}
-#charZoomWeapon{color:var(--parch);font-size:14px;font-weight:700;line-height:1.35;text-align:center}
+#charZoomName{position:relative;z-index:2;pointer-events:none;color:var(--goldbright);font-size:21px;font-weight:900;letter-spacing:.12em;line-height:1.25;text-align:center;transition:opacity .15s}
+#charZoomWeapon{position:relative;z-index:2;pointer-events:none;color:var(--parch);font-size:14px;font-weight:700;line-height:1.35;text-align:center;transition:opacity .15s}
 #charZoomWeapon b{color:var(--goldbright)}
-#charZoomClose{color:var(--parchdim);font-size:12.5px;font-weight:700;letter-spacing:.14em}
-@media(prefers-reduced-motion:reduce){#charZoomImg{animation:none}}
+#charZoom.zoomed #charZoomName,#charZoom.zoomed #charZoomWeapon{opacity:0}
+#charZoomClose{position:relative;z-index:2;pointer-events:none;color:var(--parch);font-size:12.5px;font-weight:700;letter-spacing:.1em;
+  text-align:center;padding:5px 14px 6px;border-radius:999px;background:rgba(10,17,40,.72);border:1px solid var(--goldline)}
+@media(prefers-reduced-motion:reduce){#charZoomImg{animation:none}#charZoomName,#charZoomWeapon{transition:none}}
 #charInfo{color:var(--parch);background:linear-gradient(180deg,rgba(19,32,74,.94),rgba(10,17,40,.96));
   border:1px solid var(--goldline);border-radius:3px;
   box-shadow:inset 0 0 0 1px rgba(5,9,20,.9),inset 0 0 0 2px rgba(212,175,95,.28),0 8px 20px rgba(0,0,0,.5)}
@@ -427,6 +442,20 @@ input,select,textarea{font-family:inherit}
 #charWeapon b{color:var(--goldbright)}
 #charSelectLabel{color:var(--parchdim)}
 #charSelectLabel::before,#charSelectLabel::after{content:"◆"/"";color:var(--golddim);font-size:8px;vertical-align:2px;margin:0 10px}
+#stageSelectLabel{color:var(--parchdim)}
+#stageSelectLabel::before,#stageSelectLabel::after{content:"◆"/"";color:var(--golddim);font-size:8px;vertical-align:2px;margin:0 10px}
+.stageBtn{color:var(--parchdim);border-radius:5px;
+  background:linear-gradient(180deg,rgba(19,32,74,.72),rgba(10,17,40,.88));
+  border:1px solid var(--golddim);
+  box-shadow:inset 0 0 0 1px rgba(5,9,20,.9),inset 0 0 0 2px rgba(212,175,95,.16)}
+.stageBtn small{color:var(--parchdim)}
+.stageBtn:hover,.stageBtn:focus-visible{color:var(--parch);border-color:var(--goldline)}
+.stageBtn.on{color:var(--goldbright);border-color:var(--goldbright);
+  background:linear-gradient(180deg,rgba(42,58,120,.95),rgba(14,23,56,.96));
+  box-shadow:inset 0 0 0 1px rgba(5,9,20,.9),inset 0 0 0 2px rgba(240,212,138,.45),0 0 16px rgba(212,175,95,.45)}
+.stageBtn.on small{color:var(--parch)}
+.stageBtn:focus-visible{outline:2px solid var(--goldbright);outline-offset:2px}
+#stageDesc{color:var(--parch)}
 .charThumb{position:relative;isolation:isolate;color:var(--parchdim);border-radius:999px 999px 5px 5px;
   background:linear-gradient(180deg,rgba(19,32,74,.72),rgba(10,17,40,.88));
   border:1px solid var(--golddim);
@@ -769,7 +798,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     <div id="titleHead">
       <h1 id="gameTitle">ローグライクシューティング</h1>
       <div id="gameSub">道中5分 → ボス戦 ／ 武器を育てて生き延びろ</div>
-      <div id="gameVer">ver.1.4</div>
+      <div id="gameVer">ver.1.8</div>
       <div id="coinBar"><span><img class="coinImg" data-ic="coin" alt=""> <span id="coinCount">0</span></span><span id="clearCount"></span></div>
     </div>
     <div id="tabBar">
@@ -787,6 +816,11 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
           </div>
           <div id="charSelectLabel">自機を選ぶ</div>
           <div id="charThumbs" role="group" aria-label="自機を選ぶ"></div>
+        </div>
+        <div id="stageSelectWrap">
+          <div id="stageSelectLabel">ステージを選ぶ</div>
+          <div id="stageSelect" role="group" aria-label="ステージを選ぶ"></div>
+          <div id="stageDesc"></div>
         </div>
         <button id="startBtn">出発</button>
         <p id="playDesc">夜の森を5分生き延び、武器とパッシブを育ててボスに挑む見下ろしシューティング。武器は自動攻撃。移動と必殺技だけで、弾幕をかいくぐれ。</p>
@@ -907,11 +941,11 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     </div>
   </div>
 </div>
-<div id="charZoom" role="dialog" aria-modal="true" aria-label="立ち絵の拡大表示">
-  <img id="charZoomImg" alt="">
+<div id="charZoom" role="dialog" aria-modal="true" aria-label="立ち絵の拡大表示。スクロールやピンチでさらに拡大でき、拡大中はドラッグで移動できます">
+  <img id="charZoomImg" alt="" draggable="false">
   <div id="charZoomName"></div>
   <div id="charZoomWeapon"></div>
-  <div id="charZoomClose">タップで戻る</div>
+  <div id="charZoomClose">スクロール・ピンチで拡大 ／ タップで戻る</div>
 </div>
 <script>
 "use strict";
@@ -922,7 +956,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
    自機は立ち絵5人から選択(初期武器はキャラごとに決まる)、敵は提供画像100体(48x48、白背景だけ透明化し描き足しなし)、弾は32x32ドット絵スプライトを使用
    ================================================================ */
 const $=id=>document.getElementById(id);
-const GAME_VERSION="1.4"; /* 更新のたびに上げる(タイトル画面に表示) */
+const GAME_VERSION="1.8"; /* 更新のたびに上げる(タイトル画面に表示) */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -1137,6 +1171,21 @@ function newWeaponDefs(){return [
    dmg:45,evoDmg:38,cd:2.2,count:1,speed:280,pierce:0,area:96,
    evoName:"七色爆発猫",evoDesc:"巨大な爆発を連続で起こし、七色に光る",
    evoPassive:"maneki"},
+  {id:"divination",name:"占術",icon:"占",iconKey:"divination",behavior:"divination",
+   desc:"画面の敵を即死させ、アイテムも消す",
+   dmg:150,evoDmg:260,cd:14,count:1,speed:0,pierce:0,area:0,erase:80,
+   evoName:"大アルカナ",evoDesc:"画面のアイテムを回収し、倒した敵はコインを出す",
+   evoPassive:"tarot"},
+  {id:"glory",name:"威光",icon:"威",iconKey:"glory",behavior:"glory",
+   desc:"ランダム方向へレーザーを放ち続ける",
+   dmg:2,evoDmg:3,cd:0,count:1,speed:0.9,pierce:0,area:440,
+   evoName:"神威",evoDesc:"回転する32wayレーザーになる",
+   evoPassive:"goldticket"},
+  {id:"vampire",name:"吸血",icon:"血",iconKey:"vampire",behavior:"vampire",
+   desc:"近い敵に噛み付き、倒すとHP回復",
+   dmg:26,evoDmg:34,cd:1.6,count:1,speed:0,pierce:0,area:165,heal:6,
+   evoName:"血の饗宴",evoDesc:"範囲の敵に噛み付き、倒すとHP回復",
+   evoPassive:"wineglass"},
 ]}
 function newPassiveDefs(){return [
   {id:"robe",name:"白のローブ",icon:"ローブ",iconKey:"robe",stat:"regen",per:0.6,desc:"毎秒HP+0.6回復"},
@@ -1144,6 +1193,9 @@ function newPassiveDefs(){return [
   {id:"bone",name:"骨",icon:"骨",iconKey:"bone",stat:"magnet",per:25,desc:"アイテム引き寄せ+25%"},
   {id:"wrench",name:"レンチ",icon:"レンチ",iconKey:"wrench",stat:"exp",per:12,desc:"経験値+12%"},
   {id:"maneki",name:"招き猫",icon:"招",iconKey:"maneki",stat:"coinPlus",per:1,desc:"コイン獲得量+1"},
+  {id:"tarot",name:"タロット",icon:"札",iconKey:"tarot",stat:"coinChance",per:1,desc:"コインを出す確率+1%"},
+  {id:"goldticket",name:"金券",icon:"券",iconKey:"goldticket",stat:"expCoin",per:4,desc:"経験値を得る時4%でコイン+1"},
+  {id:"wineglass",name:"ワイングラス",icon:"杯",iconKey:"wineglass",stat:"killHeal",per:3,desc:"敵を倒すと3%でHP+4回復"},
 ]}
 function defaultConfig(){try{return JSON.parse(JSON.stringify(EMBEDDED_DEFAULT_CONFIG))}catch(e){return builtinConfig()}}
 function builtinConfig(){return {
@@ -1313,7 +1365,7 @@ const OLD_SPRITE_MAP={fairy:"slime",bat:"wyvern",ghost:"horned-skull",mage:"dark
 /* 旧ツリーのプリセット価格(保存済み設定に無いノードの返還計算用) */
 const OLD_SKILL_COSTS={s_hp1:60,s_atk1:80,s_spd1:60,s_mag1:70,s_exp1:90,s_coin1:90,
   s_regen:120,s_atk2:220,s_hp2:220,s_ult:200,s_reroll:260,s_revive:600};
-let SAVE={coins:0,skills:{},skillTreeVer:0,seenIntro:false,seenBoss:false,seenClear:false,clears:0,plays:0,bestTime:0,bestKills:0,sound:true,char:"knight"};
+let SAVE={coins:0,skills:{},skillTreeVer:0,seenIntro:false,seenBoss:false,seenClear:false,clears:0,plays:0,bestTime:0,bestKills:0,sound:true,char:"knight",stage:"stage1"};
 try{const s=localStorage.getItem(LS_SAVE);if(s)SAVE=Object.assign(SAVE,JSON.parse(s));}catch(e){}
 function saveCfg(){try{localStorage.setItem(LS_CFG,JSON.stringify(CFG))}catch(e){}}
 function saveSave(){try{localStorage.setItem(LS_SAVE,JSON.stringify(SAVE))}catch(e){}}
@@ -1369,10 +1421,104 @@ function refundOldSkills(oldSkills){
    デバッグの武器編集で武器ごとに設定できる。未設定の旧設定では、
    従来の固定倍率(挙動ごと)を通常ダメージに掛けた値を初期値にするので、
    移行しても進化威力は変わらない。龍(拳の進化)は6区間の合計ぶん */
-const EVO_DMG_MULT={slash:1.5,dark:1.6,greatsword:1.8,fist:10.5,ankh:2.0,light:1.57,charge:1.67,necro:1.63,mechanic:1.58,cat:0.85};
+const EVO_DMG_MULT={slash:1.5,dark:1.6,greatsword:1.8,fist:10.5,ankh:2.0,light:1.57,charge:1.67,necro:1.63,mechanic:1.58,cat:0.85,divination:1.73,glory:1.5,vampire:1.31};
 function defaultEvoDmg(w){
   const m=EVO_DMG_MULT[w&&w.behavior]!==undefined?EVO_DMG_MULT[w.behavior]:2.0;
   return Math.round((+w.dmg||0)*m*100)/100;
+}
+
+/* ---- ステージ制 ----
+   ステージごとに出現期間・ラッシュ・エリート・ボス・道中の長さ・
+   敵の強さ倍率を持つ。プレイ中/編集中のステージのデータを
+   CFG.periods/rushes/elites/boss/stage.duration へ参照で差し込むので、
+   既存の出現・ボス・デバッグ編集はそのままそのステージを扱う */
+let dbgEditStageId=null;
+function deepCloneCfg(o){return JSON.parse(JSON.stringify(o))}
+function stageVariant(cfg,opt){
+  const sorted=[...(cfg.enemies||[])].sort((a,b)=>(a.hp||0)-(b.hp||0));
+  const idx={};sorted.forEach((e,i)=>idx[e.id]=i);
+  const shiftId=id=>{
+    if(!sorted.length||idx[id]===undefined)return id;
+    return sorted[Math.min(sorted.length-1,idx[id]+opt.shift)].id};
+  const periods=deepCloneCfg(cfg.periods||[]);
+  periods.forEach(pd=>(pd.entries||[]).forEach(en=>{
+    en.enemy=shiftId(en.enemy);
+    en.rate=Math.round((+en.rate||0)*opt.rateMul*10)/10}));
+  const rushes=deepCloneCfg(cfg.rushes||[]);
+  rushes.forEach(r=>{r.enemy=shiftId(r.enemy);
+    r.count=Math.max(1,Math.round((+r.count||1)+opt.rushAdd))});
+  const elites=deepCloneCfg(cfg.elites||[]);
+  elites.forEach(el=>{if(el.enemy&&el.enemy!=="random")el.enemy=shiftId(el.enemy);
+    el.count=Math.min(100,Math.max(1,Math.round((+el.count||1)+opt.eliteAdd)))});
+  const boss=deepCloneCfg(cfg.boss||{name:"ボス",sprite:"witch",img:"",size:96,contact:22,phases:[]});
+  boss.name=opt.bossName;
+  (boss.phases||[]).forEach(ph=>{
+    if((+ph.hp||0)<50000)ph.hp=Math.round((+ph.hp||0)*opt.bossHpMul);
+    (ph.patterns||[]).forEach(pt=>{
+      pt.way=Math.max(1,Math.round((+pt.way||1)+opt.wayAdd));
+      pt.speed=Math.round((+pt.speed||130)*opt.bulletMul);
+      pt.interval=Math.max(0.3,Math.round((+pt.interval||1.6)*opt.intervalMul*100)/100);
+    })});
+  return {id:opt.id,name:opt.name,desc:opt.desc,
+    duration:(cfg.stage&&+cfg.stage.duration)||300,
+    enemyHpMul:opt.enemyHpMul,enemySpeedMul:opt.enemySpeedMul,
+    periods,rushes,elites,boss};
+}
+function makeDefaultStages(cfg){
+  return [
+    {id:"stage1",name:"夜の森",desc:"いつもの夜の森。まずはここから",
+     duration:(cfg.stage&&+cfg.stage.duration)||300,
+     enemyHpMul:1,enemySpeedMul:1,
+     periods:cfg.periods||[],rushes:cfg.rushes||[],
+     elites:cfg.elites||[],boss:cfg.boss},
+    stageVariant(cfg,{id:"stage2",name:"霧の墓地",
+      desc:"霧の中で強い敵が現れる。ボスは霧の魔女",
+      shift:16,rateMul:1.1,rushAdd:3,eliteAdd:0,
+      enemyHpMul:1.25,enemySpeedMul:1.03,
+      bossName:"霧の魔女ヴェル",bossHpMul:1.4,wayAdd:2,
+      bulletMul:1.08,intervalMul:0.94}),
+    stageVariant(cfg,{id:"stage3",name:"血月の城",
+      desc:"血月の下で大群が押し寄せる。最難関",
+      shift:32,rateMul:1.25,rushAdd:6,eliteAdd:1,
+      enemyHpMul:1.6,enemySpeedMul:1.07,
+      bossName:"血月の魔女ヴェル",bossHpMul:1.9,wayAdd:4,
+      bulletMul:1.16,intervalMul:0.88}),
+  ];
+}
+function ensureStages(cfg){
+  if(!Array.isArray(cfg.stages)||!cfg.stages.length)
+    cfg.stages=makeDefaultStages(cfg);
+  cfg.stages.forEach((st,i)=>{
+    if(!st.id)st.id="stage"+(i+1);
+    if(!st.name)st.name="ステージ"+(i+1);
+    if(st.desc===undefined)st.desc="";
+    if(!Number.isFinite(+st.duration)||+st.duration<=0)st.duration=300;
+    if(!Number.isFinite(+st.enemyHpMul))st.enemyHpMul=1;
+    if(!Number.isFinite(+st.enemySpeedMul))st.enemySpeedMul=1;
+    if(!Array.isArray(st.periods))st.periods=[];
+    if(!Array.isArray(st.rushes))st.rushes=[];
+    if(!Array.isArray(st.elites))st.elites=[];
+    if(!st.boss||typeof st.boss!=="object")
+      st.boss=deepCloneCfg(cfg.boss||{name:"ボス",sprite:"witch",img:"",size:96,contact:22,phases:[]});
+    if(!Array.isArray(st.boss.phases))st.boss.phases=[];
+  });
+  return cfg.stages;
+}
+function stageById(id){
+  const list=ensureStages(CFG);
+  return list.find(st=>st.id===id)||list[0];
+}
+function selectedStage(){return stageById(SAVE.stage)}
+function editingStage(){return stageById(dbgEditStageId||SAVE.stage)}
+/* 指定ステージの構成を現在の出現・ボス設定として差し込む(参照共有なので
+   デバッグ編集はそのステージへ直接入る) */
+function applyStage(id){
+  const st=stageById(id);
+  CFG.periods=st.periods;CFG.rushes=st.rushes;
+  CFG.elites=st.elites;CFG.boss=st.boss;
+  if(!CFG.stage)CFG.stage={duration:st.duration,clearBonus:120};
+  CFG.stage.duration=st.duration;
+  return st;
 }
 function migrateCfg(cfg){
   if(!cfg||typeof cfg!=="object")return cfg;
@@ -2134,9 +2280,41 @@ function migrateCfg(cfg){
       if(w.behavior==="cat")w.area=(+w.area||96)*2});
     cfg.version=63;cfg._migrated=true;
   }
+  if((cfg.version||0)<66){
+    /* 武器追加: 占術と対応パッシブのタロットを、既存の設定を
+       残したまま末尾へ足す(既にあれば足さない) */
+    if(!Array.isArray(cfg.weapons))cfg.weapons=[];
+    if(!Array.isArray(cfg.passives))cfg.passives=[];
+    newWeaponDefs().filter(d=>d.behavior==="divination").forEach(d=>{
+      if(!cfg.weapons.some(w=>w.id===d.id||w.behavior===d.behavior))
+        cfg.weapons.push(d)});
+    newPassiveDefs().filter(d=>d.id==="tarot").forEach(d=>{
+      if(!cfg.passives.some(p=>p.id===d.id))cfg.passives.push(d)});
+    cfg.version=66;cfg._migrated=true;
+  }
+  if((cfg.version||0)<67){
+    /* 武器追加: 威光・吸血と対応パッシブの金券・ワイングラスを、
+       既存の設定を残したまま末尾へ足す(既にあれば足さない) */
+    if(!Array.isArray(cfg.weapons))cfg.weapons=[];
+    if(!Array.isArray(cfg.passives))cfg.passives=[];
+    newWeaponDefs().filter(d=>d.behavior==="glory"||d.behavior==="vampire").forEach(d=>{
+      if(!cfg.weapons.some(w=>w.id===d.id||w.behavior===d.behavior))
+        cfg.weapons.push(d)});
+    newPassiveDefs().filter(d=>d.id==="goldticket"||d.id==="wineglass").forEach(d=>{
+      if(!cfg.passives.some(p=>p.id===d.id))cfg.passives.push(d)});
+    cfg.version=67;cfg._migrated=true;
+  }
+  if((cfg.version||0)<68){
+    /* ステージ制: 今の設定をステージ1「夜の森」とし、敵構成と
+       ボスを変えた「霧の墓地」「血月の城」を足す */
+    if(!Array.isArray(cfg.stages)||!cfg.stages.length)
+      cfg.stages=makeDefaultStages(cfg);
+    cfg.version=68;cfg._migrated=true;
+  }
   return cfg;
 }
 migrateCfg(CFG);
+applyStage(SAVE.stage); /* 選んでいるステージの構成を差し込む */
 /* 設定だけ先に新版になっていた場合も、旧取得分を返還して移行する */
 let skillRefundNote=CFG._skillRefund||refundOldSkills(null)||0;
 delete CFG._skillRefund;
@@ -5695,6 +5873,184 @@ const ATK={};
       }
     }
   }));
+  /* ===== 占術: タロットカード4種(月・太陽・星・死神)56x84 =====
+     金の縁取り+深い藍の地に星屑を散らし、絵柄は画素単位の
+     多段階陰影+ディザで描く。進化版は縁が明るい金になり、
+     宝石と星屑が増える。アイコンもこの絵そのものを使う */
+  ATK.tarotCards=[];ATK.tarotCardsEvo=[];
+  {
+    const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+    const pick=(ramp,t,x,y)=>ramp[clamp(Math.round(
+      (t+(BAYER[(y&3)*4+(x&3)]/16-0.5)*0.09)*(ramp.length-1)),
+      0,ramp.length-1)];
+    const GOLD=["#5e3f08","#8a5f10","#c98f1d","#e8c15a","#ffe9a3","#ffffff"];
+    const FIELD=["#0d0a2e","#17124a","#241a63","#33237d","#45309b"];
+    const makeCard=(motif,evo)=>atkCanvas(56,84,P=>{
+      for(let y=0;y<84;y++)for(let x=0;x<56;x++){
+        /* 角を丸く落とす */
+        const cx=x<7?7:x>48?48:x,cy=y<7?7:y>76?76:y;
+        if(Math.hypot(x-cx,y-cy)>7)continue;
+        const d=Math.min(x,y,55-x,83-y);
+        if(d<3){ /* 金の縁(左上が明るい) */
+          let t=(evo?0.72:0.58)-x*0.004-y*0.002+(d===0?-0.18:0);
+          P.set(x,y,pick(GOLD,t,x,y));
+        }else if(d===3)P.set(x,y,"#2a1a08");
+        else if(d===4)P.set(x,y,pick(GOLD,evo?0.85:0.68,x,y));
+        else if(d===5)P.set(x,y,"#17124a");
+        else{ /* 藍の地: 上から下へ深くなり、中央がほのかに光る */
+          const glow=Math.exp(-(Math.pow((x-28)/20,2)
+            +Math.pow((y-42)/28,2)));
+          let t=0.62-y*0.006+glow*0.30;
+          P.set(x,y,pick(FIELD,t,x,y));
+          /* 星屑(決定的な配置) */
+          const h=(x*37+y*91+motif*53+(evo?17:0))%89;
+          if(h===0)P.set(x,y,"#ffffff");
+          else if(h===1)P.set(x,y,"#c9b8ff");
+          else if(evo&&h===2)P.set(x,y,"#ffe9a3");
+        }
+      }
+      /* 上下の帯とローマ数字の刻み */
+      P.rect(6,8,44,8,"#24124d");P.rect(6,68,44,8,"#24124d");
+      P.line(6,8,49,8,1.6,"#e8c15a");P.line(6,16,49,16,1.6,"#e8c15a");
+      P.line(6,68,49,68,1.6,"#e8c15a");P.line(6,76,49,76,1.6,"#e8c15a");
+      const ticks=[3,4,5,2][motif];
+      for(let i=0;i<ticks;i++)
+        P.rect(28-(ticks*4-2)/2+i*4,10,2,5,"#ffe9a3");
+      for(let i=0;i<5;i++)P.set(14+i*7,72,i%2?"#c9b8ff":"#ffe9a3");
+      /* 四隅の宝石 */
+      const gemCols=["#7dd8ff","#ffb03d","#ffe9a3","#c07dff"];
+      [[9,21],[46,21],[9,63],[46,63]].forEach(c=>{
+        P.ellipse(c[0],c[1],2.6,2.6,(x,y,nx,ny)=>
+          pick(["#24124d",gemCols[motif],"#ffffff"],
+            0.62-nx*0.25-ny*0.25,x,y));
+        P.set(c[0]-1,c[1]-1,"#ffffff");
+      });
+      if(motif===0){ /* 月: 三日月と星、丘の影 */
+        P.ellipse(26,41,13,16,(x,y,nx,ny)=>
+          pick(["#8a7a3a","#d8c47a","#fff3c4","#ffffff"],
+            0.66-nx*0.22-ny*0.18,x,y));
+        P.ellipse(34,36,11,14,(x,y)=>pick(FIELD,0.55-y*0.004,x,y));
+        P.sparkle(42,28,5,"#ffe9a3");P.sparkle(15,26,3.4,"#c9b8ff");
+        P.sparkle(44,52,3,"#ffffff");
+        P.poly([[6,66],[18,56],[30,63],[42,55],[50,62],[50,68],[6,68]],
+          "#0d0a2e");
+        P.line(6,66,18,56,1.6,"#45309b");P.line(18,56,30,63,1.6,"#45309b");
+        P.line(30,63,42,55,1.6,"#45309b");P.line(42,55,50,62,1.6,"#45309b");
+      }else if(motif===1){ /* 太陽: 光線と顔 */
+        for(let i=0;i<12;i++){
+          const a=i/12*TAU+0.13,long=i%2===0;
+          P.line(28+Math.cos(a)*14,42+Math.sin(a)*14,
+            28+Math.cos(a)*(long?23:19),42+Math.sin(a)*(long?23:19),
+            long?3.4:2.4,i%2?"#f2761a":"#ffb03d");
+        }
+        P.ellipse(28,42,14,14,(x,y,nx,ny)=>
+          pick(["#c95a10","#f2761a","#ffb03d","#ffe9a3","#ffffff"],
+            0.68-nx*0.20-ny*0.20,x,y));
+        P.ellipse(22.5,40,1.8,2.6,"#7a2e08");
+        P.ellipse(33.5,40,1.8,2.6,"#7a2e08");
+        P.set(22,39,"#ffffff");P.set(33,39,"#ffffff");
+        P.curve([[23,47],[26,50],[30,50],[33,47]],2,"#7a2e08");
+        P.ellipse(19,45,2.6,1.8,"#ff8a5a");P.ellipse(37,45,2.6,1.8,"#ff8a5a");
+        P.sparkle(12,24,3.2,"#ffe9a3");P.sparkle(45,60,3,"#ffffff");
+      }else if(motif===2){ /* 星: 八芒星と水面 */
+        const starPts=[];
+        for(let i=0;i<16;i++){
+          const a=-Math.PI/2+i*Math.PI/8,r=i%2?7.5:19;
+          starPts.push([28+Math.cos(a)*r,40+Math.sin(a)*r]);
+        }
+        P.poly(starPts,(x,y)=>pick(
+          ["#8a5f10","#e8c15a","#ffe9a3","#ffffff"],
+          0.70-(x-28)*0.012-(y-40)*0.010,x,y));
+        const inner=[];
+        for(let i=0;i<16;i++){
+          const a=-Math.PI/2+i*Math.PI/8,r=i%2?3.4:9;
+          inner.push([28+Math.cos(a)*r,40+Math.sin(a)*r]);
+        }
+        P.poly(inner,"#fff6d8");P.set(28,40,"#ffffff");
+        P.sparkle(13,25,4,"#c9b8ff");P.sparkle(44,27,3.4,"#ffffff");
+        P.sparkle(45,54,3,"#ffe9a3");P.sparkle(12,52,2.8,"#7dd8ff");
+        for(let row=0;row<3;row++){
+          const pts=[];
+          for(let x=8;x<=48;x+=4)
+            pts.push([x,60+row*3.4+Math.sin(x*0.55+row*1.7)*1.6]);
+          P.curve(pts,1.8,row%2?"#2563eb":"#4fc3ff");
+        }
+      }else{ /* 死神: 白いドクロと薔薇 */
+        P.line(12,62,44,22,3,"#6a4a2e"); /* 鎌の柄 */
+        P.curve([[44,22],[38,15],[29,13],[21,16]],3.2,"#c3cfdf");
+        P.curve([[44,22],[38,16],[30,14.5]],1.6,"#ffffff");
+        P.ellipse(28,38,13,14,(x,y,nx,ny)=>
+          pick(["#8a8a9a","#c9c9d4","#f2f2f7","#ffffff"],
+            0.68-nx*0.20-ny*0.18,x,y));
+        P.rect(21,47,14,9,(x,y)=>pick(
+          ["#8a8a9a","#c9c9d4","#f2f2f7"],0.60-(x-28)*0.02,x,y));
+        P.ellipse(22.5,39,3.6,4.4,"#17102a");
+        P.ellipse(33.5,39,3.6,4.4,"#17102a");
+        P.set(21.5,37.5,"#c07dff");P.set(32.5,37.5,"#c07dff");
+        P.poly([[28,43],[25.6,48],[30.4,48]],"#17102a");
+        for(let i=0;i<4;i++)P.line(23.5+i*3.4,50,23.5+i*3.4,55,1.4,"#5a5a6a");
+        [[13,58],[43,58],[16,64],[40,64]].forEach(c=>{
+          P.ellipse(c[0],c[1],3.4,3.4,(x,y,nx,ny)=>
+            pick(["#57101f","#c22a4a","#ff7a9a"],
+              0.62-nx*0.25-ny*0.25,x,y));
+          P.set(c[0],c[1],"#ffe9a3");
+        });
+      }
+      if(evo){ /* 進化: 縁の内側に金の星屑を増やす */
+        [[12,20],[43,20],[12,64],[43,64],[28,19],[28,65]]
+          .forEach(c=>P.sparkle(c[0],c[1],2.8,"#ffe9a3"));
+      }
+    },"#1b1030");
+    for(let m=0;m<4;m++){
+      ATK.tarotCards.push(makeCard(m,false));
+      ATK.tarotCardsEvo.push(makeCard(m,true));
+    }
+  }
+  /* 吸血: コウモリ(翼の膜の陰影・赤い目・白い牙のドット絵) */
+  ATK.bat=atkCanvas(96,72,P=>{
+    const WING=["#2a1038","#3d1850","#55206e","#74308c","#9a4aad"];
+    const BODY=["#1c0a28","#2e1240","#45205c","#5e2f78"];
+    for(const dir of[-1,1]){
+      const cx=48,pts=[[cx+dir*6,26],[cx+dir*24,10],[cx+dir*44,6],
+        [cx+dir*40,22],[cx+dir*30,20],[cx+dir*32,34],[cx+dir*20,30],
+        [cx+dir*18,44],[cx+dir*8,38]];
+      P.poly(pts,WING[1]);
+      /* 翼の骨と膜の陰影 */
+      P.line(cx+dir*7,27,cx+dir*42,8,2.4,WING[3]);
+      P.line(cx+dir*8,30,cx+dir*30,21,1.8,WING[2]);
+      P.line(cx+dir*9,34,cx+dir*19,43,1.8,WING[2]);
+      P.line(cx+dir*24,12,cx+dir*29,30,1.4,WING[0]);
+      P.line(cx+dir*35,10,cx+dir*31,33,1.4,WING[0]);
+      for(let i=0;i<26;i++){
+        const x=cx+dir*(10+(i*13)%34),y=12+(i*17)%28;
+        if((i*7)%3===0)P.set(x,y,WING[4]);
+        else if((i*7)%3===1)P.set(x,y,WING[0]);
+      }
+      P.set(cx+dir*43,7,"#e8c15a");P.set(cx+dir*42,8,"#fff3c4");
+    }
+    /* 体・耳・顔 */
+    P.poly([[40,16],[43,4],[47,14]],BODY[2]);
+    P.poly([[56,16],[53,4],[49,14]],BODY[2]);
+    P.poly([[42,13],[43,7],[46,13]],"#c94f6d");
+    P.poly([[54,13],[53,7],[50,13]],"#c94f6d");
+    P.ellipse(48,34,13,19,BODY[1]);
+    P.ellipse(45,30,8,13,BODY[2]);
+    P.ellipse(48,44,8,10,BODY[0]);
+    for(let i=0;i<20;i++)P.set(40+(i*11)%16,24+(i*13)%26,
+      i%2?BODY[3]:BODY[0]);
+    /* 赤い目と牙 */
+    P.ellipse(43,28,3.4,4.2,"#ff2a44");P.ellipse(53,28,3.4,4.2,"#ff2a44");
+    P.set(42,26,"#ffffff");P.set(52,26,"#ffffff");
+    P.poly([[41,40],[45,40],[43,52]],"#ffffff");
+    P.poly([[55,40],[51,40],[53,52]],"#ffffff");
+    P.poly([[42,46],[44,46],[43,52]],"#ff5a6e");
+    P.poly([[54,46],[52,46],[53,52]],"#ff5a6e");
+    P.line(43,40,53,40,2,"#7a0f22");
+    P.set(48,36,"#c94f6d");
+    /* 足の爪 */
+    P.line(42,52,39,60,2,BODY[3]);P.line(54,52,57,60,2,BODY[3]);
+    P.set(38,61,"#e8e2f2");P.set(58,61,"#e8e2f2");
+  },"#12061e");
   /* メカニック: 後光+円環の発光+外側の円環+内側の円環を1枚に。
      幅=半径の2.66倍(円環の発光の幅)に対する比率で焼く。
      発動時用と、広がっている間の範囲表示用(暗め)がある */
@@ -6020,6 +6376,165 @@ const ATK={};
   };
   setIconCanvas("mechanic",mechIcon(false));
   setIconCanvas("mechanic_evo",mechIcon(true));
+  /* --- 占術: 紫の後光にタロットカード3枚を扇状に --- */
+  {
+    const[c,x]=mk();
+    lighter(x,0.85);put(x,ATK.haloViolet,48,48,104,104);normal(x);
+    [[0,-0.30,30],[2,0.30,66],[1,0,48]].forEach(cfg=>{
+      x.save();x.translate(cfg[2],50);x.rotate(cfg[1]);
+      crisp(x);x.drawImage(ATK.tarotCards[cfg[0]],-21,-32,42,63);
+      x.restore();
+    });
+    dots(x,[[10,14,3,"#c9b8ff"],[84,18,3,"#ffe9a3"],[88,76,2,"#ffffff"],
+      [8,80,2,"#7dd8ff"]]);
+    setIconCanvas("divination",c);
+  }
+  /* --- 大アルカナ(占術進化): 金と紫の後光+進化カード+七色の玉 --- */
+  {
+    const[c,x]=mk();
+    lighter(x,0.8);put(x,ATK.haloGold,48,48,108,108);
+    lighter(x,0.55);put(x,ATK.haloViolet,48,48,96,96);normal(x);
+    [[3,-0.30,30],[0,0.30,66],[1,0,48]].forEach(cfg=>{
+      x.save();x.translate(cfg[2],50);x.rotate(cfg[1]);
+      crisp(x);x.drawImage(ATK.tarotCardsEvo[cfg[0]],-21,-32,42,63);
+      x.restore();
+    });
+    lighter(x,0.85);
+    [[14,16],[82,14],[88,52],[10,58]].forEach((o,i)=>
+      x.drawImage(ATK.dragonRainbowOrbs[i%7],o[0]-10,o[1]-10,20,20));
+    normal(x);
+    dots(x,[[48,8,3,"#ffffff"],[24,86,2,"#ffe9a3"],[74,86,2,"#c9b8ff"]]);
+    setIconCanvas("divination_evo",c);
+  }
+  /* --- タロット(占術対応): 死神のカード+コイン --- */
+  {
+    const[c,x]=mk();
+    lighter(x,0.8);put(x,ATK.haloGold,48,48,104,104);normal(x);
+    x.save();x.translate(42,48);x.rotate(-0.10);
+    crisp(x);x.drawImage(ATK.tarotCards[3],-25,-38,50,75);
+    x.restore();
+    x.save();x.translate(66,54);x.rotate(0.16);
+    crisp(x);x.drawImage(ATK.tarotCards[2],-19,-29,38,57);
+    x.restore();
+    smooth(x);x.drawImage(SPR.coin,58,60,34,34);
+    dots(x,[[12,14,3,"#ffe9a3"],[84,20,2,"#ffffff"],[16,82,2,"#c9b8ff"]]);
+    setIconCanvas("tarot",c);
+  }
+
+  /* --- 威光: 金の後光から放射するレーザー --- */
+  const gloryIcon=(evo)=>{
+    const[c,x]=mk();
+    lighter(x,0.85);put(x,ATK.haloGold,48,48,108,108);
+    if(evo){lighter(x,0.5);put(x,ATK.haloViolet,48,48,96,96)}
+    normal(x);
+    x.save();x.globalCompositeOperation="lighter";x.lineCap="square";
+    const n=evo?16:5;
+    for(let i=0;i<n;i++){
+      const a=evo?i/n*TAU:[-2.6,-1.5,-0.4,0.7,1.9][i];
+      const ex=48+Math.cos(a)*44,ey=48+Math.sin(a)*44;
+      const layers=evo?[[5,"rgba(255,190,60,0.55)"],[2.4,"rgba(255,233,163,0.9)"],[1.2,"rgba(255,255,255,0.95)"]]
+        :[[8,"rgba(150,90,255,0.4)"],[4.6,"rgba(255,201,71,0.9)"],[2,"rgba(255,255,255,0.98)"]];
+      for(const L of layers){
+        x.strokeStyle=L[1];x.lineWidth=L[0];
+        x.beginPath();x.moveTo(48,48);x.lineTo(ex,ey);x.stroke();
+      }
+      x.fillStyle="rgba(255,243,196,0.95)";
+      for(let d=18;d<42;d+=9)
+        x.fillRect(48+Math.cos(a)*d-1.5,48+Math.sin(a)*d-1.5,3,3);
+    }
+    x.restore();
+    lighter(x,0.9);put(x,ATK.haloGold,48,48,44,44);normal(x);
+    dots(x,[[48,48,5,"#ffffff"],[12,14,3,"#ffe9a3"],[84,82,3,"#c9b8ff"]]);
+    return c;
+  };
+  setIconCanvas("glory",gloryIcon(false));
+  setIconCanvas("glory_evo",gloryIcon(true));
+  /* --- 金券(威光対応): 金の券+コイン --- */
+  {
+    const ticket=atkCanvas(84,52,P=>{
+      const GOLD=["#8a5f10","#c98f1d","#e8c15a","#ffe9a3","#fff3c4"];
+      P.rect(4,6,76,40,GOLD[2]);
+      for(let y=8;y<44;y+=4)P.set(4,y,"#241d55"),P.set(79,y,"#241d55");
+      P.rect(8,10,68,32,GOLD[3]);
+      P.rect(11,13,62,26,GOLD[2]);
+      for(let i=0;i<40;i++)P.set(12+(i*17)%60,14+(i*11)%24,
+        i%2?GOLD[1]:GOLD[4]);
+      P.ring(30,26,11,3,GOLD[0]);P.ellipse(30,26,9,9,GOLD[3]);
+      P.sparkle(30,26,6,GOLD[0]);
+      for(let i=0;i<3;i++)P.rect(46,19+i*7,22-i*4,3,GOLD[0]);
+      P.set(66,15,"#ffffff");P.set(15,38,"#ffffff");
+    },"#4a3205");
+    const[c,x]=mk();
+    lighter(x,0.85);put(x,ATK.haloGold,48,48,104,104);normal(x);
+    x.save();x.translate(46,50);x.rotate(-0.14);crisp(x);
+    x.drawImage(ticket,-40,-25,80,50);x.restore();
+    smooth(x);x.drawImage(SPR.coin,60,58,32,32);
+    dots(x,[[12,14,3,"#ffe9a3"],[84,18,2,"#ffffff"],[14,82,2,"#c9b8ff"]]);
+    setIconCanvas("goldticket",c);
+  }
+  /* --- 吸血: 紫の後光にコウモリ --- */
+  const vampireIcon=(evo)=>{
+    const[c,x]=mk();
+    lighter(x,0.85);put(x,ATK.haloViolet,48,48,106,106);
+    if(evo){lighter(x,0.45);put(x,ATK.haloGold,48,48,92,92)}
+    normal(x);
+    if(evo){
+      x.save();x.fillStyle="rgba(226,59,78,0.9)";
+      for(let i=0;i<28;i++){
+        const a=i/28*TAU,sz=i%4===0?4:2.4;
+        x.fillRect(48+Math.cos(a)*41-sz/2,48+Math.sin(a)*41-sz/2,sz,sz);
+      }
+      x.restore();
+      crisp(x);x.drawImage(ATK.bat,6,8,34,26);
+      x.drawImage(ATK.bat,58,8,34,26);
+    }
+    crisp(x);x.drawImage(ATK.bat,8,20,80,60);
+    dots(x,[[14,82,3,"#e23b4e"],[82,82,3,"#ff5a6e"],[48,88,2,"#ffffff"]]);
+    return c;
+  };
+  setIconCanvas("vampire",vampireIcon(false));
+  setIconCanvas("vampire_evo",vampireIcon(true));
+  /* --- ワイングラス(吸血対応): 赤ワインのグラス --- */
+  {
+    const glass=atkCanvas(64,84,P=>{
+      const SILVER=["#55657c","#8494ab","#c3cfdf","#eef3fa","#ffffff"];
+      const WINE=["#4a0816","#7a0f22","#a31630","#c21835","#e23b4e","#ff5a6e"];
+      /* ボウル */
+      for(let y=6;y<42;y++){
+        const t=(y-6)/36;
+        const half=24*Math.sin(Math.PI*Math.min(1,0.18+t*0.82));
+        for(let xx=Math.round(32-half);xx<=Math.round(32+half);xx++){
+          if(y<16)P.set(xx,y,SILVER[3]);
+          else{
+            const wob=Math.sin(xx*0.7)*1.2;
+            P.set(xx,y,WINE[clamp(Math.round(
+              (0.2+((xx-8)/48)*0.45+(y-16)/30*0.35+wob*0.04
+              +(((xx*7+y*13)%5)-2)*0.05)*5),0,5)]);
+          }
+        }
+        P.set(Math.round(32-half),y,SILVER[1]);
+        P.set(Math.round(32+half),y,SILVER[1]);
+      }
+      P.line(9,7,55,7,2.4,SILVER[4]);
+      P.line(12,16,52,16,2,WINE[5]);
+      for(let i=0;i<14;i++)P.set(16+(i*7)%32,20+(i*9)%18,
+        i%2?WINE[5]:WINE[0]);
+      P.line(17,11,15,30,3,"#ffffff");
+      P.set(20,12,"#ffffff");P.set(46,22,WINE[5]);
+      /* 脚と台 */
+      P.rect(30,42,4,24,SILVER[2]);P.rect(30,42,2,24,SILVER[4]);
+      P.ellipse(32,70,18,5,SILVER[2]);
+      P.ellipse(32,68,14,4,SILVER[3]);
+      P.set(22,67,"#ffffff");
+      P.sparkle(50,12,4,"#ffffff");
+    },"#2a1038");
+    const[c,x]=mk();
+    lighter(x,0.8);put(x,ATK.haloViolet,48,48,104,104);normal(x);
+    crisp(x);x.drawImage(glass,18,8,60,79);
+    dots(x,[[14,16,3,"#ff5a6e"],[82,24,2,"#ffffff"],[80,78,3,"#e23b4e"]]);
+    setIconCanvas("wineglass",c);
+  }
+
 
 
   /* ===== パッシブ: 攻撃グラフィックと同じ細かいドットで描く =====
@@ -6928,7 +7443,39 @@ function renderCharSelect(){
     b.setAttribute("aria-pressed",on?"true":"false");
   });
 }
-/* 立ち絵タップで拡大表示、もう一度タップ(またはEsc)で戻る。拡大時だけ高画質版に置き換える */
+/* 立ち絵タップで拡大表示。拡大時だけ高画質版に置き換える。
+   拡大表示の後もホイール/ピンチでさらに拡大(最大8倍)でき、拡大中はドラッグで移動できる。
+   タップで戻るのは拡大していない時だけ(Escはいつでも戻る) */
+const CZ={scale:1,x:0,y:0,pointers:new Map(),downX:0,downY:0,downT:0,moved:0,pinched:false,suppressClick:0};
+function czApply(){
+  const box=$("charZoom"),im=$("charZoomImg");
+  if(CZ.scale<=1.001){CZ.scale=1;CZ.x=0;CZ.y=0}
+  else{ /* 画像が画面外へ消えない範囲に移動を制限する */
+    const maxX=Math.max(0,(im.clientWidth*CZ.scale-window.innerWidth)/2);
+    const maxY=Math.max(0,(im.clientHeight*CZ.scale-window.innerHeight)/2);
+    CZ.x=clamp(CZ.x,-maxX,maxX);CZ.y=clamp(CZ.y,-maxY,maxY);
+  }
+  im.style.transform="translate("+CZ.x+"px,"+CZ.y+"px) scale("+CZ.scale+")";
+  box.classList.toggle("zoomed",CZ.scale>1);
+  $("charZoomClose").textContent=CZ.scale>1
+    ?"ドラッグで移動 ／ スクロール・ピンチで拡大縮小（"+Math.round(CZ.scale*100)+"%）"
+    :"スクロール・ピンチで拡大 ／ タップで戻る";
+}
+function czReset(){
+  CZ.scale=1;CZ.x=0;CZ.y=0;CZ.pointers.clear();CZ.pinched=false;CZ.moved=0;
+  $("charZoom").classList.remove("dragging");czApply();
+}
+/* 画面上の点(cx,cy)を中心に拡大縮小する(その点の下の絵が動かない) */
+function czZoomAt(ns,cx,cy){
+  ns=clamp(ns,1,8);
+  const im=$("charZoomImg");im.style.animation="none";
+  if(ns===CZ.scale){czApply();return}
+  const r=im.getBoundingClientRect();
+  const centerX=r.left+r.width/2-CZ.x,centerY=r.top+r.height/2-CZ.y;
+  const px=(cx-centerX-CZ.x)/CZ.scale,py=(cy-centerY-CZ.y)/CZ.scale;
+  CZ.scale=ns;CZ.x=cx-centerX-ns*px;CZ.y=cy-centerY-ns*py;
+  czApply();
+}
 function openCharZoom(){
   const ch=selectedChar();
   const wdef=CFG.weapons.find(w=>w.id===ch.weapon);
@@ -6938,22 +7485,108 @@ function openCharZoom(){
   im.alt=ch.name+"の立ち絵（拡大）";
   $("charZoomName").textContent=ch.name;
   $("charZoomWeapon").innerHTML="初期武器：<b>"+esc(wdef?wdef.name:ch.weaponName)+"</b>　"+esc(ch.weaponDesc);
+  im.style.animation="";czReset();
   $("charZoom").classList.add("on");
 }
-function closeCharZoom(){$("charZoom").classList.remove("on")}
+function closeCharZoom(){$("charZoom").classList.remove("on");czReset()}
 $("charStage").addEventListener("click",()=>{audio();sfx("click");openCharZoom()});
 $("charStage").addEventListener("keydown",e=>{
   if(e.key==="Enter"||e.key===" "){e.preventDefault();audio();sfx("click");openCharZoom()}
 });
-$("charZoom").addEventListener("click",()=>{audio();sfx("click");closeCharZoom()});
+(function(){
+  const box=$("charZoom");
+  box.addEventListener("wheel",e=>{
+    e.preventDefault();
+    const unit=e.deltaMode===1?33:e.deltaMode===2?window.innerHeight:1;
+    czZoomAt(CZ.scale*Math.exp(-e.deltaY*unit*(e.ctrlKey?0.01:0.0016)),e.clientX,e.clientY);
+  },{passive:false});
+  box.addEventListener("pointerdown",e=>{
+    $("charZoomImg").style.animation="none";
+    try{box.setPointerCapture(e.pointerId)}catch(err){}
+    if(CZ.pointers.size===0){CZ.downX=e.clientX;CZ.downY=e.clientY;CZ.downT=performance.now();CZ.moved=0;CZ.pinched=false}
+    else CZ.pinched=true;
+    CZ.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    box.classList.add("dragging");
+  });
+  box.addEventListener("pointermove",e=>{
+    const prev=CZ.pointers.get(e.pointerId);if(!prev)return;
+    if(CZ.pointers.size===2){ /* ピンチ: 指の間隔で拡大縮小、中点の移動でパン */
+      const pts=[...CZ.pointers.values()],other=pts[0]===prev?pts[1]:pts[0];
+      const prevMidX=(prev.x+other.x)/2,prevMidY=(prev.y+other.y)/2;
+      const prevDist=Math.hypot(prev.x-other.x,prev.y-other.y)||1;
+      prev.x=e.clientX;prev.y=e.clientY;CZ.moved=999;
+      const midX=(prev.x+other.x)/2,midY=(prev.y+other.y)/2;
+      const dist=Math.hypot(prev.x-other.x,prev.y-other.y)||1;
+      CZ.x+=midX-prevMidX;CZ.y+=midY-prevMidY;
+      czZoomAt(CZ.scale*dist/prevDist,midX,midY);
+    }else{ /* 1本指/マウス: 拡大中だけドラッグで移動 */
+      const dx=e.clientX-prev.x,dy=e.clientY-prev.y;
+      prev.x=e.clientX;prev.y=e.clientY;
+      CZ.moved=Math.max(CZ.moved,Math.hypot(e.clientX-CZ.downX,e.clientY-CZ.downY));
+      if(CZ.scale>1){CZ.x+=dx;CZ.y+=dy;czApply()}
+    }
+  });
+  function czUp(e){
+    const was=CZ.pointers.has(e.pointerId);
+    CZ.pointers.delete(e.pointerId);
+    if(CZ.pointers.size===1){ /* ピンチから1本指に戻ったらタップ扱いにしない */
+      const p=[...CZ.pointers.values()][0];CZ.downX=p.x;CZ.downY=p.y;CZ.moved=999;
+    }
+    if(CZ.pointers.size===0){
+      box.classList.remove("dragging");
+      /* 未拡大時はタップ(ドラッグして離した場合も含む)で戻る。
+         ピンチした後は、拡大が戻っていても戻らない */
+      const tap=was&&!CZ.pinched;
+      if(tap&&CZ.scale<=1){audio();sfx("click");closeCharZoom()}
+      else{CZ.suppressClick=performance.now()+500;czApply()}
+    }
+  }
+  box.addEventListener("pointerup",czUp);
+  /* pointerイベントを伴わないタップ/クリックでも、拡大していない時だけ戻る(ドラッグ直後のclickは除く) */
+  box.addEventListener("click",()=>{
+    if(!box.classList.contains("on")||performance.now()<CZ.suppressClick)return;
+    if(CZ.scale<=1){audio();sfx("click");closeCharZoom()}
+  });
+  box.addEventListener("pointercancel",e=>{CZ.moved=999;czUp(e)});
+  box.addEventListener("contextmenu",e=>e.preventDefault());
+  ["gesturestart","gesturechange","gestureend"].forEach(t=>box.addEventListener(t,e=>e.preventDefault()));
+  window.addEventListener("resize",()=>{if(box.classList.contains("on"))czApply()});
+})();
 window.addEventListener("keydown",e=>{
   if(e.key==="Escape"&&$("charZoom").classList.contains("on"))closeCharZoom();
 });
+function renderStageSelect(){
+  const list=ensureStages(CFG),cur=selectedStage();
+  const box=$("stageSelect");if(!box)return;
+  box.innerHTML="";
+  list.forEach(st=>{
+    const b=document.createElement("button");
+    b.type="button";b.className="stageBtn"+(st.id===cur.id?" on":"");
+    b.setAttribute("aria-pressed",st.id===cur.id?"true":"false");
+    b.innerHTML=esc(st.name)+"<small>道中"+fmtTime(st.duration)
+      +" ／ ボス："+esc(st.boss.name)+"</small>";
+    b.addEventListener("click",()=>{
+      audio();sfx("click");
+      SAVE.stage=st.id;saveSave();applyStage(st.id);
+      renderStageSelect();
+    });
+    box.appendChild(b);
+  });
+  $("stageDesc").textContent=(cur.desc?cur.desc+"　":"")
+    +"道中"+fmtTime(cur.duration)+" ／ ボス："+cur.boss.name;
+  $("gameSub").textContent="道中"+fmtTime(cur.duration)
+    +" → ボス戦 ／ 武器を育てて生き延びろ";
+  $("playDesc").textContent=cur.name+"を"+fmtTime(cur.duration)
+    +"生き延び、武器とパッシブを育ててボス「"+cur.boss.name
+    +"」に挑む見下ろしシューティング。武器は自動攻撃。"
+    +"移動と必殺技だけで、弾幕をかいくぐれ。";
+}
 function refreshTitle(){
   $("coinCount").textContent=SAVE.coins;
   $("clearCount").textContent=SAVE.clears?"クリア "+SAVE.clears+"回":"";
   $("bestLine").textContent=SAVE.plays?("プレイ "+SAVE.plays+"回 ／ 最長生存 "+fmtTime(SAVE.bestTime)+" ／ 最大撃破 "+SAVE.bestKills):"";
   renderCharSelect();
+  renderStageSelect();
 }
 function skillLv(id){return SAVE.skills[id]||0}
 function skillUnlocked(s){return !s.req||skillLv(s.req)>0}
@@ -6982,6 +7615,9 @@ function skillEffectText(stat,per){
     case "reroll":return "リロール回数"+sign+num;
     case "revive":return "復活"+sign+num+"回";
     case "hit":return "当たり判定"+sign+num+"（半径）";
+    case "coinChance":return "コインを出す確率"+sign+num+"%";
+    case "expCoin":return "経験値を得る時コインを得る確率"+sign+num+"%";
+    case "killHeal":return "敵を倒すとHP+4回復する確率"+sign+num+"%";
     default:return "";
   }
 }
@@ -7219,7 +7855,7 @@ function drawSkillLines(svgId,wrapId,debug){
     let html="";
     if(!Array.isArray(CFG.weapons)||!CFG.weapons.length)CFG.weapons=defaultConfig().weapons;
   if(!Array.isArray(CFG.passives)||!CFG.passives.length)CFG.passives=defaultConfig().passives;
-  const BEHAVIORS=["slash","dark","fist","ankh","greatsword","light","charge","necro","mechanic","cat"];
+  const BEHAVIORS=["slash","dark","fist","ankh","greatsword","light","charge","necro","mechanic","cat","divination","glory","vampire"];
   CFG.weapons.forEach(w=>{
     if(!BEHAVIORS.includes(w.behavior))w.behavior="slash";
     if(!w.iconKey)w.iconKey=w.behavior;
@@ -7316,10 +7952,10 @@ const MOVE_OPTS=[["chase","自機を追う"],["sine","蛇行しながら追う"]
 const TRIGGER_OPTS=[["spawn","出現直後から"],["enter","画面に入ったら"],["hp","HPが減ったら"],["death","死んだら(1回)"]];
 const AIM_OPTS=[["aim","自機狙い"],["rotate","回転放射"],["fixed","固定角度"],["random","ランダム"]];
 const BOSS_MOVE_OPTS=[["sway","左右に揺れる"],["teleport","ワープ移動"],["center","自機の上で静止"],["chase","ゆっくり追う"],["orbit","円運動"]];
-const BEHAVIOR_OPTS=[["slash","斬撃(平たいスウッシュ形・敵の位置に出現)"],["dark","黒魔術(炎の弾)"],["fist","拳(小さい衝撃を扇型に0.1秒間隔で5回連続→休止→画面を横切るほど長い龍1匹を約2.8秒間隔)"],["ankh","アンク(周回+爆発)"],["greatsword","大剣(溜めの粒子→太く長い棒状の光が自機を素早く一回転する。進化後は三回転になって判定範囲の敵弾も消し、溜めは短いがクールタイムは長い)"],["light","光魔法(着地点で攻撃+回復エリア、レベルでバウンド増加→進化で天の光・必中8回バウンドを0.07秒間隔で連発し、その後長めのクールタイム)"],["charge","突進(溜め→無敵+速度2倍・オレンジの矢印と放射レーザー光で接触ダメージ、終了直前に点滅、レベルで時間延長→進化で速度2.5倍・薄い虹色レーザー+接触爆発)"],["necro","ネクロマンス(青い炎を纏った白いドクロが敵の攻撃を引きつける。炎が消えてからクールタイム開始・重ね掛けなし→進化で黒いドクロになり、死ぬと爆発・時間切れは敵へ激突して爆発)"],["mechanic","メカニック(広がり続ける範囲が被弾/最大射程で円形に発動→進化で多段ヒット+クールタイムなし、最大で一度防ぐバリア5秒)"],["cat","爆発猫(一匹だけ永続。敵へ走って爆発し、その場で毛繕いしてからまた走る。クールダウン=毛繕い時間→進化で巨大な爆発が連続し、猫が七色に光る)"]];
+const BEHAVIOR_OPTS=[["slash","斬撃(平たいスウッシュ形・敵の位置に出現)"],["dark","黒魔術(炎の弾)"],["fist","拳(小さい衝撃を扇型に0.1秒間隔で5回連続→休止→画面を横切るほど長い龍1匹を約2.8秒間隔)"],["ankh","アンク(周回+爆発)"],["greatsword","大剣(溜めの粒子→太く長い棒状の光が自機を素早く一回転する。進化後は三回転になって判定範囲の敵弾も消し、溜めは短いがクールタイムは長い)"],["light","光魔法(着地点で攻撃+回復エリア、レベルでバウンド増加→進化で天の光・必中8回バウンドを0.07秒間隔で連発し、その後長めのクールタイム)"],["charge","突進(溜め→無敵+速度2倍・オレンジの矢印と放射レーザー光で接触ダメージ、終了直前に点滅、レベルで時間延長→進化で速度2.5倍・薄い虹色レーザー+接触爆発)"],["necro","ネクロマンス(青い炎を纏った白いドクロが敵の攻撃を引きつける。炎が消えてからクールタイム開始・重ね掛けなし→進化で黒いドクロになり、死ぬと爆発・時間切れは敵へ激突して爆発)"],["mechanic","メカニック(広がり続ける範囲が被弾/最大射程で円形に発動→進化で多段ヒット+クールタイムなし、最大で一度防ぐバリア5秒)"],["cat","爆発猫(一匹だけ永続。敵へ走って爆発し、その場で毛繕いしてからまた走る。クールダウン=毛繕い時間→進化で巨大な爆発が連続し、猫が七色に光る)"],["divination","占術(画面内の敵を即死させるが、倒した敵はアイテムを出さず、画面内のアイテムが確率で消える。レベルで消去確率が下がる→進化でアイテムを全て回収し、倒した敵は確定でコインを出す。ボスにはダメージ)"],["glory","威光(ランダム方向へレーザーを放ち続ける。クールタイムなし、レベルでway数アップ→進化で回転する32wayレーザー)"],["vampire","吸血(近い敵一体に噛み付き、この攻撃で倒すとHP回復→進化で範囲攻撃)"]];
 const STAT_OPTS=[["atk","攻撃力%"],["speed","移動速度%"],["area","攻撃範囲%"],["magnet","吸引範囲%"],["hp","最大HP"],["exp","経験値%"],
   ["cd","クールタイム短縮%"],["coin","コイン%"],["regen","毎秒回復"],["defense","防御力(被ダメージ-% )"],["ult","必殺充填%"],
-  ["reroll","リロール+回"],["revive","復活回数"],["hit","当たり判定半径±"],["coinPlus","コイン獲得量+"]];
+  ["reroll","リロール+回"],["revive","復活回数"],["hit","当たり判定半径±"],["coinPlus","コイン獲得量+"],["coinChance","コインを出す確率+%"],["expCoin","経験値を得る時コインを得る確率+%"],["killHeal","敵を倒すとHP+4回復する確率+%"]];
 function getPath(o,p){return p.split(".").reduce((a,k)=>a==null?a:a[k],o)}
 function setPath(o,p,v){const ks=p.split(".");let a=o;for(let i=0;i<ks.length-1;i++)a=a[ks[i]];a[ks[ks.length-1]]=v}
 function F(label,path,type,opts){
@@ -7351,7 +7987,7 @@ function patFields(prefix,withTrigger){
 }
 let dbgSection="player";
 let dbgSelEnemy=null,dbgEnemyQuery="";
-const DBG_SECTIONS=[["player","自機・ステージ"],["enemies","雑魚敵"],["periods","出現期間"],["rushes","ラッシュ"],["elites","エリート"],
+const DBG_SECTIONS=[["player","自機"],["stages","ステージ"],["enemies","雑魚敵"],["periods","出現期間"],["rushes","ラッシュ"],["elites","エリート"],
   ["boss","ボス"],["weapons","武器・パッシブ"],["skills","スキルツリー"],["dialogue","会話"],["data","データ・テスト"]];
 /* ---- スキルツリーのデバッグ: ツリー図に直接「＋」して編集する ---- */
 let dbgSelSkill=null,dbgSkillDelArm=null,dbgResetArm=null;
@@ -7507,7 +8143,11 @@ function enemyListHtml(){
 function renderDebug(){
   $("debugNav").innerHTML=DBG_SECTIONS.map(s=>'<button data-sec="'+s[0]+'" class="'+(dbgSection===s[0]?"on":"")+'">'+s[1]+"</button>").join("");
   $("debugNav").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{dbgSection=b.dataset.sec;dbgResetArm=null;renderDebug()}));
+  applyStage(editingStage().id); /* 出現期間・ラッシュ・エリート・ボスは編集中ステージのもの */
   const B=$("debugBody");let h="";
+  if(["periods","rushes","elites","boss"].includes(dbgSection))
+    h+='<p class="dbgNote">編集中ステージ：<b>'+esc(editingStage().name)
+      +'</b>（「ステージ」タブで切り替えられます。ここでの編集はこのステージだけに反映されます）</p>';
   if(dbgSection==="player"){
     h+='<p class="dbgNote">変更は自動保存され、次のプレイから反映されます。</p><div class="dbgCard"><h3>自機</h3><div class="dbgGrid">'+
       F("名前","player.name","text")+F("最大HP","player.maxHp","num")+F("移動速度","player.speed","num")+
@@ -7516,9 +8156,34 @@ function renderDebug(){
       F("必殺技ゲージ必要量","player.ultNeed","num")+
       '<label>自機画像(差し替え)<input type="file" accept="image/*" data-imgpath="player.img"></label>'+
       '</div><div class="rowBtns"><button class="miniBtn" data-act="clearImg" data-path="player.img">画像をドット絵に戻す</button></div></div>';
-    h+='<div class="dbgCard"><h3>ステージ</h3><div class="dbgGrid">'+
-      F("道中の長さ(分:秒)","stage.duration","time")+
-      F("クリアボーナスコイン","stage.clearBonus","num")+"</div></div>";
+    h+='<div class="dbgCard"><h3>ステージ共通</h3><div class="dbgGrid">'+
+      F("クリアボーナスコイン","stage.clearBonus","num")+"</div>"
+      +'<p class="dbgNote">ステージごとの道中の長さ・敵構成・ボスは「ステージ」タブで編集できます。</p></div>';
+  }
+  if(dbgSection==="stages"){
+    h+='<p class="dbgNote">ステージごとに道中の長さ・敵の強さ・出現期間・ラッシュ・エリート・ボスを設定できます。「編集対象」にしたステージの構成が「出現期間」「ラッシュ」「エリート」「ボス」タブで編集されます。タイトル画面で選ぶステージが通常プレイ用で、デバッグのボステスト・武器テストは編集中ステージで始まります。</p>';
+    ensureStages(CFG).forEach((st,i)=>{
+      const p="stages."+i,editing=st.id===editingStage().id,
+        playing=st.id===selectedStage().id;
+      h+='<div class="dbgCard"><h3>'+esc(st.name)
+        +(editing?' <small style="color:var(--gold)">（編集中）</small>':"")
+        +(playing?' <small style="color:var(--gold)">（タイトルで選択中）</small>':"")
+        +'</h3><div class="dbgGrid">'
+        +F("名前",p+".name","text")+F("説明",p+".desc","text")
+        +F("道中の長さ(分:秒)",p+".duration","time")
+        +F("敵HP倍率",p+".enemyHpMul","num")
+        +F("敵速度倍率",p+".enemySpeedMul","num")
+        +'</div><p class="dbgNote">ボス：'+esc(st.boss.name)
+        +' ／ 出現期間 '+st.periods.length+'件 ／ ラッシュ '
+        +st.rushes.length+'件 ／ エリート '+st.elites.length+'件</p>'
+        +'<div class="rowBtns">'
+        +'<button class="miniBtn'+(editing?" on":"")+'" data-act="selEditStage" data-i="'+i+'">編集対象にする</button>'
+        +'<button class="miniBtn'+(playing?" on":"")+'" data-act="selPlayStage" data-i="'+i+'">タイトルで選ぶ</button>'
+        +'<button class="miniBtn" data-act="dupStage" data-i="'+i+'">複製</button>'
+        +(CFG.stages.length>1?'<button class="miniBtn danger" data-act="delStage" data-i="'+i+'">削除</button>':"")
+        +'</div></div>';
+    });
+    h+='<button class="miniBtn add" data-act="addStage">＋ ステージを追加（編集中ステージを複製）</button>';
   }
   if(dbgSection==="enemies"){
     if(!CFG.enemies.some(e=>e.id===dbgSelEnemy))dbgSelEnemy=CFG.enemies.length?CFG.enemies[0].id:null;
@@ -7609,11 +8274,12 @@ function renderDebug(){
   }
   if(dbgSection==="weapons"){
     h+='<p class="dbgNote">武器はLv5まで、パッシブはLv3まで。武器Lv5＋対応パッシブ所持で進化が候補に出ます。レベルごとの伸びは自動計算です（斬撃=連続攻撃回数アップ、黒魔術=発射速度アップ（通常1発、進化後はドクロを全方向へ120度ずつ3方向に射出）、大剣=回る半径アップで常に1本、拳=小さい衝撃を0.1秒間隔で5回連続で出してから休み、進化後は画面を横切るほど長い龍1匹を約2.8秒間隔で速く飛ばし、頭から尾まで6区間で多段ヒットする）。「弾数/個数」は拳（進化前）の1回に出る数・アンクの個数と斬撃の連続回数の基礎値で、黒魔術・大剣と進化後の龍（常に1匹）では使いません。拳のクールダウンは5回連続のあとの休止の長さの基礎値で、変えると龍の発射間隔も比例して変わります。'+
-      '光魔法はレベルアップでバウンド数が増え(進化「天の光」は必中8回バウンドぶんの光柱が短い間隔で素早く連続して降り、その後は長めのクールタイムに入ります)、突進は発動前に短く溜め、終わる直前に点滅します。同じ敵への接触ダメージは0.2秒ごとで、矢印と放射するレーザー光は通常オレンジ・進化後は薄い虹色です。レベルアップで無敵・速度アップ（通常2倍・進化2.5倍）の時間が延びてクールタイムは変わりません。ネクロマンスは青い炎を纏った白いドクロ（進化後は黒いドクロ）で、レベルアップで個数が増え、場のドクロがすべて消えてからクールタイムが始まります（重ね掛けなし）。メカニックは被弾か最大射程で円形の専用エフェクトを出して発動します(進化は多段ヒットでクールタイムなし。最大まで溜めると一度だけ攻撃を防ぐバリアを5秒間得て、バリアで防いだ時も発動します)。爆発猫は一匹だけ永続し、敵へ走って爆発したあとその場で毛繕いしてからまた走ります（クールダウン＝毛繕い時間、進化は巨大な爆発が連続5回で猫が七色に光ります）。招き猫はコインを1枚拾うごとに獲得量+1です。武器枠・パッシブ枠は5つです。'+
+      '光魔法はレベルアップでバウンド数が増え(進化「天の光」は必中8回バウンドぶんの光柱が短い間隔で素早く連続して降り、その後は長めのクールタイムに入ります)、突進は発動前に短く溜め、終わる直前に点滅します。同じ敵への接触ダメージは0.2秒ごとで、矢印と放射するレーザー光は通常オレンジ・進化後は薄い虹色です。レベルアップで無敵・速度アップ（通常2倍・進化2.5倍）の時間が延びてクールタイムは変わりません。ネクロマンスは青い炎を纏った白いドクロ（進化後は黒いドクロ）で、レベルアップで個数が増え、場のドクロがすべて消えてからクールタイムが始まります（重ね掛けなし）。メカニックは被弾か最大射程で円形の専用エフェクトを出して発動します(進化は多段ヒットでクールタイムなし。最大まで溜めると一度だけ攻撃を防ぐバリアを5秒間得て、バリアで防いだ時も発動します)。爆発猫は一匹だけ永続し、敵へ走って爆発したあとその場で毛繕いしてからまた走ります（クールダウン＝毛繕い時間、進化は巨大な爆発が連続5回で猫が七色に光ります）。招き猫はコインを1枚拾うごとに獲得量+1です。占術は画面内の敵を即死させますが、倒した敵は経験値などのアイテムを出さず（エリートの宝箱も出ません）、発動時に画面内のアイテムと経験値ジェムが1つずつ確率で消えます（消去確率はLv1で80%、レベルアップごとに20%ずつ下がってLv5で0%。進化すると消す代わりに画面内のアイテムと経験値ジェムを全て回収し、倒した敵は確定でコインを1枚出します。ボスは即死せず、ダメージ値ぶんのダメージを与えます）。タロットは敵がコインを出す確率+1%です（1Lvあたり）。武器枠・パッシブ枠は5つです。'+
+      '威光はクールタイムなしでランダム方向へレーザーを放ち続け、レベルアップでway数が増えます（判定は0.2秒ごとで、当たったway数ぶんダメージ。進化「神威」は回転する32wayレーザーになり、単体の敵には1回ぶんだけ当たります。「範囲」はレーザーの長さ、「弾速/速度」は進化時の回転速度、「クールダウン」「弾数/個数」「貫通数」は使いません）。金券は経験値を得るたび4%でコインを1枚得ます（1Lvあたり）。吸血は近い敵一体に噛み付き、この攻撃で倒すとHPを回復します（回復量は武器カードで設定。レベルで威力と回復量が上がります。進化「血の饗宴」は範囲攻撃になり、倒した数ぶん回復しますが最大3体ぶんまでです。「範囲」は噛み付く距離で、進化時は攻撃半径になります）。ワイングラスは敵を倒すと3%でHP+4回復します（1Lvあたり。占術で倒した場合も含みます）。'+
       '対応は '+CFG.weapons.map(w=>esc(w.name)+'←'+esc((passiveById(w.evoPassive)||{}).name||"")).join("、")+'。'+
       '「進化ダメージ」は進化後の基礎ダメージで、通常の「ダメージ」とは別に武器ごとに設定できます（レベル補正と攻撃力％は従来通り掛かります。拳の進化・龍は6区間合計ぶん、大剣は1回転あたり・アンクの爆発などは従来の割合で計算されます）。'+
-      '「範囲」は斬撃=斬撃の半径、黒魔術=進化時の爆発半径、拳=射程、アンク=周回半径、大剣=回る半径(剣の大きさ)、光魔法=着地攻撃と回復エリアの半径、突進=接触判定の半径、ネクロマンス=ドクロのダメージ範囲、メカニック=最大射程、爆発猫=爆発半径です。「弾速/速度」は光魔法=光弾の速さ、突進=速度倍率（通常の値で、進化はその1.25倍＝初期値2.5倍）、ネクロマンス=ドクロの移動速度、メカニック=範囲の拡大速度の基礎値、爆発猫=猫の走る速さです（実際に広がりきるまでの時間は、進化前後とも最大射程÷基礎速度−0.2秒です）。'+
-      '各武器カードの「DPM」は1分間に単体の敵に全部当たった場合の理論値です（通常Lv1／Lv5と進化Lv5。レベル補正・連続回数・発射間隔・クールタイム・爆発や多段ヒットの割合を含み、パッシブ・スキル補正は含みません。アンクは周回に触れ続けた場合の値です。大剣が敵弾を消すのは進化後だけです。光魔法は着地回数ぶん、突進は敵に触れ続けた場合、ネクロマンスはドクロが最後まで残り、消えてからクールタイムが始まる場合、メカニックは最大射程まで広がって発動した場合、爆発猫は毛繕い時間+敵まで走る約1.25秒を周期とした値です）。設定を変えるとその場で変わります。</p>';
+      '「範囲」は斬撃=斬撃の半径、黒魔術=進化時の爆発半径、拳=射程、アンク=周回半径、大剣=回る半径(剣の大きさ)、光魔法=着地攻撃と回復エリアの半径、突進=接触判定の半径、ネクロマンス=ドクロのダメージ範囲、メカニック=最大射程、爆発猫=爆発半径で、占術は全画面固定のため範囲・弾速/速度・弾数/個数・貫通数は使いません（ダメージはボスへのダメージです）。「弾速/速度」は光魔法=光弾の速さ、突進=速度倍率（通常の値で、進化はその1.25倍＝初期値2.5倍）、ネクロマンス=ドクロの移動速度、メカニック=範囲の拡大速度の基礎値、爆発猫=猫の走る速さです（実際に広がりきるまでの時間は、進化前後とも最大射程÷基礎速度−0.2秒です）。'+
+      '各武器カードの「DPM」は1分間に単体の敵に全部当たった場合の理論値です（通常Lv1／Lv5と進化Lv5。レベル補正・連続回数・発射間隔・クールタイム・爆発や多段ヒットの割合を含み、パッシブ・スキル補正は含みません。アンクは周回に触れ続けた場合の値です。大剣が敵弾を消すのは進化後だけです。光魔法は着地回数ぶん、突進は敵に触れ続けた場合、ネクロマンスはドクロが最後まで残り、消えてからクールタイムが始まる場合、メカニックは最大射程まで広がって発動した場合、爆発猫は毛繕い時間+敵まで走る約1.25秒を周期とした値です。占術は通常の敵が即死のため、ボスへ与えるダメージぶんだけの値です）。設定を変えるとその場で変わります。</p>';
     CFG.weapons.forEach((w,i)=>{
       const p="weapons."+i;
       h+='<div class="dbgCard"><h3><img class="wicon" alt="" title="通常" src="'+esc(iconSrc(w.iconKey))+'">'+(iconSrc(w.iconKey+"_evo")?'<img class="wicon" alt="" title="進化" src="'+esc(iconSrc(w.iconKey+"_evo"))+'">':"")+esc(w.name)+'</h3><div class="dbgGrid">'+
@@ -7626,6 +8292,8 @@ function renderDebug(){
         (w.behavior==="light"?F("回復エリアの回復量/秒",p+".heal","num"):"")+
         (w.behavior==="charge"?F("突進の持続時間(秒・基礎値)",p+".duration","num"):"")+
         (w.behavior==="necro"?F("ドクロのHP",p+".flameHp","num")+F("ドクロの持続時間(秒)",p+".duration","num"):"")+
+        (w.behavior==="divination"?F("アイテム消去確率(Lv1・%。レベルごとに-20%)",p+".erase","num"):"")+
+        (w.behavior==="vampire"?F("倒した時のHP回復量",p+".heal","num"):"")+
         F("進化名",p+".evoName","text")+
         F("進化に必要なパッシブ",p+".evoPassive","select",CFG.passives.map(x=>[x.id,x.name]))+
         '</div><p class="dbgDpm" id="weaponDpm'+i+'">'+weaponDpmHtml(w)+'</p>'+
@@ -7745,6 +8413,10 @@ $("debugBody").addEventListener("change",e=>{
     }
     if(/\.behavior$/.test(path)){normalizeCfg();renderDebug()}
     if(dbgSection==="skills"&&path.startsWith("skills."))refreshDbgSkillTree();
+    if(path.startsWith("stages.")){
+      applyStage(editingStage().id);refreshTitle();
+      if(dbgSection==="stages")renderDebug();
+    }
     if(dbgSection==="periods"||dbgSection==="rushes"||dbgSection==="elites")renderDebug();
     if((dbgSection==="enemies"&&/\.sprite$/.test(path))||path==="boss.sprite")renderDebug();
     return;
@@ -7778,6 +8450,7 @@ function applyCfgText(txt){
     if(!(o&&o.enemies&&o.boss)){alert2("形式が違います");return false}
     CFG=migrateCfg(o);const rf=CFG._skillRefund||0;
     delete CFG._migrated;delete CFG._skillRefund;
+    dbgEditStageId=null;applyStage(SAVE.stage);
     normalizeCfg();pzResetState("skill");pzResetState("dbg");
     saveCfg();renderDebug();
     alert2(rf?"読み込みました（旧ツリー取得分🪙"+rf+"返還）":"読み込みました");
@@ -7901,6 +8574,17 @@ $("debugBody").addEventListener("click",e=>{
   const rerender=()=>{saveCfg();renderDebug()};
   switch(act){
     case "clearImg":setPath(CFG,b.dataset.path,"");rerender();break;
+    case "selEditStage":dbgEditStageId=CFG.stages[i].id;applyStage(dbgEditStageId);normalizeCfg();renderDebug();break;
+    case "selPlayStage":SAVE.stage=CFG.stages[i].id;saveSave();refreshTitle();renderDebug();break;
+    case "addStage":{const c=deepCloneCfg(editingStage());c.id=uid();c.name+="のコピー";
+      CFG.stages.push(c);dbgEditStageId=c.id;applyStage(c.id);rerender();refreshTitle();break}
+    case "dupStage":{const c=deepCloneCfg(CFG.stages[i]);c.id=uid();c.name+="のコピー";
+      CFG.stages.splice(i+1,0,c);dbgEditStageId=c.id;applyStage(c.id);rerender();refreshTitle();break}
+    case "delStage":if(CFG.stages.length>1){const del=CFG.stages[i];
+      CFG.stages.splice(i,1);
+      if(SAVE.stage===del.id){SAVE.stage=CFG.stages[0].id;saveSave()}
+      if(dbgEditStageId===del.id)dbgEditStageId=CFG.stages[0].id;
+      applyStage(editingStage().id);rerender();refreshTitle()}break;
     case "selEnemy":dbgSelEnemy=CFG.enemies[i]?CFG.enemies[i].id:null;renderDebug();break;
     case "addEnemy":{const id=uid();CFG.enemies.push({id,name:"新しい敵",sprite:"slime",img:"",hp:20,speed:60,
       move:"chase",contact:10,exp:3,coin:0.2,size:40,danmaku:Object.assign(pat(),{enabled:0,trigger:"enter",hpPct:50})});dbgSelEnemy=id;rerender();break}
@@ -7956,11 +8640,13 @@ $("debugBody").addEventListener("click",e=>{
     case "resetCfg":
       if(dbgResetArm!=="cfg"){dbgResetArm="cfg";renderDebug();break} // 誤タップ防止の確認
       dbgResetArm=null;
-      CFG=migrateCfg(defaultConfig());delete CFG._migrated;pzResetState("skill");pzResetState("dbg");saveCfg();renderDebug();alert2("設定を初期化しました");break;
+      CFG=migrateCfg(defaultConfig());delete CFG._migrated;
+      dbgEditStageId=null;applyStage(SAVE.stage);normalizeCfg();
+      pzResetState("skill");pzResetState("dbg");saveCfg();renderDebug();refreshTitle();alert2("設定を初期化しました");break;
     case "resetSave":
       if(dbgResetArm!=="save"){dbgResetArm="save";renderDebug();break} // 誤タップ防止の確認
       dbgResetArm=null;
-      SAVE={coins:0,skills:{},skillTreeVer:4,seenIntro:false,seenBoss:false,seenClear:false,clears:0,plays:0,bestTime:0,bestKills:0,sound:true,char:SAVE.char||"knight"};
+      SAVE={coins:0,skills:{},skillTreeVer:4,seenIntro:false,seenBoss:false,seenClear:false,clears:0,plays:0,bestTime:0,bestKills:0,sound:true,char:SAVE.char||"knight",stage:SAVE.stage||"stage1"};
       saveSave();refreshTitle();renderDebug();alert2("セーブを初期化しました");break;
   }
 });
@@ -7976,6 +8662,15 @@ function normalizeCfg(){
       CFG.stage&&CFG.stage.eliteEvery!==undefined?CFG.stage.eliteEvery:70,
       CFG.stage&&CFG.stage.duration);
   if(CFG.stage)delete CFG.stage.eliteEvery;
+  ensureStages(CFG).forEach(st=>{
+    st.boss.phases.forEach(ph=>{
+      if(ph.pat2on===undefined)ph.pat2on=1;
+      if(!Array.isArray(ph.patterns))ph.patterns=[];
+      while(ph.patterns.length<2)ph.patterns.push(pat({way:3,spread:30}));
+    });
+    if(!SPRITE_KEYS.includes(st.boss.sprite))
+      st.boss.sprite=OLD_SPRITE_MAP[st.boss.sprite]||"witch";
+  });
   CFG.boss.phases.forEach(ph=>{
     if(ph.pat2on===undefined)ph.pat2on=1;
     if(!Array.isArray(ph.patterns))ph.patterns=[];
@@ -7999,7 +8694,7 @@ function normalizeCfg(){
     el.place=el.place==="in"?"in":"out";
     el.enemy=el.enemy==="random"?"random":validId(el.enemy);
   });
-  const BEHAVIORS=["slash","dark","fist","ankh","greatsword","light","charge","necro","mechanic","cat"];
+  const BEHAVIORS=["slash","dark","fist","ankh","greatsword","light","charge","necro","mechanic","cat","divination","glory","vampire"];
   (CFG.weapons||[]).forEach(w=>{
     if(!BEHAVIORS.includes(w.behavior))w.behavior="slash";
     if(!w.iconKey)w.iconKey=w.behavior;
@@ -8008,6 +8703,8 @@ function normalizeCfg(){
     if(w.behavior==="necro"){
       if(!Number.isFinite(+w.flameHp))w.flameHp=70;
       if(!Number.isFinite(+w.duration))w.duration=7;}
+    if(w.behavior==="divination"&&!Number.isFinite(+w.erase))w.erase=80;
+    if(w.behavior==="vampire"&&!Number.isFinite(+w.heal))w.heal=6;
     if(!Number.isFinite(+w.evoDmg))w.evoDmg=defaultEvoDmg(w);
     else w.evoDmg=Math.max(0,+w.evoDmg);
   });
@@ -8036,7 +8733,7 @@ function resize(){
 }
 window.addEventListener("resize",resize);
 function computeStats(){
-  const st={atk:1,speed:1,area:1,magnet:1,exp:1,cd:1,coin:1,coinPlus:0,regen:0,defense:0,ult:1,hpBonus:0,reroll:0,revive:0,hitDelta:0};
+  const st={atk:1,speed:1,area:1,magnet:1,exp:1,cd:1,coin:1,coinPlus:0,coinChance:0,expCoin:0,killHeal:0,regen:0,defense:0,ult:1,hpBonus:0,reroll:0,revive:0,hitDelta:0};
   const apply=(stat,per,lv)=>{
     if(!stat||!lv)return;
     if(stat==="atk")st.atk+=per*lv/100;
@@ -8047,6 +8744,9 @@ function computeStats(){
     else if(stat==="cd")st.cd*=Math.pow(Math.max(0.05,1-per/100),lv); // 発射間隔短縮=発射速度アップ
     else if(stat==="coin")st.coin+=per*lv/100;
     else if(stat==="coinPlus")st.coinPlus+=per*lv; /* 招き猫: コイン1枚拾うごとに+1 */
+    else if(stat==="coinChance")st.coinChance+=per*lv; /* タロット: 敵がコインを出す確率+% */
+    else if(stat==="expCoin")st.expCoin+=per*lv; /* 金券: 経験値を得る時コインを得る確率+% */
+    else if(stat==="killHeal")st.killHeal+=per*lv; /* ワイングラス: 敵を倒すとHP+4回復する確率+% */
     else if(stat==="regen")st.regen+=per*lv;
     else if(stat==="defense")st.defense+=per*lv;
     else if(stat==="ult")st.ult+=per*lv/100;
@@ -8082,7 +8782,7 @@ function spawnPart(x,y,vx,vy,life,color,size,grav,drag,src,opt){
      爆発と龍の細かい粒子も数が多いぶん上限を上げるが、際限なくは増やさない */
   if(G.parts.length>=(src==="greatsword"||src==="ebullet"?1500
     :src==="boom"||src==="ult"||src==="feather"?1200:src==="dragon"?1400
-    :src==="light"||src==="charge"||src==="necro"||src==="mech"||src==="heal"?1000:550))return;
+    :src==="light"||src==="charge"||src==="necro"||src==="mech"||src==="heal"||src==="tarot"?1000:550))return;
   G.parts.push({x,y,vx,vy,t:opt&&opt.t0||0,life,color,size,grav:grav||0,drag:drag,src:src||"",
     grow:opt&&opt.grow||0,alpha:opt&&opt.alpha,fade:opt&&opt.fade||"",
     shape:opt&&opt.shape||"",len:opt&&opt.len||0,
@@ -8343,7 +9043,7 @@ function newGame(){
       level:1,exp:0,expNext:6,invulnT:0,face:1,walkT:0,moving:false,moveX:1,moveY:0,ult:0,revives:st.revive,hurtT:0,mechBarrierT:0},
     weapons:[{id:startWeaponId(),lv:1,evo:false,cdT:0.3,angle:0}],
     passives:[],rerolls:3+st.reroll,coins:0,kills:0,graze:0,
-    enemies:[],ebullets:[],pbullets:[],gems:[],items:[],parts:[],floats:[],lasers:[],rings:[],orbitBlades:[],slashes:[],booms:[],flames:[],healZones:[],lightBeams:[],mechPulses:[],cats:[],cosmos:[],
+    enemies:[],ebullets:[],pbullets:[],gems:[],items:[],parts:[],floats:[],lasers:[],rings:[],orbitBlades:[],slashes:[],booms:[],flames:[],healZones:[],lightBeams:[],mechPulses:[],cats:[],cosmos:[],tarotFx:[],vampireFx:[],
     spawnAcc:{},rushDone:{},eliteDone:{},
     cam:{x:0,y:0,zoom:1},boss:null,shake:0,pendingLevels:0,rewarded:false,test:null,
     keys:{},joy:null,grid:new Map(),bossIntroDone:false,clearBonus:0,
@@ -8355,8 +9055,13 @@ function startWeaponId(){ // 出発時の初期武器は選んだ自機で決ま
   return w?w.id:CFG.weapons[0].id}
 function computeStatsNoG(){const keep=G;G=null;const st=computeStats();G=keep;return st}
 function startRun(skipToBoss,test){
-  audio();normalizeCfg();
-  G=newGame();
+  audio();
+  /* 通常プレイはタイトルで選んだステージ、デバッグのテストは
+     デバッグで編集中のステージで始める */
+  const stage=applyStage((skipToBoss||test)
+    ?(dbgEditStageId||SAVE.stage):SAVE.stage);
+  normalizeCfg();
+  G=newGame();G.stageId=stage.id;
   let testDef=null,testPassive=null;
   if(test){
     /* 武器テスト: その武器だけ(通常Lv5/進化済み)+対応パッシブLv1。
@@ -8390,8 +9095,8 @@ function startRun(skipToBoss,test){
       (testPassive?" ＋ "+testPassive.name+" Lv1":""));
   }
   else if(!SAVE.seenIntro&&CFG.dialogue.intro.length){
-    showDialogue(CFG.dialogue.intro,()=>{SAVE.seenIntro=true;saveSave();banner("道中開始","5分生き延びろ")});
-  }else banner("道中開始",fmtTime(CFG.stage.duration)+" 生き延びろ");
+    showDialogue(CFG.dialogue.intro,()=>{SAVE.seenIntro=true;saveSave();banner(stage.name,fmtTime(CFG.stage.duration)+" 生き延びろ")});
+  }else banner(stage.name,fmtTime(CFG.stage.duration)+" 生き延びろ");
 }
 function startWeaponTest(weaponId,evo){
   const def=CFG.weapons.find(w=>w.id===weaponId);
@@ -8521,10 +9226,11 @@ function spawnPos(place){
 function spawnEnemy(def,x,y,elite){
   if(G.enemies.length>380&&!elite)return null;
   const scaleT=1+G.stageT/Math.max(60,CFG.stage.duration)*0.85;
-  const hp=def.hp*scaleT*(elite?20:1);
+  const stageMul=stageById(G.stageId||SAVE.stage);
+  const hp=def.hp*scaleT*(elite?20:1)*(stageMul.enemyHpMul||1);
   const e={def,x,y,hp,maxHp:hp,vx:0,vy:0,t:rand(0,10),flash:0,entered:false,shooting:false,
     volleyT:rand(.4,1.2),burstLeft:0,burstT:0,rotA:rand(0,TAU),elite:!!elite,
-    size:def.size*(elite?1.75:1),seed:rand(0,TAU),dirA:Math.atan2(G.player.y-y,G.player.x-x),
+    size:def.size*(elite?1.75:1),speedMul:stageMul.enemySpeedMul||1,seed:rand(0,TAU),dirA:Math.atan2(G.player.y-y,G.player.x-x),
     dashT:rand(.6,1.4),dashVx:0,dashVy:0,orbitCd:0,kx:0,ky:0,dead:false};
   if(def.danmaku&&def.danmaku.enabled&&def.danmaku.trigger==="spawn")e.shooting=true;
   G.enemies.push(e);return e;
@@ -8634,7 +9340,9 @@ function damageEnemy(e,dmg,kx,ky){
   if(Math.random()<.35)floatText(e.x+rand(-12,12),e.y-e.size*.5,Math.round(dmg),"#ffe9a3");
   if(e.hp<=0)killEnemy(e);
 }
-function killEnemy(e){
+/* opts.noOtherDrops: 経験値・宝箱・回復・マグネットを出さない(占術)。
+   opts.dropCoin: その枚数だけ確定でコインを出す(占術の進化) */
+function killEnemy(e,opts){
   if(e.dead)return;e.dead=true;
   G.kills++;gainUlt(1.1);
   particles(e.x,e.y,e.elite?42:12,e.elite?"#e8c15a":"#c07dff",e.elite?260:170,5);
@@ -8643,9 +9351,26 @@ function killEnemy(e){
   if(def.danmaku&&def.danmaku.enabled&&def.danmaku.trigger==="death"){
     const st={rotA:rand(0,TAU)};firePattern(e.x,e.y,def.danmaku,st);
   }
+  /* ワイングラス: 敵を倒すと確率でHP+4回復(占術で倒した場合も含む) */
+  {
+    const stW=(G&&G._st)||computeStats();
+    if(stW.killHeal>0&&Math.random()<stW.killHeal/100
+       &&G.player.hp<G.player.maxHp){
+      G.player.hp=Math.min(G.player.maxHp,G.player.hp+4);
+      floatText(G.player.x,G.player.y-56,"HP+4","#ff9db0");
+      particles(G.player.x,G.player.y-20,8,"#e23b4e",90,3);
+      updateHud();
+    }
+  }
+  if(opts&&opts.noOtherDrops){
+    const coins=Math.max(0,Math.round(opts.dropCoin||0));
+    for(let i=0;i<coins;i++)G.items.push({kind:"coin",x:e.x+rand(-16,16),y:e.y+rand(-16,16),t:0,vx:rand(-40,40),vy:rand(-40,40)});
+    return;
+  }
   const expVal=def.exp*(e.elite?12:1);
   dropGem(e.x,e.y,expVal);
-  const coinExp=def.coin*(e.elite?14:1);
+  const st=(G&&G._st)||computeStats();
+  const coinExp=def.coin*(e.elite?14:1)+(st.coinChance||0)/100; /* タロットぶんを足す */
   let coins=Math.floor(coinExp);if(Math.random()<coinExp-coins)coins++;
   for(let i=0;i<coins;i++)G.items.push({kind:"coin",x:e.x+rand(-16,16),y:e.y+rand(-16,16),t:0,vx:rand(-40,40),vy:rand(-40,40)});
   if(e.elite)G.items.push({kind:"chest",x:e.x,y:e.y,t:0,vx:0,vy:0});
@@ -8697,8 +9422,15 @@ function damagePlayer(dmg,sx,sy){
   updateHud();
 }
 function gainExp(n){
-  if(G.test)return; // 武器テスト中は武器を変えないため、レベルアップ選択を出さない
   const p=G.player,st=computeStats();
+  /* 金券: 経験値を得るたび、確率でコインを1枚得る */
+  if(st.expCoin>0&&Math.random()<st.expCoin/100){
+    G.coins+=1;
+    floatText(p.x+rand(-18,18),p.y-58,"🪙+1","#ffe9a3");
+    particles(p.x,p.y-24,7,"#e8c15a",110,3);
+    sfx("coin");
+  }
+  if(G.test)return; // 武器テスト中は武器を変えないため、レベルアップ選択を出さない
   p.exp+=n*st.exp;
   while(p.exp>=p.expNext){
     p.exp-=p.expNext;p.level++;G.pendingLevels++;
@@ -8737,12 +9469,15 @@ function wStats(w,stIn,defIn){
   else if(bh==="necro")count=count+(lv>=3?1:0)+(lv>=5?1:0); /* 青い炎の個数 */
   else if(bh==="mechanic")count=1;
   else if(bh==="cat")count=1; /* 爆発猫は常に一匹だけ */
-  const evoArea={slash:2.2,dark:1.45,fist:1.2,ankh:1.25,greatsword:1.75,light:1.25,charge:1.15,necro:1.2,mechanic:1.15,cat:1.8}[bh]||1.3; /* 大剣は進化ではっきり大きく(回る半径も同じ倍率) */
-  const dmgPerLv={slash:.12,dark:.10,greatsword:.18,fist:.22,light:.14,charge:.16,necro:.18,mechanic:.16,cat:.18}[bh];
+  else if(bh==="divination")count=1; /* 占術は全画面に1回 */
+  else if(bh==="glory")count=evo?32:count+(lv-1); /* 威光はレベルでway数アップ、進化は32way */
+  else if(bh==="vampire")count=1; /* 吸血は近い敵一体(進化は範囲) */
+  const evoArea={slash:2.2,dark:1.45,fist:1.2,ankh:1.25,greatsword:1.75,light:1.25,charge:1.15,necro:1.2,mechanic:1.15,cat:1.8,glory:1.15,vampire:1.55}[bh]||1.3; /* 大剣は進化ではっきり大きく(回る半径も同じ倍率) */
+  const dmgPerLv={slash:.12,dark:.10,greatsword:.18,fist:.22,light:.14,charge:.16,necro:.18,mechanic:.16,cat:.18,divination:.15,glory:.12,vampire:.18}[bh];
   /* 進化ダメージは武器ごとの設定値(evoDmg)。龍は1匹だけなので、
      その値は6区間全部当たった合計ぶん(1回あたりは生成時に区間数で割る) */
   const evoBase=Number.isFinite(+def.evoDmg)?Math.max(0,+def.evoDmg):defaultEvoDmg(def);
-  const areaPerLv={slash:.06,dark:.08,greatsword:.30,light:.07,charge:.05,necro:.08,mechanic:.10,cat:.07}[bh];
+  const areaPerLv={slash:.06,dark:.08,greatsword:.30,light:.07,charge:.05,necro:.08,mechanic:.10,cat:.07,glory:.05,vampire:.06}[bh];
   let cd;
   if(bh==="dark")cd=Math.max(.07,(def.cd||1)*Math.pow(0.80,lv-1)*st.cd); /* 重複で発射速度アップ */
   else if(bh==="greatsword")cd=Math.max(.12,(def.cd||1)*(evo?0.36:1)*st.cd+(evo?3:0)); /* 発動間隔(溜め+回転を含む)。進化後は0.36倍に3秒を足す(初期値で約4.15秒間隔) */
@@ -8754,6 +9489,8 @@ function wStats(w,stIn,defIn){
   else if(bh==="light")cd=Math.max(.35,(def.cd||1)*(1-.05*(lv-1))*(evo?HEAVEN_LIGHT_CD_MULT:1)*st.cd); /* 天の光はクールタイム1.5倍で、降り終わってから始まる */
   else if(bh==="necro")cd=Math.max(.35,(def.cd||1)*(1-.05*(lv-1))*st.cd);
   else if(bh==="cat")cd=Math.max(.5,(def.cd||2.2)*(1-.06*(lv-1))*st.cd); /* cd=爆発後の毛繕い時間 */
+  else if(bh==="divination")cd=Math.max(.5,(def.cd||14)*(1-.06*(lv-1))*(evo?0.82:1)*st.cd); /* 全画面即死なので長め */
+  else if(bh==="glory")cd=0; /* 威光はクールタイムなし(放ち続ける) */
   else cd=Math.max(.12,(def.cd||1)*(1-.06*(lv-1))*(evo?0.82:1)*st.cd);
   const areaVal=(def.area||80)*(1+(areaPerLv!==undefined?areaPerLv:.14)*(lv-1))*st.area*(evo?evoArea:1);
   /* メカニック: 進化前後とも、攻撃範囲が最大射程まで広がりきる
@@ -8774,11 +9511,17 @@ function wStats(w,stIn,defIn){
     speed:speedVal,
     /* 追加武器の固有値: 光魔法=回復量/秒、突進=持続時間(レベルで延長)、
        ネクロマンス=青い炎のHPと持続、メカニック=多段ヒット回数 */
-    healRate:(Number.isFinite(+def.heal)?+def.heal:2.4)*(1+.18*(lv-1))*(evo?1.5:1),
+    healRate:bh==="vampire"
+      ?(Number.isFinite(+def.heal)?+def.heal:6)*(1+.15*(lv-1)) /* 吸血: 倒した時のHP回復量 */
+      :(Number.isFinite(+def.heal)?+def.heal:2.4)*(1+.18*(lv-1))*(evo?1.5:1),
     duration:bh==="charge"?(Number.isFinite(+def.duration)?+def.duration:1.6)+0.45*(lv-1)
       :bh==="necro"?(Number.isFinite(+def.duration)?+def.duration:7)+0.4*(lv-1):0,
     flameHp:(Number.isFinite(+def.flameHp)?+def.flameHp:70)*(1+.25*(lv-1))*(evo?1.3:1),
-    hits:bh==="mechanic"&&evo?4:1};
+    hits:bh==="mechanic"&&evo?4:1,
+    /* 占術: アイテム消去確率。Lv1でerase%(初期値80)、レベルごとに
+       20%ずつ下がってLv5で0%。進化後は消さずに回収する */
+    eraseRate:bh==="divination"&&!evo
+      ?clamp((Number.isFinite(+def.erase)?+def.erase:80)-20*(lv-1),0,100)/100:0};
 }
 /* デバッグ表示用DPM（1分あたり）: 単体の敵に全部当たった場合の理論値。
    wStatsをパッシブ・スキル補正なし(atk/cd/area=1)で計算し、
@@ -8819,6 +9562,13 @@ function weaponDpm(def,lv,evo){
     cycle=s.area/Math.max(1,s.speed)+(evo?0.14*(s.hits-1):s.cd);
   }else if(bh==="cat"){ /* 爆発1回(進化は連続5回)。周期は毛繕い(s.cd)+敵まで走る約1.25秒(+進化の連続爆発0.16秒間隔) */
     total=s.dmg*(evo?5:1);cycle=s.cd+1.25+(evo?0.16*4:0);
+  }else if(bh==="divination"){ /* 通常の敵は即死なので、ボスへのダメージぶんだけ */
+    total=s.dmg;cycle=s.cd;
+  }else if(bh==="glory"){ /* 0.2秒ごとに判定。通常はway数ぶん全部当たった場合、
+       進化32wayは単体には1回ぶんだけ当たる */
+    total=s.dmg*(evo?1:s.count);cycle=0.2;
+  }else if(bh==="vampire"){ /* 噛み付き1回ぶん(進化も単体には1回) */
+    total=s.dmg;cycle=s.cd;
   }else{total=s.dmg*s.count;cycle=s.cd;}
   return cycle>0?total/cycle*60:0; /* DPM: 1分あたり */
 }
@@ -10228,6 +10978,167 @@ function drawCats(){
   }
   ctx.globalAlpha=1;
 }
+/* ---- 占術 ----
+   画面内の敵を即死させる(エリート含む)。倒した敵は経験値などの
+   アイテムを出さない。発動時に画面内のアイテムと経験値ジェムが
+   1つずつ確率(s.eraseRate。Lv1で80%→Lv5で0%)で消える。
+   進化「大アルカナ」は消す代わりに画面内のアイテムと経験値ジェムを
+   全て回収し(自機へ飛んでくる)、倒した敵は確定でコインを1枚出す。
+   ボスは即死せず、ダメージ値ぶんのダメージを与える */
+function onScreenXY(x,y,margin){
+  const v=viewSize(),m=margin||0;
+  return Math.abs(x-G.cam.x)<=v.w/2+m&&Math.abs(y-G.cam.y)<=v.h/2+m;
+}
+function fireDivination(w,s,p){
+  const evo=!!w.evo;
+  if(!G.tarotFx)G.tarotFx=[];
+  /* アイテム処理を先に行う(進化で倒した敵のコインは回収対象にしない) */
+  if(evo){
+    for(const g of G.gems)if(onScreenXY(g.x,g.y,20))g.fly=true;
+    for(const it of G.items)if(onScreenXY(it.x,it.y,20))it.fly=true;
+  }else if(s.eraseRate>0){
+    let erased=0;
+    const eraseFx=(x,y)=>{
+      if(erased>=36)return;erased++;
+      for(let i=0;i<4;i++){
+        const a=rand(0,TAU),sp=rand(24,95);
+        spawnPart(x,y,Math.cos(a)*sp,Math.sin(a)*sp-rand(18,60),
+          rand(0.3,0.65),i%2?"#c9b8ff":"#7dd8ff",rand(1.4,2.8),
+          -40,0.3,"tarot",{fine:true,alpha:0.9});
+      }
+    };
+    G.gems=G.gems.filter(g=>{
+      if(onScreenXY(g.x,g.y,20)&&Math.random()<s.eraseRate){
+        eraseFx(g.x,g.y);return false}return true});
+    G.items=G.items.filter(it=>{
+      if(onScreenXY(it.x,it.y,20)&&Math.random()<s.eraseRate){
+        eraseFx(it.x,it.y);return false}return true});
+  }
+  const targets=[...G.enemies].filter(e=>!e.dead
+    &&onScreenXY(e.x,e.y,e.size*0.5));
+  const fx={x:G.cam.x,y:G.cam.y,t:0,dur:0.85,evo,seed:rand(0,TAU),cards:[]};
+  targets.forEach((e,i)=>{
+    if(i<42)fx.cards.push({x:e.x,y:e.y-e.size*0.55,
+      motif:randi(0,3),seed:rand(0,TAU),delay:Math.min(0.22,i*0.006)});
+  });
+  if(G.boss&&!G.boss.dead)fx.cards.push({x:G.boss.x,
+    y:G.boss.y-CFG.boss.size*0.55,motif:3,seed:rand(0,TAU),delay:0,big:true});
+  G.tarotFx.push(fx);
+  if(G.tarotFx.length>4)G.tarotFx.splice(0,G.tarotFx.length-4);
+  /* 画面全体に星屑と細い光の筋を散らす */
+  const v=viewSize();
+  for(let i=0;i<(evo?110:84);i++){
+    if(G.parts.length>=1150)break;
+    const x=G.cam.x+rand(-v.w/2,v.w/2),y=G.cam.y+rand(-v.h/2,v.h/2);
+    const cross=Math.random()<0.22,streak=Math.random()<0.30;
+    spawnPart(x,y,rand(-26,26),-rand(36,120),rand(0.4,0.9),
+      ["#ffffff","#ffe9a3","#c9b8ff","#7dd8ff"][randi(0,3)],
+      cross?rand(4.5,7.5):streak?rand(1.1,2):rand(1.3,3),
+      -30,0.3,"tarot",
+      cross?{shape:"cross",fine:true,alpha:0.95}
+        :streak?{shape:"streak",len:rand(20,52),fine:true,alpha:0.85}
+        :{fine:true,alpha:0.9});
+  }
+  spawnFineBurst(p.x,p.y-14,evo
+    ?["#ffffff","#ffe9a3","#e8c15a","#c9b8ff"]
+    :["#ffffff","#c9b8ff","#9b5de5","#7dd8ff"],
+    42,280,0.65,3,-40,"tarot",0.3);
+  G.rings.push({x:p.x,y:p.y,r:12,maxR:evo?300:240,t:0,
+    color:evo?"#e8c15a":"#9b5de5",fine:true,seed:rand(0,99)});
+  G.rings.push({x:p.x,y:p.y,r:8,maxR:evo?210:165,t:-0.09,
+    color:"#c9b8ff",fine:true,seed:rand(0,99)});
+  floatText(p.x,p.y-58,evo?"大アルカナ！":"占術！",
+    evo?"#ffe9a3":"#c9b8ff");
+  G.shake=Math.max(G.shake,evo?7:5.5);
+  sfx("ult");if(evo)sfx("chest");
+  for(const e of targets)
+    killEnemy(e,{noOtherDrops:true,dropCoin:evo?1:0});
+  if(G.boss&&!G.boss.dead)damageBoss(s.dmg);
+  updateHud();
+}
+/* 占術の描画: 画面中央の魔法陣(点で描く三重の輪+五芒星+周回する
+   カード)と、敵の頭上に現れてめくれるタロットカード。
+   武器レイヤー(自機の下・敵弾の下)に描く */
+function drawTarotFx(){
+  if(!G.tarotFx||!G.tarotFx.length)return;
+  const v=viewSize();
+  for(const fx of G.tarotFx){
+    const u=clamp(fx.t/fx.dur,0,1);
+    const fade=u<0.16?u/0.16:1-clamp((u-0.55)/0.45,0,1);
+    if(fade<=0)continue;
+    ctx.save();
+    ctx.globalCompositeOperation="lighter";
+    ctx.globalAlpha=(fx.evo?0.20:0.15)*fade;
+    ctx.fillStyle=fx.evo?"#ffe9a3":"#9b5de5";
+    ctx.fillRect(fx.x-v.w/2-40,fx.y-v.h/2-40,v.w+80,v.h+80);
+    const grow=1-Math.pow(1-u,2.2);
+    const R=Math.hypot(v.w,v.h)*0.31*(0.30+0.70*grow);
+    const dot=(x,y,sz,c)=>{ctx.fillStyle=c;
+      ctx.fillRect(x-sz/2,y-sz/2,sz,sz)};
+    const ring=(r,n,rot,sz,c,tickEvery)=>{
+      for(let i=0;i<n;i++){
+        const a=rot+i/n*TAU;
+        const tick=tickEvery&&i%tickEvery===0;
+        dot(fx.x+Math.cos(a)*r,fx.y+Math.sin(a)*r,
+          tick?sz*1.9:sz,tick?"#ffffff":c);
+      }
+    };
+    ctx.globalAlpha=0.9*fade;
+    ring(R,110,fx.seed+fx.t*0.55,3,fx.evo?"#e8c15a":"#9b5de5",10);
+    ring(R*0.80,88,fx.seed-fx.t*0.75,2.6,"#c9b8ff",8);
+    ring(R*0.56,64,fx.seed+fx.t*1.05,2.4,fx.evo?"#ffe9a3":"#7dd8ff",0);
+    /* 五芒星を点線で */
+    const pts=[];
+    for(let i=0;i<5;i++){
+      const a=-Math.PI/2+fx.seed+fx.t*0.35+i/5*TAU;
+      pts.push([fx.x+Math.cos(a)*R*0.80,fx.y+Math.sin(a)*R*0.80]);
+    }
+    ctx.globalAlpha=0.75*fade;
+    for(let i=0;i<5;i++){
+      const a=pts[i],b=pts[(i+2)%5];
+      for(let k=0;k<=30;k++)
+        dot(lerp(a[0],b[0],k/30),lerp(a[1],b[1],k/30),2.2,
+          fx.evo?"#ffe9a3":"#c9b8ff");
+    }
+    ctx.restore();
+    /* 魔法陣を周回するカード5枚 */
+    for(let i=0;i<5;i++){
+      const a=fx.seed+fx.t*0.9+i/5*TAU;
+      const x=fx.x+Math.cos(a)*R*0.68,y=fx.y+Math.sin(a)*R*0.68;
+      const spr=(fx.evo?ATK.tarotCardsEvo:ATK.tarotCards)[i%4];
+      ctx.save();ctx.globalAlpha=0.92*fade;
+      ctx.translate(x,y);ctx.rotate(a+Math.PI/2);
+      ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(spr,-17,-26,34,51);
+      ctx.restore();
+    }
+    /* 敵の頭上のカード: めくれながら浮かんで消える */
+    for(const card of fx.cards){
+      const lt=clamp((fx.t-card.delay)/0.62,0,1);
+      if(lt<=0)continue;
+      const alpha=Math.sin(Math.PI*Math.min(1,lt*1.12));
+      const spr=(fx.evo?ATK.tarotCardsEvo:ATK.tarotCards)[card.motif];
+      const wdt=card.big?64:38,hgt=wdt*1.5;
+      const flip=Math.max(0.14,Math.abs(Math.cos(lt*Math.PI*1.5)));
+      ctx.save();
+      ctx.globalCompositeOperation="lighter";
+      ctx.globalAlpha=0.45*alpha;
+      ctx.imageSmoothingEnabled=true;
+      ctx.drawImage(fx.evo?ATK.haloGold:ATK.haloViolet,
+        card.x-wdt*0.85,card.y-hgt*0.62-lt*26,wdt*1.7,wdt*1.7);
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha=alpha;
+      ctx.translate(card.x,card.y-lt*26);
+      ctx.rotate(Math.sin(card.seed+lt*3.2)*0.14);
+      ctx.scale(flip,1);
+      ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(spr,-wdt/2,-hgt/2,wdt,hgt);
+      ctx.restore();
+    }
+  }
+  ctx.globalAlpha=1;ctx.imageSmoothingEnabled=false;
+}
 function updateWeapons(dt){
   const p=G.player;
   for(const w of G.weapons){
@@ -10374,6 +11285,15 @@ function updateWeapons(dt){
     }
     /* 爆発猫: 一匹だけ永続し、敵へ走って爆発→毛繕い→また走る */
     if(def.behavior==="cat"){updateCat(w,s,p,dt);continue}
+    /* 威光: クールタイムなしでレーザーを放ち続ける */
+    if(def.behavior==="glory"){updateGlory(w,s,p,dt);continue}
+    /* 吸血: 近い敵一体に噛み付き、この攻撃で倒すとHP回復。
+       進化は範囲攻撃になる */
+    if(def.behavior==="vampire"){
+      w.cdT-=dt;
+      if(w.cdT<=0)w.cdT=fireVampire(w,s,p)?s.cd:0.12;
+      continue;
+    }
     /* メカニック: 範囲が広がり続け、最大射程で自動発動。
        進化は最大まで溜めた時に一度防ぐバリア(5秒)を得る。
        ダメージを受けた時の発動は triggerMechanicOnDamage 側 */
@@ -10424,6 +11344,18 @@ function updateWeapons(dt){
       }else{
         w.cdT-=dt;
         if(w.cdT<=0)summonFlames(w,s,p);
+      }
+      continue;
+    }
+    /* 占術: 画面内に敵(またはボス)がいる時だけ発動し、
+       いない間はクールタイムを消費せず短い間隔で再判定する */
+    if(def.behavior==="divination"){
+      w.cdT-=dt;
+      if(w.cdT<=0){
+        const any=G.enemies.some(e=>!e.dead
+          &&onScreenXY(e.x,e.y,e.size*0.5))||(G.boss&&!G.boss.dead);
+        if(!any)w.cdT=0.12;
+        else{w.cdT=s.cd;fireDivination(w,s,p)}
       }
       continue;
     }
@@ -11215,6 +12147,9 @@ function weaponUpDesc(w,def){
   if(def.behavior==="charge")return "突進時間が長くなる";
   if(def.behavior==="necro")return nxt.count>cur.count?"ドクロの数が増える":"ドクロが強くなる";
   if(def.behavior==="mechanic")return "最大範囲が広がる";
+  if(def.behavior==="divination")return "アイテムが消える確率が下がる";
+  if(def.behavior==="glory")return "レーザーのway数が増える";
+  if(def.behavior==="vampire")return "噛み付きが強くなる";
   return "威力が上がる";
 }
 /* パッシブの短い説明に、進化に必要な武器名を添える */
@@ -11470,7 +12405,7 @@ function update(dt){
     if(e.dead)continue;
     e.t+=dt;e.flash=Math.max(0,e.flash-dt);
     const dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
-    const spd=e.def.speed*(e.elite?0.85:1);
+    const spd=e.def.speed*(e.elite?0.85:1)*(e.speedMul||1);
     let vx=0,vy=0;
     switch(e.def.move){
       case "sine":{const s=Math.sin(e.t*4+e.seed)*0.85;vx=(ux-uy*s)*spd;vy=(uy+ux*s)*spd;break}
@@ -11671,6 +12606,10 @@ function update(dt){
   G.lightBeams=G.lightBeams.filter(bm=>bm.t<bm.dur);
   for(const mp of G.mechPulses)mp.t+=dt;
   G.mechPulses=G.mechPulses.filter(mp=>mp.t<mp.dur);
+  for(const fx of G.tarotFx||[])fx.t+=dt;
+  if(G.tarotFx)G.tarotFx=G.tarotFx.filter(fx=>fx.t<fx.dur);
+  for(const fx of G.vampireFx||[])fx.t+=dt;
+  if(G.vampireFx)G.vampireFx=G.vampireFx.filter(fx=>fx.t<fx.dur);
   for(const bd of G.orbitBlades){
     const prevT=bd.t;
     bd.t+=dt;bd.x=p.x;bd.y=p.y-10; /* 回転の中心は自機につながったまま */
@@ -12498,6 +13437,247 @@ function drawLightBall(b){
   ctx.restore();
   ctx.globalAlpha=1;
 }
+
+/* ---- 威光: ランダム方向へレーザーを放ち続ける(クールタイムなし)。
+   レベルでway数が増え、進化すると回転する32wayレーザーになる。
+   判定は0.2秒ごと。通常は当たったway数ぶん、進化は単体に1回ぶん ---- */
+const GLORY_TICK=0.2;
+function gloryAngles(w,s){
+  if(w.evo){
+    const out=[];
+    for(let i=0;i<32;i++)out.push((w.gloryAng||0)+i/32*TAU);
+    return out;
+  }
+  return (w.beams||[]).map(b=>b.ang);
+}
+function updateGlory(w,s,p,dt){
+  if(w.evo){
+    w.gloryAng=(w.gloryAng||0)+dt*(s.speed||0.9);
+    w.beams=null;
+  }else{
+    if(!w.beams||w.beams.length!==s.count)
+      w.beams=Array.from({length:s.count},
+        ()=>({ang:rand(0,TAU),t:rand(0.25,0.65),flash:0.12}));
+    for(const b of w.beams){
+      b.t-=dt;if(b.flash>0)b.flash-=dt;
+      if(b.t<=0){b.ang=rand(0,TAU);b.t=rand(0.35,0.65);b.flash=0.12}
+    }
+  }
+  /* 光の粒がレーザー沿いにこぼれる */
+  w.gloryPartAcc=(w.gloryPartAcc||0)+dt*(w.evo?46:16*s.count);
+  const angs=gloryAngles(w,s);
+  while(w.gloryPartAcc>=1){
+    w.gloryPartAcc-=1;
+    if(G.parts.length>=1000)break;
+    const a=angs[randi(0,angs.length-1)],d=rand(30,s.area);
+    spawnPart(p.x+Math.cos(a)*d,p.y-14+Math.sin(a)*d,
+      rand(-26,26),rand(-46,-8),rand(0.3,0.7),
+      Math.random()<0.5?"#ffe9a3":Math.random()<0.5?"#ffffff":"#c9b8ff",
+      rand(1.2,2.8),0,0.3,"glory",{fine:true,alpha:0.9});
+  }
+  w.gloryTickT=(w.gloryTickT||0)-dt;
+  if(w.gloryTickT>0)return;
+  w.gloryTickT+=GLORY_TICK;
+  if(w.gloryTickT<0)w.gloryTickT=0;
+  const ox=p.x,oy=p.y-14;
+  const beamHit=(x,y,rad)=>{
+    let hits=0,firstA=0;
+    for(const a of angs){
+      const ux=Math.cos(a),uy=Math.sin(a);
+      const rx=x-ox,ry=y-oy;
+      const proj=rx*ux+ry*uy;
+      if(proj<0||proj>s.area)continue;
+      const perp=Math.abs(rx*uy-ry*ux);
+      if(perp<15+rad){if(!hits)firstA=a;hits++}
+    }
+    return{hits,firstA};
+  };
+  let anyHit=false;
+  for(const e of[...G.enemies]){
+    if(e.dead)continue;
+    if(Math.abs(e.x-ox)>s.area+60||Math.abs(e.y-oy)>s.area+60)continue;
+    const r=beamHit(e.x,e.y,e.size*0.3);
+    if(!r.hits)continue;
+    anyHit=true;
+    damageEnemy(e,s.dmg*(w.evo?1:r.hits),
+      Math.cos(r.firstA)*60,Math.sin(r.firstA)*60);
+    if(Math.random()<0.5)
+      spawnFineBurst(e.x,e.y,["#ffffff","#ffe9a3","#e8c15a"],
+        5,150,0.35,2.4,60,"glory",0.2);
+  }
+  if(G.boss&&!G.boss.dead){
+    const r=beamHit(G.boss.x,G.boss.y,CFG.boss.size*0.36);
+    if(r.hits){anyHit=true;damageBoss(s.dmg*(w.evo?1:r.hits))}
+  }
+  if(anyHit&&Math.random()<0.35)sfx("graze");
+}
+function drawGlory(){
+  const p=G.player,ox=p.x,oy=p.y-14;
+  for(const w of G.weapons){
+    const def=weaponById(w.id);
+    if(!def||def.behavior!=="glory")continue;
+    const s=wStats(w),angs=gloryAngles(w,s);
+    /* 自機まわりの後光と回る光の輪 */
+    drawGlowAt(ATK.haloGold,ox,oy,w.evo?210:150,w.evo?210:150,
+      w.evo?0.5:0.42);
+    if(w.evo)drawGlowAt(ATK.haloViolet,ox,oy,170,170,0.34);
+    ctx.save();
+    ctx.globalCompositeOperation="lighter";
+    ctx.lineCap="square";
+    angs.forEach((a,i)=>{
+      const ux=Math.cos(a),uy=Math.sin(a);
+      const ex=ox+ux*s.area,ey=oy+uy*s.area;
+      const flash=!w.evo&&w.beams&&w.beams[i]&&(w.beams[i].flash||0)>0;
+      const flick=0.86+0.14*Math.sin(G.t*34+i*2.7);
+      const layers=w.evo
+        ?[[8,i%2?"rgba(150,90,255,":"rgba(255,190,60,",0.30],
+          [4.4,"rgba(255,217,110,",0.75],[1.8,"rgba(255,255,255,",0.95]]
+        :[[14,"rgba(150,90,255,",0.32],[7.5,"rgba(255,201,71,",0.82],
+          [3,"rgba(255,255,255,",0.98]];
+      for(const L of layers){
+        ctx.strokeStyle=L[1]+(L[2]*flick*(flash?1.25:1))+")";
+        ctx.lineWidth=L[0]*(flash?1.35:1);
+        ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ex,ey);ctx.stroke();
+      }
+      /* レーザー沿いのドット状の光の粒 */
+      const step=w.evo?46:34;
+      const off=(Math.floor(G.t*18)+i*7)%step;
+      ctx.fillStyle="rgba(255,243,196,0.9)";
+      for(let d=26+off;d<s.area-8;d+=step){
+        const sz=(d%3===0)?3.4:2.2;
+        ctx.fillRect(ox+ux*d-sz/2,oy+uy*d-sz/2,sz,sz);
+      }
+      /* 先端の閃光 */
+      ctx.globalAlpha=0.55*flick;
+      const fs=w.evo?30:52;
+      ctx.drawImage(ATK.haloGold,ex-fs/2,ey-fs/2,fs,fs);
+      ctx.globalAlpha=1;
+    });
+    /* 回る光の輪(ドットの円) */
+    const ringR=w.evo?54:42,ringN=w.evo?40:24;
+    for(let i=0;i<ringN;i++){
+      const a=G.t*(w.evo?1.6:2.2)+i/ringN*TAU;
+      const sz=i%4===0?4:2.4;
+      ctx.fillStyle=i%4===0?"rgba(255,233,163,0.95)"
+        :"rgba(201,184,255,0.8)";
+      ctx.fillRect(ox+Math.cos(a)*ringR-sz/2,
+        oy+Math.sin(a)*ringR*0.82-sz/2,sz,sz);
+    }
+    ctx.restore();
+  }
+  ctx.globalAlpha=1;
+}
+/* ---- 吸血: 近い敵一体に噛み付き、この攻撃で倒すとHP回復。
+   進化「血の饗宴」は範囲攻撃になり、倒した数ぶん回復(最大3体ぶん) ---- */
+function healFromVampire(amount){
+  const p=G.player;
+  if(amount<=0||p.hp>=p.maxHp)return;
+  p.hp=Math.min(p.maxHp,p.hp+amount);
+  floatText(p.x,p.y-58,"HP+"+Math.round(amount),"#ff9db0");
+  for(let i=0;i<12;i++){
+    const a=rand(0,TAU),d=rand(8,34);
+    spawnPart(p.x+Math.cos(a)*d,p.y+Math.sin(a)*d*0.8,
+      rand(-24,24),rand(-95,-40),rand(0.4,0.8),
+      Math.random()<0.5?"#ff5a6e":"#b8f0c8",rand(2.4,4.4),
+      0,0.3,"heal",{shape:"cross",fine:true,alpha:0.95});
+  }
+  updateHud();
+}
+function bloodBurst(x,y,n){
+  for(let i=0;i<n;i++){
+    const a=rand(0,TAU),sp=rand(50,260);
+    spawnPart(x,y,Math.cos(a)*sp,Math.sin(a)*sp-rand(0,60),
+      rand(0.3,0.75),
+      ["#7a0f22","#c21835","#e23b4e","#ff5a6e"][randi(0,3)],
+      rand(1.6,3.6),320,0.25,"vampire",{fine:true,alpha:0.95});
+  }
+}
+function fireVampire(w,s,p){
+  if(w.evo){
+    const targets=G.enemies.filter(e=>!e.dead
+      &&dist2(p.x,p.y,e.x,e.y)<Math.pow(s.area+e.size*0.3,2));
+    const bossIn=G.boss&&!G.boss.dead
+      &&dist2(p.x,p.y,G.boss.x,G.boss.y)
+        <Math.pow(s.area+CFG.boss.size*0.36,2);
+    if(!targets.length&&!bossIn)return false;
+    G.vampireFx.push({x:p.x,y:p.y,r:s.area,t:0,dur:0.5,evo:true,
+      seed:rand(0,99)});
+    G.rings.push({x:p.x,y:p.y,r:10,maxR:s.area,t:0,color:"#e23b4e",
+      fine:true,seed:rand(0,99)});
+    targets.slice(0,10).forEach(e=>bloodBurst(e.x,e.y,7));
+    areaDamage(p.x,p.y,s.area,s.dmg,130);
+    const kills=targets.filter(e=>e.dead).length;
+    healFromVampire(s.healRate*Math.min(kills,3));
+    sfx("hit");G.shake=Math.max(G.shake,2.5);
+    return true;
+  }
+  const t=nearestTarget(p.x,p.y,s.area);
+  if(!t)return false;
+  G.vampireFx.push({x:t.x,y:t.y,r:56,t:0,dur:0.42,evo:false,
+    seed:rand(0,99)});
+  bloodBurst(t.x,t.y,16);
+  damageTarget(t,s.dmg,0,0);
+  if(!t.isBoss&&t.ref.dead)healFromVampire(s.healRate);
+  sfx("hit");
+  return true;
+}
+function drawVampireFx(){
+  for(const fx of G.vampireFx||[]){
+    const k=clamp(fx.t/fx.dur,0,1),a=Math.pow(1-k,0.6);
+    if(fx.evo){
+      /* 血の円: 赤い輪+回るコウモリ+牙の弧 */
+      ctx.save();
+      ctx.globalAlpha=0.20*a;ctx.fillStyle="#7a0f22";
+      ctx.beginPath();ctx.ellipse(fx.x,fx.y,fx.r,fx.r*0.86,0,0,TAU);
+      ctx.fill();ctx.restore();
+      drawGlowAt(ATK.haloViolet,fx.x,fx.y,fx.r*1.5,fx.r*1.3,0.30*a);
+      for(let i=0;i<8;i++){
+        const ang=fx.seed+i/8*TAU+G.t*2.4;
+        const bx=fx.x+Math.cos(ang)*fx.r*0.78;
+        const by=fx.y+Math.sin(ang)*fx.r*0.66-8;
+        const flap=1+0.18*Math.sin(G.t*26+i*1.7);
+        ctx.save();ctx.globalAlpha=a;
+        ctx.translate(bx,by);ctx.scale(flap,1);
+        ctx.drawImage(ATK.bat,-34,-26,68,51);
+        ctx.restore();
+      }
+      ctx.save();ctx.globalAlpha=a;
+      ctx.translate(fx.x,fx.y-16);
+      const sc=1+0.25*Math.sin(k*Math.PI);
+      ctx.scale(sc,sc);
+      ctx.drawImage(ATK.bat,-52,-39,104,78);
+      ctx.restore();
+    }else{
+      /* 噛み付き: コウモリが飛びかかり、牙の弧と血しぶき */
+      const pop=Math.sin(Math.min(1,k*1.6)*Math.PI*0.5);
+      ctx.save();ctx.globalAlpha=a;
+      ctx.translate(fx.x,fx.y-10-14*(1-pop));
+      const flap=1+0.22*Math.sin(G.t*30+fx.seed);
+      ctx.scale(flap*(0.7+0.45*pop),0.7+0.45*pop);
+      ctx.drawImage(ATK.bat,-48,-36,96,72);
+      ctx.restore();
+      ctx.save();
+      ctx.globalCompositeOperation="lighter";
+      ctx.lineCap="square";
+      for(const dir of[-1,1]){
+        ctx.strokeStyle="rgba(255,90,110,"+(0.85*a)+")";
+        ctx.lineWidth=4;
+        ctx.beginPath();
+        ctx.arc(fx.x,fx.y,30+16*k,dir>0?-0.5:Math.PI-1.1,
+          dir>0?1.1:Math.PI+0.5);
+        ctx.stroke();
+        ctx.strokeStyle="rgba(255,255,255,"+(0.9*a)+")";
+        ctx.lineWidth=2;
+        ctx.beginPath();
+        ctx.arc(fx.x,fx.y,24+16*k,dir>0?-0.4:Math.PI-1.0,
+          dir>0?1.0:Math.PI+0.4);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+  ctx.globalAlpha=1;
+}
 function drawLightBeams(){
   const vs=viewSize();
   for(const bm of G.lightBeams){
@@ -12939,7 +14119,7 @@ function render(){
     ctx.restore();
   }
   ctx.globalAlpha=1;
-  drawLightBeams();
+  drawLightBeams();drawTarotFx();drawGlory();drawVampireFx();
   // 大剣: 回転開始の瞬間に現れて自機を回る回転斬り(通常一回転・進化三回転)
   // (溜め中は剣なし)。進化後は金の棒状の光になる。
   // 残像・軌跡はドット絵フレーム、進化時は発光つき
