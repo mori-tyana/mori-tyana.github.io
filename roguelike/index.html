@@ -803,7 +803,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     <div id="titleHead">
       <h1 id="gameTitle">ローグライクシューティング</h1>
       <div id="gameSub">道中5分 → ボス戦 ／ 武器を育てて生き延びろ</div>
-      <div id="gameVer">ver.1.11</div>
+      <div id="gameVer">ver.1.13</div>
       <div id="coinBar"><span><img class="coinImg" data-ic="coin" alt=""> <span id="coinCount">0</span></span><span id="clearCount"></span></div>
     </div>
     <div id="tabBar">
@@ -961,7 +961,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
    自機は立ち絵5人から選択(初期武器はキャラごとに決まる)、敵は提供画像100体(48x48、白背景だけ透明化し描き足しなし)、弾は32x32ドット絵スプライトを使用
    ================================================================ */
 const $=id=>document.getElementById(id);
-const GAME_VERSION="1.11"; /* 更新のたびに上げる(タイトル画面に表示) */
+const GAME_VERSION="1.13"; /* 更新のたびに上げる(タイトル画面に表示) */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -6104,43 +6104,189 @@ const ATK={};
       ATK.tarotCardsEvo.push(makeCard(m,true));
     }
   }
-  /* 吸血: 歯だけのドット絵(歯茎なし)。両側の大きな犬歯を
-     強調し、その間に短い歯を並べる。演出側で上下を離して
-     開いた状態で出し、閉じた瞬間に血が飛び散る */
-  ATK.jawUpper=atkCanvas(128,64,P=>{
-    const TOOTH=["#8a93a8","#c3cfdf","#eef3fa","#ffffff"];
-    /* [中心x, 付け根y, 歯先y, 幅, 歯先の寄せ] 犬歯は長く太く */
-    const teeth=[[18,21,42,11,0],[30,15,59,16,3],[44,13,39,10,0],
-      [54.5,12,37,10,0],[65,12,38,10,0],[75.5,12,37,10,0],
-      [86,13,39,10,0],[98,15,59,16,-3],[110,21,42,11,0]];
-    for(const t of teeth){
-      const cx=t[0],base=t[1],tip=t[2],wd=t[3],tipX=cx+t[4];
-      const midY=base+(tip-base)*0.55;
-      /* 本体: 付け根が太く、歯先へ細る形 */
-      P.poly([[cx-wd/2,base],[cx+wd/2,base],
-        [cx+wd*0.30,midY],[tipX,tip],[cx-wd*0.30,midY]],TOOTH[1]);
-      /* 左半分を明るく、右端に影 */
-      P.poly([[cx-wd/2,base],[cx-0.5,base],[tipX-0.5,tip],
-        [cx-wd*0.30,midY]],TOOTH[3]);
-      P.poly([[cx+wd/2-2.6,base],[cx+wd/2,base],
-        [cx+wd*0.30,midY],[tipX,tip]],TOOTH[0]);
-      /* 付け根の丸み */
-      P.ellipse(cx,base+1,wd/2,3.2,TOOTH[2]);
-      P.ellipse(cx-wd*0.18,base,wd*0.28,2.2,TOOTH[3]);
-      /* 縦の光沢 */
-      P.line(cx-wd*0.22,base+4,tipX-1,tip-6,1.5,TOOTH[2]);
-      if(tip-base>40){ /* 犬歯の先に血 */
-        P.poly([[tipX-2.6,tip-11],[tipX+2.8,tip-11],[tipX,tip]],"#c21835");
-        P.set(tipX,tip-14,"#e23b4e");P.set(tipX-1,tip-17,"#7a0f22");
+  /* 吸血: 歯だけ(歯茎なし)を384x192の高解像度で描く。
+     犬歯を長く太く強調し、中切歯は平たい刃先、側切歯・
+     小臼歯は丸い先と、歯種ごとに形を変える。エナメルは
+     象牙色の連続階調で、丸みの拡散光・犬歯の稜線と側面の
+     ファセット・切歯の縦溝・横縞(周波条)・細いひび・
+     歯頸部の着色・刃先の透光感・光沢の筋まで画素単位で
+     陰影付けし、奥の歯列と落影で奥行きを出す。犬歯の先は
+     血が伝って滴り、隣の切歯にも血が付く。演出側で上下を
+     離して開いた状態で出し、閉じた瞬間に血が飛び散る。
+     下顎は上顎より少し暗く描く */
+  const makeJaw=lower=>atkCanvas(384,192,P=>{
+    const S=3; /* 旧128x64の座標系を3倍の解像度で描く */
+    const rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),
+      parseInt(h.slice(5,7),16)];
+    const stops=a=>a.map(s=>[s[0],rgb(s[1])]);
+    const ENAMEL=stops([[0,"#2c2839"],[0.16,"#4c4457"],[0.34,"#766b64"],
+      [0.52,"#aa9d88"],[0.68,"#d2c4aa"],[0.82,"#e5dabf"],
+      [0.93,"#f7efdb"],[1,"#ffffff"]]);
+    const BACK=stops([[0,"#1d1a2c"],[0.35,"#37324c"],[0.65,"#57506e"],
+      [0.85,"#7d7592"],[1,"#9a92ae"]]);
+    const BLOOD=stops([[0,"#38040e"],[0.30,"#6d0a1e"],[0.55,"#a31630"],
+      [0.78,"#d92b45"],[1,"#ff8a96"]]);
+    const grad=(st,t)=>{t=clamp(t,0,1);
+      for(let i=1;i<st.length;i++)if(t<=st[i][0]){
+        const k=(t-st[i-1][0])/(st[i][0]-st[i-1][0]);
+        return st[i-1][1].map((v,j)=>v+(st[i][1][j]-v)*k);}
+      return st[st.length-1][1].slice();};
+    const mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+    const hex=c=>"#"+c.map(v=>Math.round(clamp(v,0,255))
+      .toString(16).padStart(2,"0")).join("");
+    const hash=(x,y)=>{const s=Math.sin(x*12.9898+y*78.233)*43758.5453;
+      return s-Math.floor(s);};
+    /* [中心x,付け根y,歯先y,幅,歯先の寄せ,傾き,種類]
+       種類 0=小臼歯 1=犬歯 2=側切歯 3=中切歯。犬歯は長く太く */
+    const teeth=[[18,21,42,11,0,-1.2,0],[30,15,59,16,3,-0.6,1],
+      [44,13,39,10,0,0.5,2],[54.5,12,37.5,10.5,0,0.2,3],
+      [65,12,38,10.5,0,-0.2,3],[75.5,12,37.5,10.5,0,-0.5,2],
+      [86,13,39,10,0,-0.5,2],[98,15,59,16,-3,0.6,1],
+      [110,21,42,11,0,1.2,0]];
+    const backTeeth=[[24,17,35,9,0,-0.8,0],[37,13,31,8,0,0.4,2],
+      [49,12,29,8,0,0.2,3],[60,12,29,8,0,0,3],[70.5,12,29,8,0,-0.2,3],
+      [81,12,29,8,0,-0.4,2],[92,13,31,8,0,-0.4,2],[104,17,35,9,0,0.8,0]];
+    const put=(x,y,c)=>P.set(x,lower?191-y:y,c);
+    /* 歯1本の画素と立体座標(u=横の丸み-1..1, v=付け根0→歯先1) */
+    const toothPx=t=>{
+      const cx=t[0],base=t[1],tip=t[2],wd=t[3],shift=t[4],
+        tilt=t[5],kind=t[6],out=[];
+      for(let y=Math.floor((base-3)*S);y<=tip*S;y++){
+        const v=(y/S-base)/(tip-base);
+        let f;
+        if(v<0)f=0.88*Math.sqrt(Math.max(0,1-Math.pow(v*(tip-base)/3.2,2)));
+        else if(kind===1) /* 犬歯: 付け根近くが最も太く、長く細って尖る */
+          f=Math.pow(1-v,0.58)*(0.80+0.20*Math.exp(-Math.pow((v-0.16)/0.20,2)));
+        else if(kind>=2){ /* 切歯: ほぼ平行な側面と平たい刃先 */
+          f=0.90+0.10*Math.min(1,v/0.25)-0.08*v;
+          if(v>0.80){const k=(v-0.80)/0.20;
+            f*=Math.sqrt(Math.max(0.30,1-0.62*k*k));}
+        }else /* 小臼歯: 丸く尖る */
+          f=Math.sqrt(Math.max(0,1-Math.pow(v,2.6)))
+            *(0.92+0.08*Math.min(1,v/0.20));
+        const hw=wd/2*f*S;
+        if(hw<0.5)continue;
+        const ccx=(cx+shift*Math.pow(Math.max(v,0),1.6)
+          +tilt*Math.max(v,0))*S;
+        for(let x=Math.floor(ccx-hw);x<=Math.ceil(ccx+hw);x++){
+          const u=(x-ccx)/hw;
+          if(Math.abs(u)>1)continue;
+          /* 切歯の刃先の小さな凹凸(マメロン) */
+          if(kind>=2&&y>tip*S-S*(0.35+0.40*Math.cos(u*4.2+cx)))continue;
+          out.push([x,y,u,Math.max(v,0)]);
+        }
       }
-    }
-  },"#241a30");
-  ATK.jawLower=(()=>{
-    const c=document.createElement("canvas");c.width=128;c.height=64;
-    const x=c.getContext("2d");
-    x.translate(0,64);x.scale(1,-1);x.drawImage(ATK.jawUpper,0,0);
-    return c;
-  })();
+      return out;
+    };
+    /* ひび: 歯ごとの(u,v)線分。前面の歯だけに薄く入れる */
+    const cracks=t=>{
+      const h=hash(t[0]*3.1,t[2]*1.7);
+      return [[-0.35+h*0.3,0.30,-0.18+h*0.3,0.52],
+        [0.42-h*0.25,0.20,0.30-h*0.25,0.40]];
+    };
+    const segDist=(px,py,a)=>{
+      const dx=a[2]-a[0],dy=a[3]-a[1];
+      const k=clamp(((px-a[0])*dx+(py-a[1])*dy)/(dx*dx+dy*dy),0,1);
+      return Math.hypot(px-(a[0]+dx*k),py-(a[1]+dy*k));};
+    const shade=(t,u,v,x,y,back)=>{
+      const kind=t[6];
+      /* 前面の丸み。切歯は平たく、犬歯は丸い */
+      const nz=Math.sqrt(Math.max(0,
+        1-Math.pow(Math.abs(u),kind>=2?3.2:2.0)));
+      let l=(0.08+0.85*(-0.36*u+0.88*nz))*(0.52+0.48*nz);
+      l*=0.58+0.42*Math.min(1,v/0.22);      /* 根元の遮蔽 */
+      l-=0.05*v;
+      if(kind===1){ /* 犬歯の稜線と両側面のファセット */
+        l+=0.10*Math.exp(-Math.pow((u+0.15)/0.20,2))*(1-v*0.4);
+        if(u>0.25)l-=0.10*(u-0.25);
+        if(u<-0.55)l-=0.06*(-u-0.55);
+      }else if(kind>=2) /* 切歯の縦溝(葉状の起伏) */
+        l-=0.045*Math.pow(0.5+0.5*Math.cos(u*Math.PI*2.6),2)*(1-v*0.5);
+      else /* 小臼歯の中央溝 */
+        l-=0.08*Math.exp(-Math.pow(u/0.12,2))*Math.min(1,v/0.3);
+      /* 横縞(周波条)と縦の筋、細かい粒状感 */
+      l-=0.028*(0.5+0.5*Math.sin(v*230+Math.sin(u*3+t[0])*1.5))*(1-v*0.6);
+      l+=0.02*Math.sin(x*0.9+t[0]*7+v*4);
+      l+=(hash(x,y)-0.5)*0.035;
+      /* 光沢の筋と小さなハイライト */
+      l+=0.34*Math.exp(-Math.pow((u+0.34)/0.17,2))
+        *Math.pow(Math.sin(Math.PI*Math.min(1,0.12+v*0.95)),2);
+      l+=0.25*Math.exp(-Math.pow((u+0.36)/0.09,2)
+        -Math.pow((v-0.38)/0.16,2));
+      l+=0.16*Math.exp(-Math.pow((u-0.94)/0.07,2))*(0.4+0.6*v); /* 右縁の照り返し */
+      let col=grad(back?BACK:ENAMEL,l-(lower?0.09:0)-(back?0.10:0));
+      if(!back){
+        if(v<0.24) /* 歯頸部の着色 */
+          col=mix(col,rgb("#8a6a4a"),
+            (0.24-v)/0.24*(0.16+0.14*hash(x>>2,y>>2)));
+        if(kind>=2&&v>0.76) /* 刃先の透光感 */
+          col=mix(col,rgb("#c9d6ea"),(v-0.76)/0.24*0.38*(0.5+0.5*nz));
+        if(u>0.6&&v>0.55) /* 下右に血の照り返し */
+          col=mix(col,rgb("#7a2436"),(u-0.6)*0.35*(v-0.55));
+        for(const a of cracks(t)) /* 細いひび */
+          if(segDist(u*t[3]/2,v*(t[2]-t[1]),a.map((n,i)=>
+              i%2?n*(t[2]-t[1]):n*t[3]/2))<0.18)
+            col=mix(col,rgb("#4a4038"),0.20);
+      }
+      return col;
+    };
+    /* 犬歯の先の血: 不規則な境目で伝い、光沢のある塊になる */
+    const bloodCol=(t,u,v,x,y)=>{
+      const edge=0.68+0.08*Math.sin(u*7+t[0])+0.05*Math.sin(u*17+t[0]*2);
+      const rivulet=Math.abs(u-0.10)<0.035&&v>0.50; /* 細い血の筋 */
+      if(v<=edge&&!rivulet)return null;
+      const bt=clamp((v-edge)/(1-edge),0,1);
+      let col=grad(BLOOD,0.22+0.52*bt-0.30*u+(hash(x,y)-0.5)*0.08);
+      col=mix(col,rgb("#ffffff"),
+        0.38*Math.exp(-Math.pow((u+0.30)/0.12,2))*(0.3+0.7*bt));
+      if(v>0.92)col=mix(col,rgb("#5e0a1a"),(v-0.92)*4); /* 先に溜まる */
+      return col;
+    };
+    const drawTooth=(t,back)=>{
+      const px=toothPx(t);
+      if(!back){ /* 右下への落影(柔らかい層と濃い層) */
+        for(const p of px)put(p[0]+10,p[1]+8,"#1d1428");
+        for(const p of px)put(p[0]+6,p[1]+5,"#150e20");
+      }
+      for(const p of px){
+        let col=shade(t,p[2],p[3],p[0],p[1],back);
+        if(!back&&t[6]===1){
+          const b=bloodCol(t,p[2],p[3],p[0],p[1]);
+          if(b)col=b;
+        }else if(!back&&(t[0]===44||t[0]===86)&&p[3]>0.88
+            &&hash(p[0]>>1,p[1]>>1)>0.45) /* 隣の切歯に付いた血 */
+          col=mix(col,grad(BLOOD,0.30+0.25*p[3]),0.60);
+        put(p[0],p[1],hex(col));
+      }
+      if(!back&&t[6]===1){ /* 歯先から垂れる血の滴り */
+        const tipX=(t[0]+t[4]+t[5])*S,tipY=t[2]*S;
+        for(let d=0;d<9;d++){
+          const wdt=Math.max(1,3.2-d*0.32),cx=tipX+Math.sin(d*0.7)*0.8;
+          for(let x=Math.round(cx-wdt);x<=Math.round(cx+wdt);x++)
+            put(x,tipY+d,hex(grad(BLOOD,0.55-d*0.03-(x-cx)*0.05)));
+          put(Math.round(cx-wdt*0.5),tipY+d,"#ffb3bc");
+        }
+      }
+    };
+    /* 奥の歯列(暗く、前の歯の隙間から覗く) */
+    for(const t of backTeeth)drawTooth(t,true);
+    /* 前の歯列: 犬歯以外→犬歯の順に描き、犬歯を手前に重ねる */
+    const order=teeth.slice().sort((a,b)=>
+      (a[6]===1?1:0)-(b[6]===1?1:0));
+    for(const t of order)drawTooth(t,false);
+    /* 犬歯の周りの血の飛沫 */
+    for(const t of teeth)if(t[6]===1)
+      for(let i=0;i<26;i++){
+        const a=hash(t[0]+i*1.3,i*2.7)*Math.PI*2,
+          d=(6+hash(i*3.1,t[0])*22);
+        const x=Math.round((t[0]+t[4])*S+Math.cos(a)*d),
+          y=Math.round((t[2]-6)*S+Math.sin(a)*d*0.8);
+        put(x,y,hex(grad(BLOOD,0.35+hash(i,t[0])*0.4)));
+        if(i%3===0)put(x+1,y,hex(grad(BLOOD,0.3)));
+      }
+  },"#191024");
+  ATK.jawUpper=makeJaw(false);
+  ATK.jawLower=makeJaw(true);
   /* メカニック: 後光+円環の発光+外側の円環+内側の円環を1枚に。
      幅=半径の2.66倍(円環の発光の幅)に対する比率で焼く。
      発動時用と、広がっている間の範囲表示用(暗め)がある */
@@ -6578,7 +6724,7 @@ const ATK={};
       }
       x.restore();
     }
-    crisp(x);
+    smooth(x);
     const wdt=evo?88:80,jawH=wdt/2,gap=evo?4:5;
     x.drawImage(ATK.jawUpper,48-wdt/2,48-gap-jawH,wdt,jawH);
     x.drawImage(ATK.jawLower,48-wdt/2,48+gap,wdt,jawH);
@@ -13825,8 +13971,6 @@ function fireVampire(w,s,p){
     if(!bites.length)bites.push({x:c.x,y:c.y});
     G.vampireFx.push({x:c.x,y:c.y,r:s.area,t:0,dur:0.78,evo:true,
       seed:rand(0,99),biteT:0.28,blood:false,bites});
-    G.rings.push({x:c.x,y:c.y,r:10,maxR:s.area,t:0,color:"#e23b4e",
-      fine:true,seed:rand(0,99)});
     areaDamage(c.x,c.y,s.area,s.dmg,130);
     const kills=targets.filter(e=>e.dead).length;
     healFromVampire(s.healRate*Math.min(kills,3));
@@ -13843,18 +13987,20 @@ function fireVampire(w,s,p){
 /* 開いた歯の上下を描く。open=1で大きく開き、0で短い歯の
    歯先の列がちょうどyで合って閉じる(絵の歯先はy≒38/64)。
    犬歯は上下で重なって噛み込む。下の歯を先に描く */
-function drawJawPair(x,y,w,open,alpha){
+function drawJawPair(x,y,w,open,alpha,tilt){
   const jawH=w/2,sep=open*w*0.20;
-  ctx.save();ctx.imageSmoothingEnabled=false;
+  ctx.save();ctx.imageSmoothingEnabled=true;
+  ctx.imageSmoothingQuality="high";
+  ctx.translate(x,y);ctx.rotate(tilt||0); /* 歯全体を少し斜めに */
   /* 口の中の暗い影 */
   ctx.globalAlpha=alpha*0.72;ctx.fillStyle="#2a0510";
   ctx.beginPath();
-  ctx.ellipse(x,y,w*0.43,w*(0.05+open*0.20),0,0,TAU);
+  ctx.ellipse(0,0,w*0.43,w*(0.05+open*0.20),0,0,TAU);
   ctx.fill();
   ctx.globalAlpha=alpha;
-  ctx.save();ctx.translate(x,y+sep-w*0.203);ctx.rotate(open*0.06);
+  ctx.save();ctx.translate(0,sep-w*0.203);ctx.rotate(open*0.06);
   ctx.drawImage(ATK.jawLower,-w/2,0,w,jawH);ctx.restore();
-  ctx.save();ctx.translate(x,y-sep+w*0.203);ctx.rotate(-open*0.06);
+  ctx.save();ctx.translate(0,-sep+w*0.203);ctx.rotate(-open*0.06);
   ctx.drawImage(ATK.jawUpper,-w/2,-jawH,w,jawH);ctx.restore();
   ctx.restore();
 }
@@ -13883,18 +14029,14 @@ function drawVampireFx(){
       }
       ctx.restore();
     }
+    const tilt=(Math.floor(fx.seed||0)%2?-1:1)*0.11; /* 少し斜めに噛む */
     if(fx.evo){
-      /* 中心の敵を囲む血の円の中で、大きな歯だけが噛み付く
-         (敵ごとの歯は出さない) */
-      ctx.save();
-      ctx.globalAlpha=0.22*alpha;ctx.fillStyle="#7a0f22";
-      ctx.beginPath();ctx.ellipse(fx.x,fx.y,fx.r,fx.r*0.86,0,0,TAU);
-      ctx.fill();ctx.restore();
-      drawGlowAt(ATK.haloViolet,fx.x,fx.y,fx.r*1.5,fx.r*1.3,0.26*alpha);
-      drawJawPair(fx.x,fx.y,clamp(fx.r*1.15,270,400)*pop,open,alpha);
+      /* 中心の敵のところに大きな歯だけが噛み付く
+         (範囲表示や敵ごとの歯は出さない) */
+      drawJawPair(fx.x,fx.y,clamp(fx.r*1.15,270,400)*pop,open,alpha,tilt);
     }else{
       drawGlowAt(ATK.haloViolet,fx.x,fx.y,150,130,0.30*alpha);
-      drawJawPair(fx.x,fx.y,122*pop,open,alpha);
+      drawJawPair(fx.x,fx.y,122*pop,open,alpha,tilt);
     }
   }
   ctx.globalAlpha=1;
