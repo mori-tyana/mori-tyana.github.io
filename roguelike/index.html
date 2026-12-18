@@ -616,6 +616,7 @@ input,select,textarea{font-family:inherit}
   #ultBtn::before{animation:none}
   #banner{transition:none}
 }
+img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto}
 </style>
 </head>
 <body>
@@ -1851,7 +1852,7 @@ const ENEMY_SPRITE_DATA=[
 ].map((pair,i)=>({id:pair[0],name:pair[1],
   src:ENEMY_IMG[i]}));
 const SPR={};
-let iconSrc,iconHTML; /* スプライト初期化の中で定義し、外から使う */
+let iconSrc,iconHTML,setIconCanvas,buildDragonIcon; /* スプライト初期化の中で定義し、外から使う */
 (function buildSprites(){
   /* ===== 自機(256x256): 金髪の騎士 =====
      金髪、額の緑の宝石のサーカレット、ベージュのマント、銀の鎧
@@ -2139,509 +2140,11 @@ let iconSrc,iconHTML; /* スプライト初期化の中で定義し、外から�
     ".YyyyyyyY.",
     "..YYYYYY..",
   ],{Y:"#e8c15a",y:"#fff2b8"});
-  /* 武器・パッシブのドット絵アイコン(32x32)。今の武器の見た目に合わせ、
-     進化後は *_evo の専用アイコンを使う(所持表示・選択・デバッグ共通)。
-     小さく表示されても形が分かるよう、輪郭と色の塊を優先して描く。 */
-  const ICON_PAL={B:"#7a4a22",C:"#7dd8ff",D:"#7e8da3",F:"#f2b183",G:"#e8c15a",K:"#1c1428",L:"#d9c8ff",M:"#ff9de2",N:"#f0e2c8",O:"#ff8a3d",P:"#9b5de5",R:"#e23b4e",S:"#c9d4e2",T:"#f5c542",U:"#4a6fd8",V:"#4b237a",W:"#ffffff",X:"#120a18",Y:"#ffe27a",b:"#4a2c12",d:"#4c5a70",e:"#5fe08a",f:"#c97e4e",g:"#a97b1e",h:"#fff6d8",m:"#a98f5f",n:"#cbb287",p:"#c9a8ff",r:"#8f1226",w:"#eaf2ff"};
-  const ICON_ROWS={
-  slash:[ /* 斬撃: 銀のスウッシュと残像 */
-    "................................",
-    "................................",
-    ".............wwSD...............",
-    "..........WwSD..................",
-    ".........WwS.............C......",
-    "........wwD.............CWC.....",
-    ".......wwS......................",
-    "......WwS.......................",
-    ".....WwSD.......................",
-    ".....wwSD.......................",
-    "....WwwS....................C...",
-    "....WwSD........................",
-    "...WwwSD........................",
-    "...WwwSD........................",
-    "...WwwCC........................",
-    "...WwwCCD.....................w.",
-    "...WwwCCDD....................W.",
-    "...WwwCCDD...................D..",
-    "...WWwCCSD...................S..",
-    "....WwwCSDD.................Dw..",
-    "....WwwCCSDD................SW..",
-    "....WWwCCSDDD..............Sw...",
-    ".....WwwCCSDDDD..........DSwW...",
-    ".....WWwwCCSSDDDD......DDSwW....",
-    "......WWwwCCCSSSDDDDDDSSSwW.....",
-    ".......WWwwCCCCCCCCSSSSwwW......",
-    "........WWWwwwCCCCCwwwwwW.......",
-    "..........WWWwwwwwwwwwWW........",
-    ".......S....WWWWWWWWWW..........",
-    "................................",
-    "................................",
-    "................................"],
-  slash_evo:[ /* 斬撃進化: 金の巨大斬撃と七色の光 */
-    "........MM......................",
-    ".........M......................",
-    ".........M...hYGG...............",
-    "..........hYYG..................",
-    ".........hYGg...................",
-    "PP......hYGg....................",
-    "PP....YhYGg.....................",
-    ".PP...hYGG......................",
-    "..P..hYYGg......................",
-    ".....hYGG.......................",
-    "....hYYGg.......................",
-    "....hYYGg.......................",
-    "...hhYYGg.......................",
-    "...hYYYGg.......................",
-    "...hYYYYg...................Y...",
-    "...hYYYYGg....................h.",
-    "...YYYYYGG...................gh.",
-    "U..hhYYYGGg..................G..",
-    "...hhYYYGGGg................gY.R",
-    "....hYYYYGGggg..............GY..",
-    "....hhYYYGGGggg............GYh..",
-    "....hhYYYYGGGggg..........GYY...",
-    ".....hhYYYYGGGGgg.......gGGYh...",
-    ".....hhYYYYYGGGGGggggggGGYYh....",
-    "......hhYYYYYYGGGGGGGGGGYYh.....",
-    ".CCC...hhhYYYYYYYYYGYYYYYY......",
-    "CCC.....hhhYYYYYYYYYYYYYh.......",
-    "..........hhhhYYYYYYYhhh...OO...",
-    "............hhhhhhhhhh......OO..",
-    "............................OO..",
-    ".............................O..",
-    "..........e........Y............"],
-  dark:[ /* 黒魔術: 炎の弾 */
-    "................................",
-    "................................",
-    "....................W...........",
-    "................................",
-    "................................",
-    "......Y...........RW............",
-    ".................RYYR.....O.....",
-    "................RYWYO...........",
-    "...............ROWWYOR..........",
-    "....O.........ROYWWYOR..........",
-    ".............ROYYWWYOR......R...",
-    "............ROOYWWWYORR.........",
-    "............ROYYWWWYOOR.........",
-    "...........ROOYWWWWYOOR.........",
-    "..........ROOYYWWWYYOOR.........",
-    ".........RROOYYWWWYYOORR........",
-    "...R.....ROOOYWWWWYYOORR........",
-    "...RR...RROOYYWWWWYYOORR........",
-    "...RROR.RROOYYWWWWYYOORR..RRR...",
-    "....ROORROOOYYWWWWYYOORRROOR....",
-    "....RROOROOYYWWWWWYYOOOOOORR....",
-    "....RRORROOYYWWWWWYYOOROORR.....",
-    ".....RRRROOYYWWWWWYYOORORR......",
-    ".....RRRROOYYWWWWYYOOORRRR......",
-    ".....RRRROOYYWWWWYYOORRRR.......",
-    ".......RROOYYWWWWYYOORRR........",
-    "........RRRYYWWWWYYRRR..........",
-    "........RRROYWWWWYORRR..........",
-    ".........RRRYWWWWYORR...........",
-    "........V.RROYWWYORR...V........",
-    "...........V........V...........",
-    "................................"],
-  dark_evo:[ /* 黒魔術進化: 赤黒い炎と爆発 */
-    "................................",
-    "....................R...........",
-    ".........O..........r...........",
-    ".........O.........RR...........",
-    "...O.....OO........RR...........",
-    "..........O.......rr........R...",
-    "..........OO.....rOOr...........",
-    "...........O....rOrOR...........",
-    "...............rRrrORr..........",
-    "..............rROrrORr......OO..",
-    ".............rROOrrORr....OOO...",
-    ".RR.........rRROrrrORrr..OO.....",
-    ".RRRRR......rROOrrrORRr.........",
-    "....RRR....rRROrrrrORRr.........",
-    "..........rRROOrrrOORRr.........",
-    ".........rrRROOrrrOORRrr........",
-    "...r.....rRRROrXrROORRrr........",
-    "...rr...rrRROOOXXROORRrr........",
-    "...rrRr.rrRROXXXXRRORRrr..rrr...",
-    "....rRRrrRRROXXXXXRORRrrrRRr....",
-    "....rrRRrRROOXXXXXRORRRRRRrrRRR.",
-    "....rrRrrRROOXXXXXRORRrRRrr..RR.",
-    "...OOrrrrRROOXXXXXRORRrRrr......",
-    "..OO.rrrrRROOXXXRRRRRRrrrr......",
-    ".....rrrrRROORXXXRORRrrrr.......",
-    ".......rrRROORRRRRORRrrr........",
-    "........rrrOOrrRrOOrrr.......O..",
-    "..R.....rrrROrrrrORrrr..........",
-    ".........rrrOrrrrORrrOO.........",
-    "..........rrROrrORrr..O.........",
-    "...........R..........O.........",
-    "...........R...................."],
-  fist:[ /* 拳: 半透明な拳の衝撃 */
-    "................................",
-    "................................",
-    "................................",
-    "................................",
-    "................................",
-    "................................",
-    "...K....KK...K...KK...K......K..",
-    "..KCK..KFFKKKFKKKFFKKKFKK...KCK.",
-    "..KCCKKwwFFfwwFfwwFFfwwFFK.KCCK.",
-    ".KCCKKFwfwffwfffwwfFfwffFK..KCCK",
-    ".KCCwKFwwwFfwwFfwwwFfwwFFK.KwCCK",
-    "KCCKwKFwwwFfwwFfwwwFfwwFFFKKwKCC",
-    "KCCwwKFFFFFfFFFfFFFFfFFFFFKKwwCC",
-    "KCCwKKFFFFFfFFFfFFFFfFFFFFK.KwCC",
-    "KCKwKKFFFFFfFFFfFFFFfFFFFFK.KwKC",
-    "KCKwKKFfFFFfFFFfFFFFfFFFFFFKKwKC",
-    "KCKwKKfffffffffffffffffffFFFKwKC",
-    "KCCwKffffffffffffffffffffFFFKwCC",
-    "KCCwwfffffFFFFFFFFFFFFFFFFFFFwCC",
-    "KCCKfffffffFFFFFFFFFFFFFFFFFFKCC",
-    ".KCCKfffffFFFFFFFFffffFFFFFFFCCK",
-    ".KCCKfffffFFFFffffFFFFFFFFFFKCCK",
-    "..KK.KfffFffffFFFFFFFFFFFFFFKKK.",
-    ".....KFfFfFFFFFFFFFFFFFFFFFK....",
-    "......KFFFFFFFFFFFFFFFFFFKK.....",
-    ".......KFFFwwwwwwwwwwFFFK.......",
-    "........KFFwwwwwwwwwwFFK........",
-    ".........KKCCCCCCCCCCKK.........",
-    "..........KCCCCCCCCCCK..........",
-    "...........KKKKKKKKKK...........",
-    "................................",
-    "................................"],
-  fist_evo:[ /* 拳進化: 金の龍 */
-    ".....KKKKKKnnKK.................",
-    "....KNNNNNKOnnnK................",
-    ".....KKNNNNNOnnnKK............K.",
-    "....KOKKNNNNNNnnnnK..........KPK",
-    ".....KOOKKNNNNNnnnnK........KPWP",
-    ".....KOOOOKNNNNNnnK..........KPK",
-    "......KOOOOOONNKGKKKK.........K.",
-    "......KOOOOOGGGGGGGGGK..........",
-    "...KKK.KOOOGGGGgGGGGGGKK........",
-    "..KOOOKKOOGGGGGggggggYGGKKK.....",
-    "..KKOOOOOGGGGGGGGWWWgYYYYGGKKKKK",
-    ".KeKKOOOGGGGGGGGWWXXWGGGYYYYGGGY",
-    "KeWeKKOOGGGGGGGGWWXXWGGGGGGYYGYY",
-    ".KeK..KOGGGGgYGGGWWWGGGGGGGGgGYK",
-    "..K....KGGGGGGGGGGGGGGGGGGGGGYYK",
-    ".KKKKKKKGGGGGGGGGGGGGGGGGGGGGYGK",
-    "KOOOOOOOGGGGGGGgYGGGGGGGGGGGGGGK",
-    ".KKOOOOOGGGGGGGGGGGGGGGWWGWWGWWK",
-    "...KOOOOGGGgYGGGGGGGGGGKWKKWYYWK",
-    "....KKOOKGGGGGGGGGGGGKKKKKKKKKYY",
-    "......KOKGGGGGgYGKKTTTTTrrrrrKKK",
-    ".......KKGGGGGGKK.KTTTTTTrWrTTK.",
-    ".......KGGGggGGGK.KTTTTTTTrTTK..",
-    ".......KGgYggGGK..KTTTTTTTTTTK..",
-    "......KGGGggGGGK...KKTTTTTTTK...",
-    "...K.KGGGggGGgYK.....KKKKKKKK...",
-    "..KRKGGGggGGGKK............KCK..",
-    ".KRWRGGggGGGK.............KCWCK.",
-    "..KRGGggGGGK...............KCK..",
-    "..KGGGggGGGK................K...",
-    "...KGGGGGGK.....................",
-    "...KGGGGGK......................"],
-  ankh:[ /* アンク: 金のアンクと紫の宝石 */
-    "...........KYGGGGGggK...........",
-    "..........KYYGGGGGgggK..........",
-    ".......K.KYYYGGGGGggggK.........",
-    "......KhKKYYYGGGGGggggK.........",
-    ".....KhYhKYYYGKKKKggggK.K.......",
-    "......KhKYYYYK....KggggKhK......",
-    ".......KKYYYYK....KgggghYhK.....",
-    "........KYYYK......KgggKhK......",
-    "........KYYYK......KgggKK.......",
-    "........KYYYK......KgggK........",
-    ".........KYYK......KggK.........",
-    ".........KYYYK....KgggK.........",
-    ".........KYYYGKKKKggggK.........",
-    "..........KYYGGGGGgggK..........",
-    ".......KKKKYYYYYYYYYYKKKK.......",
-    "....KKKYYYYYYYPpPPYYYYYYYKKK....",
-    "...KYYYYGGGGGGWpPPGGGGGGYYYYK...",
-    "..KGGGGGGGGGGYPpPPgGGGGGGGGGGK..",
-    "..KGGGgggggggYPPPPggggggggGGGK..",
-    "...KKKKKKKKKKYYPPggKKKKKKKKKK...",
-    "............KYYGGggK............",
-    ".............KYGGgK.............",
-    ".............KYGGgK.............",
-    ".............KYGGgK.............",
-    ".............KYGGgK.............",
-    ".............KYGGgK.............",
-    ".............KYGGgK.............",
-    ".............KYGGgK.............",
-    "..............KGGK..............",
-    "..............KGGK..............",
-    "..............KGGK..............",
-    "...............KK..............."],
-  ankh_evo:[ /* アンク進化: 紫宝石と羽で豪華に */
-    "...........KYGGGGGggK...........",
-    "..........KYYGPPPPgggK..........",
-    ".........KYYYGPWPPggggK..K......",
-    "......K..KYYYGPPPPggggK.KhK.....",
-    ".....KhK.KYYYGPPPPggggKKhYhK....",
-    "....KhYhKYYYYKKKKKKggggKKhK.....",
-    ".....KhKKYYYYK....KggggK.K......",
-    "......K.KYYYK......KgggK........",
-    "........KYYYK......KgggK........",
-    "........KYYYK......KgggK........",
-    ".........KYYK......KggK.........",
-    ".........KYYYK....KgggK.........",
-    ".........KYYYGKKKKggggK.........",
-    "..........KYYGGGGGgggK..........",
-    ".K.....KKKKYYYYYYYYYYKKKK.....K.",
-    "KpKKKKKYYYYYYYPpPPYYYYYYYKKKKKpK",
-    "KppPPPPYGGGGGGWpPPGGGGGGYPWPPppK",
-    ".KKppPPGGGGGGYPpPPgGGGGGGPPppKK.",
-    "..KPppPggggggYPPPPgggggggPppPK..",
-    "...KPPppKKKKKYYPPggKKKKKppPPK...",
-    "..KKKKKppK..KYYGGggK..KppKKKKK..",
-    ".KppPPKKK....KYGGgK....KKKPPppK.",
-    "..KpppPK.....KYGGgK.....KPpppK..",
-    "...KKPppK....KPPPPK....KppPKK...",
-    ".....KKK.....KPWPPK.....KKK.K...",
-    "...K.KK......KPPPPK......KKKhK..",
-    "..KhKPPKK....KPPPPK....KKPPhYhK.",
-    ".KhYhppppK...KYGGgK...KppppphK..",
-    "..KhKKKKK.....KGGK.....KKKKKK...",
-    "...K..........KGGK..............",
-    "..............KGGK..............",
-    "...............KK..............."],
-  greatsword:[ /* 大剣: 回る棒状の光 */
-    "................................",
-    ".............DDDDDDD............",
-    "..........DDDDDDDDDDDDD.........",
-    "........DDDD...CCC..wSDDD.......",
-    ".......DDD.CCCCCCCCCCC.DDD......",
-    "......DD.CCCC.......CCCwwww.....",
-    ".....DD.CCCSC.........wwWWww....",
-    "....DD.CC............CwWWWWw....",
-    "...DD.CC............CCwWWWWw....",
-    "...DDCC............CCwwwWWww....",
-    "..DD.CC...........CCwWWwwww.....",
-    "..DDCC...........CCwWWWwCC......",
-    "..D.CC..........CCwWWWwCC.......",
-    ".DD.C..........CCwWWWwCC........",
-    ".DDCw.........CCwWWWwCC.........",
-    ".DDCC........CCwWWWwCC..........",
-    ".DDCC.......CCwWWWwCC......Cw...",
-    ".DDCC......CCwWWWwCC............",
-    ".DD.C.....CCwWWWwCC.............",
-    ".DD.C....CCwWWWwCC..............",
-    "..D.....CCwWWWwCC...............",
-    "..DD...CCwWWWwCC................",
-    "..DD..CCwdWWwCC.................",
-    "...DDCCwdddwCC..................",
-    "...DCCwdddwCC...............SC..",
-    "....CCdddwCC....................",
-    "....SSddwCC.....................",
-    "...SSSSCCC......................",
-    "...SSSSCC......wS...............",
-    "...SSS..........................",
-    "................................",
-    "................................"],
-  greatsword_evo:[ /* 大剣進化: 金の光と三重の回転軌跡 */
-    "................................",
-    "............ggggggggg...........",
-    "..........ggg.......gg..........",
-    "........gg...GGGGGGGGh..........",
-    "......ggg.GGGG.....GGGG.........",
-    ".....gg..GG...YYYYY...GYYYY.....",
-    "....gg.GG..hYY.....YYYYYhhYY....",
-    "....g.GG..YY.........GYhhhhY....",
-    "...gg.G.YY..........GGYhhhhY....",
-    "...g.G..Y..........GGYYYhhYY....",
-    "..g.GG.Y..........GGYhhYYYY.....",
-    "..g.G.YY.........GGYhhhYGGY.....",
-    ".gg.G.Y.........GGYhhhYGG.Y.....",
-    ".g.GG.Y........GGYhhhYGG........",
-    ".g.YGY........GGYhhhYGG.........",
-    ".g.G.Y.......GGYhhhYGG..........",
-    ".g.G........GGYhhhYGG......YG...",
-    ".g.G.......GGYhhhYGG............",
-    ".g.G......GGYhhhYGG.............",
-    ".g.GG....GGYhhhYGG..............",
-    ".gg.G...GGYhhhYGG...............",
-    "..g....GGYhhhYGG................",
-    "..g...GGYghhYGG.................",
-    "...g.GGYgggYGG..................",
-    "...ggGYgggYGG...............hY..",
-    "....gGgggYGG....................",
-    "....GGggYGG.....................",
-    "...GGGGGGG......................",
-    "...GGGG........Gh...............",
-    "...GGG..........................",
-    "................................",
-    "................................"],
-  sword:[ /* 剣 */
-    "................................",
-    "................................",
-    "...............KK...............",
-    "..............KSSK..............",
-    "..............KDDK..............",
-    "..............KWDK..............",
-    "..............KDDK..............",
-    ".............KWDDSK.............",
-    "............KwwDDDDK............",
-    "............KwwDDDDK............",
-    "............KwwDDDDK............",
-    "............KwwDDDDK............",
-    "............KwwDDDDK............",
-    "............KwwDDDDK............",
-    "............KwwDDDDK............",
-    "............KwwDDDDK............",
-    "............KwwDDDDK............",
-    "............KwwDDDDK............",
-    "............KwwDDDDK............",
-    "............KwwDDDDK............",
-    ".........KKKKYUUUUYKKKK.........",
-    "......KKKYYYYYUWUUYYYYYKKK......",
-    ".....KGGGGYYggUUUUggYYGGGGK.....",
-    ".....KGGGGggggBBBBggggGGGGK.....",
-    ".....KGGGGKKKKbbBBKKKKGGGGK.....",
-    "......KgKK...KBBbbK...KKgK......",
-    ".......K.....KbbbBK.....K.......",
-    ".............KBBbbK.............",
-    ".............KGGGGK.............",
-    ".............KGYGGK.............",
-    ".............KGGGGK.............",
-    ".............KGGGGK............."],
-  grimoire:[ /* 魔導書 */
-    "................................",
-    "................................",
-    ".......KKKKKKKKKKKKKKKKKKKK.....",
-    "......KPPPVVVVVVVVVVVVVVVVVK....",
-    "......KPPYYYVVVVVVVVVVYYYVVK....",
-    "......KPPYYYGGGGGGGGGGYYYNNNK...",
-    "......KPPYYYGGGGGGGGGGYYYNNNK...",
-    "......KPPPGGggggggggggGGnnnnK...",
-    "......KPPPGGggggggggggGGNNNNK...",
-    "......KPPPGGVVVVVVVVVVGGNNNNK...",
-    "......KPPPGGVVVVVVVVVVGGnnnnK...",
-    "......KPPPGGVVVVRRVVVVGGNNNNK...",
-    "......KPPPGGVVVRRRRVVVGGNNNNK...",
-    "......KPPPGGVVRRrrRRVVGGnGGGGK..",
-    "......KPPPGGVRRrWOrRRVGGNGggGK..",
-    "......KPPPGGRRrOOOORRVGGNGggGK..",
-    "......KPPPGGVRRrOOrRRVGGnGggGK..",
-    "......KPPPGGVVRRrrRRVVGGNGGGGK..",
-    "......KPPPGGVVVRRRRVVVGGNNNNK...",
-    "......KPPPGGVVVVRRVVVVGGnnnnK...",
-    "......KPPPGGVVVVVVVVVVGGNNNNK...",
-    "......KPPPGGggggggggggGGNNNNK...",
-    "......KPPPGGggggggggggGGnnnnK...",
-    "......KPPYYYGGGGGGGGGGYYYNNNK...",
-    "......KPPYYYGGGGGGGGGGYYYNNNK...",
-    "......KPPYYYVVVVVVVVVVYYYnnnK...",
-    "......KnnnnnnnnnnnnnnnnnnnnNK...",
-    "......KnnnnnnnnnnnnnnnnnnnnK....",
-    "......KnnnnnnnnnnnnnnnnnnnnK....",
-    ".......KKKKKKKKKKKKKKKKKKKK.....",
-    "................................",
-    "................................"],
-  gauntlet:[ /* ガントレット */
-    "................................",
-    "................................",
-    "................................",
-    "................................",
-    "........KKK..KK..KKK..KK........",
-    ".......KSSSKKSSKKSSSKKSSK.......",
-    ".......KwDSdSwDSdwDSdSDSSK......",
-    "......KSwwSdwwSSdwwSdwwSSK......",
-    "......KSwwSdwwwSdwwSdwwwSSK.....",
-    "......KSwwSdwwSSdwwSdwwSSSK.....",
-    "......KSwwSdSwSSdwwSdSwSSSK.....",
-    ".....KwwwSSdSSSSdSSSdSSDDDDK....",
-    ".....KwwwGSdSSSSGSSSdSGDDDDK....",
-    ".....KwwGYGdSSSGYGSSdGYGDDDSK...",
-    ".....KwwwGSdSSSSGSSSdSGDDDDSSK..",
-    ".....KdddddddddddddddddddddSSK..",
-    ".....KwwwSSSSSSSSSSSSSSDDDDSSK..",
-    ".....KwwwGSSSSSSGSSSSSGDDDDSSK..",
-    ".....KwwGYGSSSSGYGSSSGYGDDDSSK..",
-    ".....KwwwGSSSSSSGSSSSSGDDDDSK...",
-    ".....KGGGGGGGGGGGGGGGGGGGGGK....",
-    ".....KgggggggggggggggggggggK....",
-    ".....KgSSSSDDDDDDDDDDDDDDggK....",
-    "......KSSSSDDDDDDDDDDDDDDDK.....",
-    "......KSSSSDDDDDDDDDDDDDDDK.....",
-    "......KSddddddddPddddddddDK.....",
-    ".....KSSdddddddWPPdddddddDDK....",
-    ".....KSSSSDDDDDPPPDDDDDDDDDK....",
-    ".....KSSSSDDDDDPPPDDDDDDDDDK....",
-    "......KKKKKKKKKKKKKKKKKKKKK.....",
-    "................................",
-    "................................"],
-  feather:[ /* 羽(紫) */
-    "................................",
-    "................................",
-    "..........................KK....",
-    "...................KK....KNNK...",
-    "..................KVVKK..KWNK...",
-    ".................K.KKVVKKWNK....",
-    "................KVKKLpVVWWK.....",
-    "...............KKVVpppPWWVK.....",
-    ".............KKLLppVPPWWVK......",
-    "............KLVVpppPVNWPLK......",
-    "...........KLLpVVPPPVWVpK.......",
-    "..........KLppppPVPVWNppK.......",
-    ".........KLpVVpPPPVWWPpLK.......",
-    "........KLLppVVPPVWWPppK........",
-    "........KLpppPPVVWWPppLK........",
-    ".......KLpVVPPPVNWPPpLK.........",
-    ".......KLppVVPVNWVPppLK.........",
-    "......KVpppPVVVWNPppLK..........",
-    "......KLVpPPPVWNPppLK...........",
-    ".....KKLpVVPVWWPppLK............",
-    "....KVKppPVVWWPpppK.............",
-    "....KVVppPVWWVppLK..............",
-    ".....KLVVPNWPppLK...............",
-    ".....KLpVVWPppLK................",
-    ".....KpPVWNppKK.................",
-    ".....KpPWWpLK...................",
-    ".....KpWWLKK....................",
-    ".....KWWKK......................",
-    "....KNWK........................",
-    "...KNWK.........................",
-    "...KNNK.........................",
-    "....KK.........................."],
-  bandage:[ /* 包帯(ロールと端布) */
-    "................................",
-    "................................",
-    "................................",
-    "..........KKKKKKKK..............",
-    "........KKWNNmmmNNKKK...........",
-    ".......KWWWmmmmmmmmNnK..........",
-    "......KWWWmmmWWWmmmnnnK.........",
-    ".....KWWWmmWWWWWWWmmnnnK........",
-    "....KWWWmWWWWmmmWWWWmnnnK.......",
-    "....KWWmWWWmmmmmmmWWWmnnK.......",
-    "...KWWmmWWmmmWWWmmmWWmnnnK......",
-    "...KWWmWWmmWWWWWWWmmWWmnnK......",
-    "...KWWmWWmmWWWNWWWmmWWmnnK......",
-    "...KWmWWmmWWNNNNNWWmmWWmnnK.....",
-    "..KWWmWWmmWWNbmmNWWmmWWmnnK.....",
-    "..KWWmWWmmWWNmmmNWWmmWWmnnK.....",
-    "..KWWmWWmmWWNmmmNWWmmWWmnnK.....",
-    "...KWmWWmmWWNNNNNWWmmWWmnnK.....",
-    "...KWWmWWmmWWWNWWWmmWWmnnK......",
-    "...KWWmWWmmWWWWWWWmmWWmnnK......",
-    "...KWWmmWWmmmWWWmmmWWmnnnK......",
-    "....KKmmWWWmmmmmmmWWWmnnK.......",
-    ".....KNmmWWWWmmmWWWWmnnnKKK.....",
-    "......KmmmmWWWWWWWmmnnnWWWWKKK..",
-    ".......KNmmmmWWWmmmnnnWWnRRWWWK.",
-    "........KnnnnmmmnnnnnnNNRRRRnWK.",
-    "........KnnnnnnnnnnnNnNNRRRRnNK.",
-    ".........KKKnnnnnKKKKnNNnRRNnNK.",
-    "............KKKKK....KKKnKNNnNK.",
-    "........................K.KKnK..",
-    "............................K...",
-    "................................"],
-  };
+  /* 武器・パッシブのアイコン(96x96)。手描きの別絵にはせず、攻撃
+     スプライト(ATK)が焼き上がった後に buildWeaponIcons が実際の
+     攻撃グラフィックそのものを縮小・合成して作る。進化後は *_evo の
+     専用アイコンを使う(所持表示・選択・デバッグ共通) */
   const ICONS={};
-  Object.keys(ICON_ROWS).forEach(k=>{ICONS[k]=makeSprite(ICON_ROWS[k],ICON_PAL)});
   ICONS.heart=SPR.heart;ICONS.coin=SPR.coin;
   const _iconSrc={};
   iconSrc=function(key){
@@ -2649,12 +2152,22 @@ let iconSrc,iconHTML; /* スプライト初期化の中で定義し、外から�
     if(!_iconSrc[key])_iconSrc[key]=ICONS[key].toDataURL();
     return _iconSrc[key];
   };
+  /* 合成済みアイコンを差し替える(龍の画像読み込み後など)。
+     既に表示中の同じアイコンもその場で差し替える */
+  setIconCanvas=function(key,canvas){
+    ICONS[key]=canvas;delete _iconSrc[key];
+    const src=iconSrc(key);
+    document.querySelectorAll('img[data-ic="'+key+'"]')
+      .forEach(img=>{img.src=src});
+  };
   /* def(武器/パッシブ)のアイコンHTML。進化時は *_evo の専用アイコンを優先し、
-     ドット絵が無ければ1文字表示に落とす */
+     絵が無ければ1文字表示に落とす */
   iconHTML=function(def,evo){
     const key=def?(((evo||def.evo)&&ICONS[def.iconKey+"_evo"])?def.iconKey+"_evo":def.iconKey):"";
     const src=key?iconSrc(key):"";
-    return src?'<img alt="" src="'+src+'">':esc(def?def.icon:"");
+    return src?'<img alt="" data-ic="'+key+'"'
+      +(key==="heart"||key==="coin"?"":' class="atkIcon"')
+      +' src="'+src+'">':esc(def?def.icon:"");
   };
   SPR.tree=makeSprite([
     ".......GG.......",
@@ -4635,6 +4148,7 @@ const ATK={};
        ここで全部焼く。以後ゲーム中は貼るだけ */
     ATK.dragonFrames=bakeDragonFrames(dragonImg,glow,pad/baseW,glow.height/baseH);
     ATK.dragonImg=dragonImg;
+    if(buildDragonIcon)buildDragonIcon(dragonImg);
   };
   dragonImg.src=DRAGON_IMG;
   /* アンク: 本体の形にぼんやり追従する光。ぼかし幅を大きく取って
@@ -4876,6 +4390,310 @@ const ATK={};
     ankhEvo:radialGlow([[0,"#ffffff",1],[0.18,"#fff2b8",0.9],[0.38,"#f2c14e",0.55],[0.58,"#9b5de5",0.52],[0.82,"#6a3fb8",0.34],[1,"#4a2a8a",0]]), /* 金の芯からすぐ紫へ広がる閃光 */
     ult:radialGlow([[0,"#ffffff",1],[0.2,"#fff7d6",0.92],[0.5,"#ffd23d",0.45],[0.8,"#8a4dff",0.24],[1,"#46247f",0]]),
   };
+})();
+
+/* ===== 武器・パッシブのアイコン合成 =====
+   攻撃グラフィックと乖離しないよう、手描きの別絵は作らず、実際の
+   攻撃スプライト(ATK.slash / flame / skull / fist / ankh / bladeFrames
+   など)と描画側の発光・オーラ・尾をそのまま縮小して96x96に合成する。
+   パッシブも対応する武器の絵・色を使う(剣=銀の斬撃弧、魔導書=赤黒い
+   炎、ガントレット=薄いオレンジの拳の色、羽=紫の羽スプライト、
+   包帯=大剣の銀+深い青)。龍の頭部だけ画像の読み込み後に合成する */
+(function buildWeaponIcons(){
+  const S=96;
+  const mk=()=>{const c=document.createElement("canvas");
+    c.width=c.height=S;return[c,c.getContext("2d")]};
+  const smooth=x=>{x.imageSmoothingEnabled=true;
+    x.imageSmoothingQuality="high"};
+  const crisp=x=>{x.imageSmoothingEnabled=false};
+  const put=(x,spr,cx,cy,w,h)=>x.drawImage(spr,cx-w/2,cy-h/2,w,h);
+  const lighter=(x,a)=>{x.globalCompositeOperation="lighter";
+    x.globalAlpha=a};
+  const normal=x=>{x.globalCompositeOperation="source-over";
+    x.globalAlpha=1};
+  const dots=(x,list)=>{ /* 火の粉・粒: [x,y,大きさ,色] */
+    for(const d of list){x.fillStyle=d[3];
+      x.fillRect(d[0],d[1],d[2],d[2])}};
+  const poly=(x,pts,fill,stroke,lw)=>{
+    x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1])
+      :x.moveTo(p[0],p[1]));x.closePath();
+    if(fill){x.fillStyle=fill;x.fill()}
+    if(stroke){x.strokeStyle=stroke;x.lineWidth=lw||2;
+      x.lineJoin="round";x.stroke()}};
+  const rr=(x,a,b,w,h,r,fill,stroke,lw)=>{
+    x.beginPath();x.roundRect(a,b,w,h,r);
+    if(fill){x.fillStyle=fill;x.fill()}
+    if(stroke){x.strokeStyle=stroke;x.lineWidth=lw||2;x.stroke()}};
+  const ell=(x,cx,cy,rx,ry,fill,stroke,lw)=>{
+    x.beginPath();x.ellipse(cx,cy,rx,ry,0,0,TAU);
+    if(fill){x.fillStyle=fill;x.fill()}
+    if(stroke){x.strokeStyle=stroke;x.lineWidth=lw||2;x.stroke()}};
+
+  /* --- 斬撃: 銀の深いスウッシュ弧そのもの(全体が現れたフレーム) --- */
+  {
+    const[c,x]=mk();smooth(x);
+    x.save();x.translate(48,50);x.rotate(-0.10);
+    x.drawImage(ATK.slash[15],-50,-49,100,98);x.restore();
+    setIconCanvas("slash",c);
+  }
+  /* --- 斬撃進化: 金の巨大弧+薄い七色の細い光(ランダムな角度) --- */
+  {
+    const[c,x]=mk();smooth(x);
+    const streaks=[[24,22,-0.55,46],[70,16,0.35,40],[84,44,-1.05,36],
+      [16,66,0.85,38],[58,84,-0.18,44],[34,40,1.35,30]];
+    lighter(x,0.95);
+    streaks.forEach((s,i)=>{x.save();x.translate(s[0],s[1]);
+      x.rotate(s[2]);x.drawImage(ATK.slashRainbowStreaks[i%7],
+        -s[3]/2,-s[3]*48/256/2,s[3],s[3]*48/256);x.restore()});
+    normal(x);smooth(x);
+    put(x,ATK.slashEvo[15],48,50,96,94);
+    lighter(x,0.55);
+    [[66,30,-0.8,34],[28,78,0.5,32]].forEach((s,i)=>{
+      x.save();x.translate(s[0],s[1]);x.rotate(s[2]);
+      x.drawImage(ATK.slashRainbowStreaks[(i+3)%7],
+        -s[3]/2,-s[3]*48/256/2,s[3],s[3]*48/256);x.restore()});
+    normal(x);
+    setIconCanvas("slash_evo",c);
+  }
+  /* --- 黒魔術: 細く小さい赤黒い炎そのもの --- */
+  {
+    const[c,x]=mk();smooth(x);
+    lighter(x,0.5);put(x,ATK.haloDarkRed,52,48,76,76);normal(x);
+    smooth(x);put(x,ATK.flame[1],50,48,88,37);
+    dots(x,[[8,40,2,"#a31621"],[5,52,2,"#57101f"],[13,60,2,"#e23b4e"],
+      [86,34,2,"#ff7a4d"],[90,58,2,"#a31621"]]);
+    setIconCanvas("dark",c);
+  }
+  /* --- 黒魔術進化: 赤黒いオーラを纏った黒いドクロそのもの --- */
+  {
+    const[c,x]=mk();smooth(x);
+    lighter(x,0.9);put(x,ATK.haloDarkRed,50,48,118,118);
+    /* 進行方向の後ろへ伸びる炎の舌(描画側と同じ3層の色) */
+    for(let i=-2;i<=2;i++){
+      const by=48+i*13,len=44-Math.abs(i)*6,bw=11-Math.abs(i)*1.8;
+      for(const layer of[[1,"rgba(87,16,31,0.55)"],
+          [0.62,"rgba(163,22,33,0.50)"],[0.34,"rgba(255,90,60,0.38)"]]){
+        const lw=len*layer[0],ww=bw*layer[0];
+        x.fillStyle=layer[1];x.beginPath();
+        x.moveTo(46,by-ww);
+        x.quadraticCurveTo(46-lw*0.55,by-ww*0.75,46-lw,by+(i%2?3:-3));
+        x.quadraticCurveTo(46-lw*0.55,by+ww*0.75,46,by+ww);
+        x.closePath();x.fill();
+      }
+    }
+    normal(x);crisp(x);
+    put(x,ATK.skull[2],54,48,80,76); /* 正面・口を開けた位相 */
+    setIconCanvas("dark_evo",c);
+  }
+  /* --- 拳: 薄いオレンジの細い拳+火の粉+ティアドロップの光 --- */
+  {
+    const[c,x]=mk();
+    const cx=59,cy=50,wdt=66,gb=ATK.fistGlowBox;
+    const drawGlow=a=>{lighter(x,a);smooth(x);
+      x.drawImage(ATK.fistGlow[2],cx+gb.x0*wdt,cy+gb.y0*wdt,
+        gb.w*wdt,gb.h*wdt);normal(x)};
+    drawGlow(0.95);
+    crisp(x);x.globalAlpha=0.88;
+    put(x,ATK.fist[0],cx,cy,wdt,wdt*34/46);x.globalAlpha=1;
+    drawGlow(0.22);
+    dots(x,[[16,30,3,"#ffb03d"],[10,44,2,"#f2761a"],[20,64,3,"#ffb03d"],
+      [30,22,2,"#fff3c4"],[84,26,2,"#ffb03d"],[88,68,3,"#f2761a"],
+      [76,78,2,"#fff3c4"],[6,58,2,"#ffb03d"]]);
+    setIconCanvas("fist",c);
+  }
+  /* --- 拳進化: 金の龍の頭部そのもの(画像の読み込み後に合成) --- */
+  buildDragonIcon=function(img){
+    const[c,x]=mk();smooth(x);
+    lighter(x,0.75);put(x,ATK.haloGold,54,48,104,104);normal(x);
+    smooth(x);
+    /* 頭部とたてがみ・首の付け根を切り取る */
+    x.drawImage(img,img.width*0.792,0,img.width*0.208,img.height,
+      3,7,92,92*img.height/(img.width*0.208));
+    lighter(x,0.8);
+    [[16,16,15],[84,80,13],[10,74,11],[88,14,10]].forEach((o,i)=>
+      put(x,ATK.dragonRainbowOrbs[i%7],o[0],o[1],o[2],o[2]));
+    normal(x);
+    setIconCanvas("fist_evo",c);
+  };
+  if(ATK.dragonImg)buildDragonIcon(ATK.dragonImg);
+  /* --- アンク: 金+紫宝石の本体そのもの(揺れで側面が見える形) --- */
+  const ankhIcon=(evo)=>{
+    const[c,x]=mk();
+    const spr=evo?ATK.ankhEvo[1]:ATK.ankh[1];
+    const side=evo?ATK.ankhEvoSide:ATK.ankhSide;
+    const shade=evo?ATK.ankhEvoShade:ATK.ankhShade;
+    const sz=evo?66:60,sh=sz*spr.height/spr.width;
+    const cx=50,cy=48;
+    if(evo){ /* 紫の尾: 周回の後ろへ引く光を左下へ弧状に */
+      smooth(x);
+      for(let k=14;k>=1;k--){
+        const u=k/14,a=1.85+1.55*u;
+        const tx=cx+Math.cos(a)*43,ty=cy+Math.sin(a)*41;
+        const ts=38-26*u;
+        lighter(x,0.52*Math.pow(1-u,1.1));
+        put(x,ATK.haloViolet,tx,ty,ts,ts);
+        lighter(x,0.30*Math.pow(1-u,1.4));
+        put(x,ATK.haloGold,tx,ty,ts*0.6,ts*0.6);
+      }
+      normal(x);
+    }
+    smooth(x);
+    lighter(x,0.44);put(x,ATK.haloViolet,cx,cy,112,112);
+    lighter(x,0.55);put(x,ATK.haloGold,cx,cy,80,80);
+    const glowV=evo?ATK.ankhEvoGlowViolet:ATK.ankhGlowViolet;
+    const glowO=evo?ATK.ankhEvoGlowOuter:ATK.ankhGlowOuter;
+    const glowI=evo?ATK.ankhEvoGlowInner:ATK.ankhGlowInner;
+    lighter(x,0.50);put(x,glowV[1],cx,cy,104,116);
+    lighter(x,0.60);put(x,glowO[1],cx,cy,104,116);
+    lighter(x,0.55);put(x,glowI[1],cx,cy,104,116);
+    normal(x);
+    /* 本体: 少し傾け、横幅を縮めて側面(厚み)と陰影を見せる */
+    x.save();x.translate(cx,cy);x.rotate(-0.13);crisp(x);
+    const faceW=sz*0.88;
+    for(let k=6;k>=1;k--)
+      x.drawImage(side,-faceW/2-5*k/6,-sh/2+1.6*k/6,faceW,sh);
+    x.drawImage(spr,-faceW/2,-sh/2,faceW,sh);
+    x.globalAlpha=0.5;x.drawImage(shade,-faceW/2,-sh/2,faceW,sh);
+    x.globalAlpha=1;x.restore();
+    return c;
+  };
+  setIconCanvas("ankh",ankhIcon(false));
+  setIconCanvas("ankh_evo",ankhIcon(true));
+  /* --- 大剣: 銀+深い青のドットの棒状の光が回る形 --- */
+  const bladeIcon=(evo)=>{
+    const[c,x]=mk();
+    const frames=evo?ATK.bladeEvoFrames:ATK.bladeFrames;
+    const meta=ATK.bladeSwing,fr=15,s=0.235;
+    const drawRod=(rot,alpha)=>{
+      x.save();x.translate(15,84);x.rotate(rot);
+      /* 棒の周りだけを切り取る: 霧散の尾の遠い点まで入れると
+         扇形に見えて棒状の光と乖離するため、棒に近い点だけ残す */
+      x.beginPath();x.rect(-8,-17,104,34);x.clip();
+      x.globalAlpha=alpha;
+      if(evo&&ATK.bladeEvoGlow){
+        lighter(x,0.65*alpha);smooth(x);
+        const glow=ATK.bladeEvoGlow[fr-(fr&1)];
+        x.drawImage(glow,-(meta.ax+BLADE_GLOW_PAD)*s,
+          -(meta.ay+BLADE_GLOW_PAD)*s,glow.width*s,glow.height*s);
+        normal(x);x.globalAlpha=alpha;
+      }
+      crisp(x);
+      x.drawImage(frames[fr],-meta.ax*s,-meta.ay*s,
+        frames[fr].width*s,frames[fr].height*s);
+      lighter(x,0.55*alpha); /* ドットを濃くして棒の芯を通す */
+      x.drawImage(frames[fr],-meta.ax*s,-meta.ay*s,
+        frames[fr].width*s,frames[fr].height*s);
+      normal(x);
+      x.restore();x.globalAlpha=1;
+    };
+    drawRod(-1.30,0.22); /* 回転の後ろに残る残像の棒 */
+    drawRod(-0.82,1);
+    return c;
+  };
+  setIconCanvas("greatsword",bladeIcon(false));
+  setIconCanvas("greatsword_evo",bladeIcon(true));
+
+  /* ===== パッシブ: 対応する武器・キャラの要素と色に合わせる ===== */
+  /* --- 剣(斬撃対応): 銀の剣+背後の銀のスウッシュ弧 --- */
+  {
+    const[c,x]=mk();smooth(x);
+    x.globalAlpha=0.55;put(x,ATK.slash[15],48,52,94,92);
+    x.globalAlpha=1;
+    const grad=x.createLinearGradient(30,66,76,12);
+    grad.addColorStop(0,"#8494ab");grad.addColorStop(0.45,"#eef3fa");
+    grad.addColorStop(0.62,"#ffffff");grad.addColorStop(1,"#c3cfdf");
+    poly(x,[[76,10],[70,26],[42,54],[34,46],[58,20]],grad,"#39465c",2.5);
+    x.strokeStyle="#8494ab";x.lineWidth=2;x.beginPath();
+    x.moveTo(40,48);x.lineTo(66,20);x.stroke();
+    poly(x,[[28,42],[48,62],[42,68],[22,48]],"#e8c15a","#7a520a",2.5);
+    poly(x,[[34,56],[42,64],[28,78],[20,70]],"#7a4a28","#4a2c12",2.5);
+    ell(x,19,79,7,7,"#f5c542","#7a520a",2.5);
+    ell(x,19,79,3,3,"#2456d8");
+    setIconCanvas("sword",c);
+  }
+  /* --- 魔導書(黒魔術対応): 黒い表紙+赤黒い炎の紋章 --- */
+  {
+    const[c,x]=mk();
+    rr(x,32,12,46,74,4,"#f0e2c8","#8a764e",2.5); /* ページの小口 */
+    const grad=x.createLinearGradient(22,10,72,86);
+    grad.addColorStop(0,"#382433");grad.addColorStop(0.5,"#1b121c");
+    grad.addColorStop(1,"#0d0810");
+    rr(x,20,10,52,76,4,grad,"#050308",3);
+    rr(x,20,10,9,76,4,"#120a18");
+    x.fillStyle="#8f2a44";
+    [24,46,68].forEach(y=>x.fillRect(20,y,9,4));
+    x.strokeStyle="#8f2a44";x.lineWidth=2;
+    x.strokeRect(35,17,31,62);
+    x.fillStyle="#c9973f";
+    [[35,17],[66,17],[35,79],[66,79]].forEach(p=>{
+      x.beginPath();x.arc(p[0],p[1],2.6,0,TAU);x.fill()});
+    smooth(x);lighter(x,0.9);put(x,ATK.haloDarkRed,50,42,66,66);
+    normal(x);smooth(x);
+    /* 紋章の炎は先端を上へ向ける */
+    x.save();x.translate(50,42);x.rotate(-Math.PI/2);
+    x.drawImage(ATK.flame[1],-26,-11,52,22);
+    lighter(x,0.5);x.drawImage(ATK.flame[1],-26,-11,52,22);
+    x.restore();normal(x);
+    poly(x,[[50,60],[55,66],[50,72],[45,66]],"#e23b4e","#57101f",2);
+    setIconCanvas("grimoire",c);
+  }
+  /* --- ガントレット(拳対応): 薄いオレンジの拳の色の籠手+火の粉 --- */
+  {
+    const[c,x]=mk();
+    const ORANGE="#ffd0a0",ORANGE_L="#fff3e0",ORANGE_D="#f2a65a",
+      LINE="#b85c1e",OUT="#7a3a12";
+    poly(x,[[30,70],[66,70],[70,88],[26,88]],ORANGE_D,OUT,3);
+    x.fillStyle=ORANGE;x.fillRect(29,74,38,4);
+    const grad=x.createLinearGradient(24,20,72,74);
+    grad.addColorStop(0,ORANGE_L);grad.addColorStop(0.45,ORANGE);
+    grad.addColorStop(1,ORANGE_D);
+    rr(x,24,24,48,50,15,grad,OUT,3);
+    [33,45,57,68].forEach((kx,i)=>
+      ell(x,kx-4,27,6.5,7,i<2?ORANGE_L:ORANGE,OUT,2.5));
+    x.strokeStyle=LINE;x.lineWidth=2.4;
+    [38,50,61].forEach(lx=>{x.beginPath();
+      x.moveTo(lx,32);x.lineTo(lx,52);x.stroke()});
+    x.beginPath();x.moveTo(27,54);x.lineTo(69,54);x.stroke();
+    ell(x,70,58,8,12,ORANGE_D,OUT,2.5); /* 親指 */
+    ell(x,38,38,9,5,"rgba(255,243,224,0.85)");
+    [36,48,60].forEach(rx=>ell(x,rx,81,2.6,2.6,"#f5c542",OUT,1.5));
+    dots(x,[[12,26,3,"#ffb03d"],[84,30,2,"#f2761a"],[14,62,2,"#ffb03d"],
+      [86,66,3,"#ffb03d"],[78,12,2,"#fff3c4"]]);
+    setIconCanvas("gauntlet",c);
+  }
+  /* --- 羽(アンク対応): 紫の羽スプライトそのもの+金の粒 --- */
+  {
+    const[c,x]=mk();smooth(x);
+    lighter(x,0.42);put(x,ATK.haloViolet,48,48,96,96);
+    lighter(x,0.35);put(x,ATK.haloGold,48,52,64,64);normal(x);
+    x.save();x.translate(48,48);x.rotate(0.16);crisp(x);
+    x.drawImage(ATK.feathers[1],-27,-42,54,84);x.restore();
+    dots(x,[[16,20,3,"#f5c542"],[80,26,2,"#ffe9a3"],
+      [78,74,3,"#f5c542"],[18,78,2,"#ffe9a3"]]);
+    setIconCanvas("feather",c);
+  }
+  /* --- 包帯(大剣対応): 白い包帯+銀と深い青の差し色 --- */
+  {
+    const[c,x]=mk();
+    poly(x,[[46,56],[90,64],[88,84],[44,76]],"#f7f2e2","#a98f5f",2.5);
+    x.strokeStyle="#2a52e8";x.lineWidth=3;x.beginPath();
+    x.moveTo(47,60);x.lineTo(89,68);x.stroke();
+    x.strokeStyle="#9db8d8";x.lineWidth=2;x.beginPath();
+    x.moveTo(46,72);x.lineTo(88,80);x.stroke();
+    x.fillStyle="#2a52e8"; /* 青い十字 */
+    x.fillRect(71,67,5,14);x.fillRect(66.5,71.5,14,5);
+    const grad=x.createRadialGradient(30,36,4,38,48,30);
+    grad.addColorStop(0,"#ffffff");grad.addColorStop(0.6,"#f0e2c8");
+    grad.addColorStop(1,"#cbb287");
+    ell(x,38,48,27,27,grad,"#a98f5f",3);
+    x.strokeStyle="#cbb287";x.lineWidth=2.5;
+    [20,13.5,7].forEach(r=>{x.beginPath();
+      x.ellipse(38,48,r,r,0,0.4,TAU-0.6);x.stroke()});
+    ell(x,38,48,3.4,3.4,"#a98f5f");
+    dots(x,[[80,26,3,"#3d6fff"],[88,40,2,"#d7e6f5"],
+      [70,14,2,"#ffffff"],[16,14,2,"#9db8d8"]]);
+    setIconCanvas("bandage",c);
+  }
 })();
 
 /* ---- 弾スプライト(64x64の細かいドット) ---- */
