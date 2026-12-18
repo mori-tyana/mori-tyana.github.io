@@ -617,6 +617,8 @@ input,select,textarea{font-family:inherit}
   #banner{transition:none}
 }
 img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto}
+.coinImg{width:1.12em;height:1.12em;vertical-align:-0.2em;image-rendering:auto}
+#coinBar .coinImg{width:20px;height:20px;vertical-align:-4px}
 </style>
 </head>
 <body>
@@ -626,7 +628,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto}
     <div id="titleHead">
       <h1 id="gameTitle">ローグライクシューティング</h1>
       <div id="gameSub">道中5分 → ボス戦 ／ 武器を育てて生き延びろ</div>
-      <div id="coinBar"><span>🪙 <span id="coinCount">0</span></span><span id="clearCount"></span></div>
+      <div id="coinBar"><span><img class="coinImg" data-ic="coin" alt=""> <span id="coinCount">0</span></span><span id="clearCount"></span></div>
     </div>
     <div id="tabBar">
       <button class="tabBtn on" data-tab="play">あそぶ</button>
@@ -1852,7 +1854,7 @@ const ENEMY_SPRITE_DATA=[
 ].map((pair,i)=>({id:pair[0],name:pair[1],
   src:ENEMY_IMG[i]}));
 const SPR={};
-let iconSrc,iconHTML,setIconCanvas,buildDragonIcon; /* スプライト初期化の中で定義し、外から使う */
+let iconSrc,iconHTML,setIconCanvas,buildDragonIcon,coinImg; /* スプライト初期化の中で定義し、外から使う */
 (function buildSprites(){
   /* ===== 自機(256x256): 金髪の騎士 =====
      金髪、額の緑の宝石のサーカレット、ベージュのマント、銀の鎧
@@ -2108,17 +2110,55 @@ let iconSrc,iconHTML,setIconCanvas,buildDragonIcon; /* スプライト初期化�
     ".WggggggggggggggW.",
     "..WWWWWWWWWWWWWW..",
   ],{W:"#7a4a22",g:"#e8c15a",Y:"#fff2b8"});
-  SPR.heart=makeSprite([
-    ".RRR...RRR.",
-    "RrrrR.RrrrR",
-    "RrRRRRRRRrR",
-    "RRRRRRRRRRR",
-    ".RRRRRRRRR.",
-    "..RRRRRRR..",
-    "...RRRRR...",
-    "....RRR....",
-    ".....R.....",
-  ],{R:"#e23b4e",r:"#ff9db0"});
+  /* 回復ハート(64x64): 攻撃スプライトと同じ細かいドットで、
+     丸みのある立体感・光沢・白い十字の紋章まで描き込む。
+     フィールド表示と選択UIのアイコンで同じ絵を使う */
+  SPR.heart=atkCanvas(64,64,P=>{
+    const RAMP=["#4a0a18","#7a1020","#a31621","#d81f3c","#e23b4e",
+      "#ff5a6e","#ff9db0","#ffffff"];
+    const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+    const pick=(t,x,y)=>RAMP[clamp(Math.round(
+      (t+(BAYER[(y&3)*4+(x&3)]/16-0.5)*0.09)*(RAMP.length-1)),
+      0,RAMP.length-1)];
+    const inHeart=(x,y)=>{
+      const lobe=cx=>Math.pow((x-cx)/12.5,2)+Math.pow((y-22)/11.5,2)<=1;
+      if(lobe(20.5)||lobe(43.5)){
+        /* 中央のくぼみ */
+        if(y<20&&Math.pow((x-32)/7.5,2)+Math.pow((y-13)/8,2)<=1)
+          return false;
+        return true;
+      }
+      if(y>=20&&y<=58){
+        const hw=22.5*Math.pow(Math.max(0,1-(y-20)/39),0.72);
+        return Math.abs(x-32)<=hw;
+      }
+      return false;
+    };
+    for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+      if(!inHeart(x,y))continue;
+      const dx=(x-32)/24,dy=(y-32)/26;
+      let t=0.58-dx*0.20-dy*0.16; /* 左上からの光 */
+      const edge=!inHeart(x-2,y)||!inHeart(x+2,y)
+        ||!inHeart(x,y-2)||!inHeart(x,y+2);
+      if(edge)t-=0.15; /* 縁の丸みの影 */
+      if(!inHeart(x-2,y-2))t+=0.20; /* 左上の縁の光 */
+      if(!inHeart(x+2,y+2)&&x>32)t+=0.17; /* 右下のリムライト */
+      /* 両方の山の光沢(左が大きく強い) */
+      t+=0.42*Math.exp(-(Math.pow((x-19)/6.5,2)+Math.pow((y-17)/4.5,2)));
+      t+=0.27*Math.exp(-(Math.pow((x-42)/4,2)+Math.pow((y-16)/3,2)));
+      t-=Math.max(0,y-42)*0.006; /* 下へ向かう影 */
+      if(y>48&&Math.abs(x-32)<6)t+=0.10; /* 先端の照り返し */
+      P.set(x,y,pick(t,x,y));
+    }
+    /* 白い十字の紋章(影を落として浮き彫りに) */
+    const cross=(ox,oy,c)=>{
+      P.rect(29.5+ox,29+oy,5,17,c);P.rect(24+ox,34.5+oy,16,5,c)};
+    cross(1,1.6,"#7a1020");cross(0,0,"#ffe9ee");
+    P.rect(30.5,30,2,15,"#ffffff");P.rect(25,35.5,14,2,"#ffffff");
+    P.set(16,14,"#ffffff");P.set(17,13,"#ffffff");
+    P.set(15,15,"#ffd7de");
+    P.sparkle(53,9,3,"#ffb8c8");P.sparkle(9,36,2,"#ff9db0");
+  },"#3d0f1c");
   SPR.magnet=makeSprite([
     ".RRR.....RRR.",
     "RrrrR...RrrrR",
@@ -2130,16 +2170,61 @@ let iconSrc,iconHTML,setIconCanvas,buildDragonIcon; /* スプライト初期化�
     "..WWRRRRRWW..",
     "....WWWWW....",
   ],{R:"#d81f3c",r:"#ff8fa0",W:"#e8ecff"});
-  SPR.coin=makeSprite([
-    "..YYYYYY..",
-    ".YyyyyyyY.",
-    "YyyYYYYyyY",
-    "YyY....Yyy",
-    "YyY....Yyy",
-    "YyyYYYYyyY",
-    ".YyyyyyyY.",
-    "..YYYYYY..",
-  ],{Y:"#e8c15a",y:"#fff2b8"});
+  /* コイン(64x64): 厚みのある金貨。面取りした縁・刻みの入った
+     側面・浮き彫りの星・斜めに流れる光沢まで細かいドットで描く。
+     フィールド表示とUI表示(所持数・選択・スキル)で同じ絵を使う */
+  SPR.coin=atkCanvas(64,64,P=>{
+    const RAMP=["#5e3f08","#8a5f10","#b07f18","#d9a83f","#f0cd6a",
+      "#ffe9a3","#fff8dc","#ffffff"];
+    const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+    const pick=(t,x,y)=>RAMP[clamp(Math.round(
+      (t+(BAYER[(y&3)*4+(x&3)]/16-0.5)*0.09)*(RAMP.length-1)),
+      0,RAMP.length-1)];
+    const cx=29.5,cy=28.5,rx=25,ry=23.5;
+    const face=(x,y)=>Math.pow((x-cx)/rx,2)+Math.pow((y-cy)/ry,2);
+    const side=(x,y)=>Math.pow((x-cx-4.5)/rx,2)
+      +Math.pow((y-cy-5)/ry,2);
+    for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+      const f=face(x,y),s=side(x,y);
+      if(f>1&&s>1)continue;
+      if(f>1){ /* 厚みの側面: 縦の刻み(リーディング) */
+        const ang=Math.atan2(y-cy-5,x-cx-4.5);
+        let t=0.30+0.10*Math.sin(ang*36)+(y>cy?0.04:-0.06);
+        P.set(x,y,pick(t,x,y));
+        continue;
+      }
+      const dx=(x-cx)/rx,dy=(y-cy)/ry,r=Math.sqrt(f);
+      const ang=Math.atan2(dy,dx);
+      let t=0.52-dx*0.22-dy*0.20; /* 左上からの光 */
+      if(r>0.84){ /* 盛り上がった縁と粒状の刻み */
+        t+=0.15;
+        const bead=Math.sin(ang*40);
+        if(bead>0.55)t+=0.10;else if(bead<-0.55)t-=0.08;
+      }
+      if(r>0.965)t-=0.22; /* 外周の溝 */
+      if(Math.abs(r-0.82)<0.025)t-=0.20; /* 内側の溝 */
+      if(r<0.80)t-=0.13; /* へこんだ面 */
+      /* 斜めに流れる光沢の帯と左上の照り */
+      t+=0.17*Math.exp(-Math.pow((x+y*0.55-30)/7,2));
+      t+=0.24*Math.exp(-(Math.pow((x-18)/6,2)+Math.pow((y-15)/4.5,2)));
+      P.set(x,y,pick(t,x,y));
+    }
+    /* 浮き彫りの星(影・本体・明るい面の3層) */
+    const star=(ox,oy,r,c)=>{
+      const pts=[];
+      for(let i=0;i<10;i++){
+        const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*0.46:r;
+        pts.push([cx+ox+Math.cos(a)*rr,cy+oy+Math.sin(a)*rr]);
+      }
+      P.poly(pts,c);
+    };
+    star(0.6,1.0,14.6,"#7a520a");
+    star(1.2,1.6,13.5,"#a8741a");
+    star(0,0,13.5,"#ffe9a3");
+    star(-0.8,-0.8,9.5,"#fff6d8");
+    P.ellipse(cx-3,cy-4,3.2,2.2,"#ffffff");
+    P.sparkle(49,9,3,"#fff2b8");
+  },"#4a3208");
   /* 武器・パッシブのアイコン(96x96)。手描きの別絵にはせず、攻撃
      スプライト(ATK)が焼き上がった後に buildWeaponIcons が実際の
      攻撃グラフィックそのものを縮小・合成して作る。進化後は *_evo の
@@ -2165,10 +2250,14 @@ let iconSrc,iconHTML,setIconCanvas,buildDragonIcon; /* スプライト初期化�
   iconHTML=function(def,evo){
     const key=def?(((evo||def.evo)&&ICONS[def.iconKey+"_evo"])?def.iconKey+"_evo":def.iconKey):"";
     const src=key?iconSrc(key):"";
-    return src?'<img alt="" data-ic="'+key+'"'
-      +(key==="heart"||key==="coin"?"":' class="atkIcon"')
+    return src?'<img alt="" data-ic="'+key+'" class="atkIcon"'
       +' src="'+src+'">':esc(def?def.icon:"");
   };
+  /* UIの文章中に出すコインも、フィールドと同じ絵を使う */
+  coinImg=()=>'<img class="coinImg" alt="" data-ic="coin" src="'
+    +iconSrc("coin")+'">';
+  document.querySelectorAll('img[data-ic="coin"]').forEach(img=>{
+    if(!img.getAttribute("src"))img.src=iconSrc("coin")});
   SPR.tree=makeSprite([
     ".......GG.......",
     ".....GGgGGG.....",
@@ -4414,21 +4503,12 @@ const ATK={};
   const dots=(x,list)=>{ /* 火の粉・粒: [x,y,大きさ,色] */
     for(const d of list){x.fillStyle=d[3];
       x.fillRect(d[0],d[1],d[2],d[2])}};
-  const poly=(x,pts,fill,stroke,lw)=>{
-    x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1])
-      :x.moveTo(p[0],p[1]));x.closePath();
-    if(fill){x.fillStyle=fill;x.fill()}
-    if(stroke){x.strokeStyle=stroke;x.lineWidth=lw||2;
-      x.lineJoin="round";x.stroke()}};
-  const rr=(x,a,b,w,h,r,fill,stroke,lw)=>{
-    x.beginPath();x.roundRect(a,b,w,h,r);
-    if(fill){x.fillStyle=fill;x.fill()}
-    if(stroke){x.strokeStyle=stroke;x.lineWidth=lw||2;x.stroke()}};
-  const ell=(x,cx,cy,rx,ry,fill,stroke,lw)=>{
-    x.beginPath();x.ellipse(cx,cy,rx,ry,0,0,TAU);
-    if(fill){x.fillStyle=fill;x.fill()}
-    if(stroke){x.strokeStyle=stroke;x.lineWidth=lw||2;x.stroke()}};
-
+  /* 画素単位の多段階陰影: 攻撃スプライトと同じく、色の段階に
+     ディザを混ぜて細かいドットの質感にする */
+  const ICON_BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+  const rampPick=(ramp,t,x,y)=>ramp[clamp(Math.round(
+    (t+(ICON_BAYER[(y&3)*4+(x&3)]/16-0.5)*0.09)*(ramp.length-1)),
+    0,ramp.length-1)];
   /* --- 斬撃: 銀の深いスウッシュ弧そのもの(全体が現れたフレーム) --- */
   {
     const[c,x]=mk();smooth(x);
@@ -4593,105 +4673,325 @@ const ATK={};
   setIconCanvas("greatsword",bladeIcon(false));
   setIconCanvas("greatsword_evo",bladeIcon(true));
 
-  /* ===== パッシブ: 対応する武器・キャラの要素と色に合わせる ===== */
-  /* --- 剣(斬撃対応): 銀の剣+背後の銀のスウッシュ弧 --- */
+  /* ===== パッシブ: 攻撃グラフィックと同じ細かいドットで描く =====
+     滑らかな図形やグラデーションは使わず、攻撃スプライトと同じ
+     画素単位の多段階の陰影+ディザ+濃い輪郭で、対応する武器の
+     色・要素(斬撃の銀の弧、黒魔術の炎、拳の薄いオレンジと
+     火の粉、アンクの紫の羽、大剣の銀と深い青のドット)を
+     そのまま取り入れる */
+  /* --- 剣(斬撃対応): 銀の剣+背後の銀のスウッシュ弧そのもの --- */
   {
+    const swordSpr=atkCanvas(96,96,P=>{
+      const SILVER_R=["#39465c","#55657c","#8494ab","#c3cfdf",
+        "#eef3fa","#ffffff"];
+      const GOLD_R=["#5e3f08","#8a5f10","#c98f1d","#e8c15a",
+        "#ffe9a3","#ffffff"];
+      const GRIP_R=["#2e1a0c","#4a2c12","#7a4a28","#a06a38","#c98f56"];
+      /* 軸: 切っ先(76,9)から鍔(40,55)を通り柄頭(22,78)へ。
+         s=軸方向の位置、d=軸からの横ずれ */
+      const ax=76,ay=9,ux=-0.616,uy=0.788,px=-uy,py=ux;
+      const pomX=ax+ux*88,pomY=ay+uy*88;
+      for(let y=0;y<96;y++)for(let x=0;x<96;x++){
+        const rx0=x-ax,ry0=y-ay;
+        const s=rx0*ux+ry0*uy,d=rx0*px+ry0*py;
+        const pomD=Math.hypot(x-pomX,y-pomY);
+        if(pomD<=7){ /* 柄頭: 金の球 */
+          P.set(x,y,rampPick(GOLD_R,
+            0.66-(x-pomX)*0.03-(y-pomY)*0.03-pomD*0.012,x,y));
+        }else if(s>=62&&s<=85&&Math.abs(d)<=4.6){ /* 柄: 巻き革 */
+          let t=0.52-Math.abs(d)*0.05;
+          if(Math.sin((s+d*1.4)*1.15)>0.35)t-=0.26; /* 巻きの溝 */
+          if(Math.sin((s+d*1.4)*1.15)<-0.75)t+=0.16;
+          P.set(x,y,rampPick(GRIP_R,t,x,y));
+        }else if(s>=54&&s<=66&&Math.abs(d)<=17.5
+            &&s-(54+Math.pow(Math.abs(d)/17.5,2)*4.5)>=0
+            &&s-(54+Math.pow(Math.abs(d)/17.5,2)*4.5)<=6.5){
+          /* 鍔: 両端が切っ先側へ反る金の棒 */
+          const gs=s-(54+Math.pow(Math.abs(d)/17.5,2)*4.5);
+          let t=0.68-gs*0.045-Math.abs(d)*0.004;
+          if(gs<1.4)t+=0.20; /* 上面の光 */
+          P.set(x,y,rampPick(GOLD_R,t,x,y));
+        }else if(s>=0&&s<=58){
+          /* 刀身: 切っ先へ細くなり、樋(中心の溝)と面の陰影 */
+          const hw=Math.min(6.2,0.8+s*0.62);
+          if(Math.abs(d)>hw)continue;
+          let t=0.55+(d/hw)*0.30; /* 左上の面が明るい */
+          if(Math.abs(d)<1.1&&s>6)t-=0.26; /* 樋 */
+          if(Math.abs(d)>hw-1.2)t+=d>0?0.26:-0.16; /* 刃の縁 */
+          t+=0.24*Math.exp(-Math.pow((s-20)/7,2)); /* 光の帯 */
+          if(s<7)t+=0.16; /* 切っ先の照り */
+          P.set(x,y,rampPick(SILVER_R,t,x,y));
+        }
+      }
+      /* 鍔の両端の玉と柄頭の青い宝石(騎士のブローチの青) */
+      [[ax+ux*58+px*16.5,ay+uy*58+py*16.5],
+       [ax+ux*58-px*16.5,ay+uy*58-py*16.5]].forEach(c=>{
+        P.ellipse(c[0],c[1],3.6,3.6,(x,y,nx,ny)=>
+          rampPick(GOLD_R,0.70-nx*0.24-ny*0.24,x,y));
+        P.set(c[0]-1,c[1]-1.4,"#ffffff");
+      });
+      const BLUE_R=["#122a6e","#2456d8","#3d6fff","#9db8ff"];
+      P.ellipse(pomX,pomY,3.4,3.4,(x,y,nx,ny)=>
+        rampPick(BLUE_R,0.72-nx*0.26-ny*0.26,x,y));
+      P.set(pomX-1.2,pomY-1.5,"#ffffff");
+    },"#232c3d");
     const[c,x]=mk();smooth(x);
-    x.globalAlpha=0.55;put(x,ATK.slash[15],48,52,94,92);
+    x.globalAlpha=0.50;put(x,ATK.slash[15],48,52,94,92);
     x.globalAlpha=1;
-    const grad=x.createLinearGradient(30,66,76,12);
-    grad.addColorStop(0,"#8494ab");grad.addColorStop(0.45,"#eef3fa");
-    grad.addColorStop(0.62,"#ffffff");grad.addColorStop(1,"#c3cfdf");
-    poly(x,[[76,10],[70,26],[42,54],[34,46],[58,20]],grad,"#39465c",2.5);
-    x.strokeStyle="#8494ab";x.lineWidth=2;x.beginPath();
-    x.moveTo(40,48);x.lineTo(66,20);x.stroke();
-    poly(x,[[28,42],[48,62],[42,68],[22,48]],"#e8c15a","#7a520a",2.5);
-    poly(x,[[34,56],[42,64],[28,78],[20,70]],"#7a4a28","#4a2c12",2.5);
-    ell(x,19,79,7,7,"#f5c542","#7a520a",2.5);
-    ell(x,19,79,3,3,"#2456d8");
+    lighter(x,0.30);put(x,ATK.haloGold,48,48,88,88);normal(x);
+    crisp(x);put(x,swordSpr,48,48,96,96);
+    dots(x,[[14,16,3,"#eef3fa"],[84,64,2,"#c3cfdf"],
+      [66,86,2,"#ffffff"],[8,52,2,"#8494ab"]]);
     setIconCanvas("sword",c);
   }
-  /* --- 魔導書(黒魔術対応): 黒い表紙+赤黒い炎の紋章 --- */
+  /* --- 魔導書(黒魔術対応): 黒い革表紙+赤黒い炎そのものの紋章 --- */
   {
+    const bookSpr=atkCanvas(96,96,P=>{
+      const LEATHER=["#0d0810","#1b121c","#2a1a2e","#382433",
+        "#4a2f45","#5e3d55"];
+      const PAGE=["#8a764e","#b8a071","#d9c69a","#f0e2c8","#fff8e6"];
+      const GOLD_R=["#5e3f08","#8a5f10","#c98f1d","#e8c15a",
+        "#ffe9a3","#ffffff"];
+      for(let y=0;y<96;y++)for(let x=0;x<96;x++){
+        const inCover=x>=20&&x<=72&&y>=10&&y<=82
+          &&!((x<24&&y<14&&(24-x)+(14-y)>5)
+            ||(x>68&&y<14&&(x-68)+(14-y)>5)
+            ||(x<24&&y>78&&(24-x)+(y-78)>5)
+            ||(x>68&&y>78&&(x-68)+(y-78)>5));
+        const inPages=x>=24&&x<=78&&y>=14&&y<=86;
+        if(inCover){
+          if(x<29){ /* 背表紙と隆起した帯 */
+            let t=0.34+(29-x)*0.012;
+            if([24,46,68].some(by=>Math.abs(y-by)<=3)){
+              t=0.52-Math.abs(y%22-2)*0.02;
+              P.set(x,y,rampPick(["#2a0d14","#57101f","#8f2a44",
+                "#c23a5a"],t,x,y));
+            }else P.set(x,y,rampPick(LEATHER,t,x,y));
+            continue;
+          }
+          /* 革の質感: 画素ごとの斑と左上からの光 */
+          let t=0.44+(72-x)*0.0032+(82-y)*0.0022
+            +(hash2(x,y)-0.5)*0.17;
+          if(x<=30||y<=11)t+=0.13; /* 面取りの光 */
+          if(x>=71||y>=81)t-=0.16; /* 面取りの影 */
+          /* 金と赤の二重の枠(浮き彫り) */
+          const fx0=34,fx1=66,fy0=17,fy1=75;
+          const onFrame=(Math.abs(x-fx0)<1.6||Math.abs(x-fx1)<1.6)
+              &&y>=fy0&&y<=fy1
+            ||(Math.abs(y-fy0)<1.6||Math.abs(y-fy1)<1.6)
+              &&x>=fx0&&x<=fx1;
+          const onFrame2=(Math.abs(x-fx0-3.4)<1.1
+              ||Math.abs(x-fx1+3.4)<1.1)&&y>=fy0+3&&y<=fy1-3
+            ||(Math.abs(y-fy0-3.4)<1.1||Math.abs(y-fy1+3.4)<1.1)
+              &&x>=fx0+3&&x<=fx1-3;
+          if(onFrame)P.set(x,y,rampPick(GOLD_R,
+            0.62-(x-50)*0.006-(y-46)*0.004,x,y));
+          else if(onFrame2)P.set(x,y,rampPick(
+            ["#2a0d14","#57101f","#8f2a44","#c23a5a"],0.55,x,y));
+          else P.set(x,y,rampPick(LEATHER,t,x,y));
+        }else if(inPages){ /* ページの小口: 紙の層の線 */
+          let t=0.66-(x-24)*0.004-(y-14)*0.003;
+          if(x>72&&Math.sin(y*2.3)>0.45)t-=0.24;
+          if(y>82&&Math.sin(x*2.3)>0.45)t-=0.24;
+          if(x>=77||y>=85)t-=0.18;
+          P.set(x,y,rampPick(PAGE,t,x,y));
+        }
+      }
+      /* 枠の四隅の金の鋲 */
+      [[34,17],[66,17],[34,75],[66,75]].forEach(c=>{
+        P.ellipse(c[0],c[1],2.7,2.7,(x,y,nx,ny)=>
+          rampPick(GOLD_R,0.72-nx*0.26-ny*0.26,x,y));
+        P.set(c[0]-0.9,c[1]-1.1,"#ffffff");
+      });
+      /* 留め金: 右辺中央の金の板 */
+      for(let y=42;y<=52;y++)for(let x=69;x<=78;x++){
+        let t=0.64-(x-69)*0.025-Math.abs(y-47)*0.02;
+        if(y===42||x===69)t+=0.18;
+        P.set(x,y,rampPick(GOLD_R,t,x,y));
+      }
+      P.ellipse(74,47,2.2,2.2,(x,y,nx,ny)=>rampPick(
+        ["#57101f","#a31621","#e23b4e","#ff9db0"],
+        0.68-nx*0.25-ny*0.25,x,y));
+      /* 炎の下の赤い宝石 */
+      P.poly([[50,62],[55.5,68],[50,74],[44.5,68]],"#57101f");
+      P.poly([[50,63.5],[54,68],[50,72.5],[46,68]],"#a31621");
+      P.poly([[50,63.5],[52.4,66.4],[50,68.6],[47.6,66.4]],"#e23b4e");
+      P.set(48.6,65.8,"#ffd7de");
+    },"#050308");
     const[c,x]=mk();
-    rr(x,32,12,46,74,4,"#f0e2c8","#8a764e",2.5); /* ページの小口 */
-    const grad=x.createLinearGradient(22,10,72,86);
-    grad.addColorStop(0,"#382433");grad.addColorStop(0.5,"#1b121c");
-    grad.addColorStop(1,"#0d0810");
-    rr(x,20,10,52,76,4,grad,"#050308",3);
-    rr(x,20,10,9,76,4,"#120a18");
-    x.fillStyle="#8f2a44";
-    [24,46,68].forEach(y=>x.fillRect(20,y,9,4));
-    x.strokeStyle="#8f2a44";x.lineWidth=2;
-    x.strokeRect(35,17,31,62);
-    x.fillStyle="#c9973f";
-    [[35,17],[66,17],[35,79],[66,79]].forEach(p=>{
-      x.beginPath();x.arc(p[0],p[1],2.6,0,TAU);x.fill()});
-    smooth(x);lighter(x,0.9);put(x,ATK.haloDarkRed,50,42,66,66);
+    smooth(x);lighter(x,0.85);put(x,ATK.haloDarkRed,50,40,72,72);
+    normal(x);crisp(x);put(x,bookSpr,48,48,96,96);
+    smooth(x);lighter(x,0.9);put(x,ATK.haloDarkRed,50,37,58,58);
     normal(x);smooth(x);
-    /* 紋章の炎は先端を上へ向ける */
-    x.save();x.translate(50,42);x.rotate(-Math.PI/2);
-    x.drawImage(ATK.flame[1],-26,-11,52,22);
-    lighter(x,0.5);x.drawImage(ATK.flame[1],-26,-11,52,22);
+    /* 紋章の炎は黒魔術の炎そのもの。先端を上へ向ける */
+    x.save();x.translate(50,37);x.rotate(-Math.PI/2);
+    x.drawImage(ATK.flame[1],-23,-10,46,20);
+    lighter(x,0.55);x.drawImage(ATK.flame[1],-23,-10,46,20);
     x.restore();normal(x);
-    poly(x,[[50,60],[55,66],[50,72],[45,66]],"#e23b4e","#57101f",2);
+    dots(x,[[12,30,2,"#a31621"],[8,52,3,"#57101f"],[86,24,2,"#ff7a4d"],
+      [88,66,2,"#a31621"],[16,82,2,"#e23b4e"]]);
     setIconCanvas("grimoire",c);
   }
-  /* --- ガントレット(拳対応): 薄いオレンジの拳の色の籠手+火の粉 --- */
+  /* --- ガントレット(拳対応): 薄いオレンジの板金籠手+速度線+火の粉 --- */
   {
+    const gauntSpr=atkCanvas(96,96,P=>{
+      const ARMOR=["#5e2a0c","#8a4514","#b85c1e","#f2a65a",
+        "#ffd0a0","#fff3e0"];
+      const GOLD_R=["#5e3f08","#8a5f10","#c98f1d","#e8c15a",
+        "#ffe9a3","#ffffff"];
+      const segDist=(x,y,ax,ay,bx,by)=>{
+        const dx=bx-ax,dy=by-ay;
+        const t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1),0,1);
+        return Math.hypot(x-(ax+dx*t),y-(ay+dy*t));
+      };
+      const fingerCx=[31,42.5,54,65.5];
+      for(let y=0;y<96;y++)for(let x=0;x<96;x++){
+        let region="";
+        let fCx=0;
+        for(const cx of fingerCx)
+          if(segDist(x,y,cx,28,cx,46)<=5.6){region="finger";fCx=cx}
+        if(!region&&segDist(x,y,69,50,80,67)<=7.2)region="thumb";
+        if(!region&&Math.pow((x-48)/27,2)+Math.pow((y-47)/25,2)<=1)
+          region="hand";
+        if(!region&&y>=66&&y<=90
+            &&Math.abs(x-48)<=20+(y-66)*0.38)region="cuff";
+        if(!region)continue;
+        let t=0.58-(x-48)*0.0055-(y-47)*0.0038;
+        if(region==="finger"){
+          /* 指の節: 横の溝と中心の稜、拳の節の並び */
+          t-=Math.abs(x-fCx)/5.6*0.20;
+          if(Math.abs(x-fCx)<1.2)t+=0.15;
+          if((y-20)%11<1.8&&y>24)t-=0.28;
+          if([36.75,48.25,59.75].some(gx=>Math.abs(x-gx)<1.1)&&y<54)t-=0.30; /* 指の境目 */
+          if(y<30)t+=0.13; /* 拳頭の板の照り */
+        }else if(region==="thumb"){
+          t-=0.06;
+          if(segDist(x,y,73,55,82,69)<1.6)t-=0.22; /* 関節の溝 */
+        }else if(region==="hand"){
+          /* 手の甲の板金の段(ラメ) */
+          if(Math.abs(y-55)<1.1||Math.abs(y-63)<1.1)t-=0.26;
+          if(Math.abs(y-53)<1.1||Math.abs(y-61)<1.1)t+=0.14;
+          t+=0.20*Math.exp(-(Math.pow((x-38)/9,2)
+            +Math.pow((y-36)/6,2))); /* 光沢 */
+        }else{ /* 袖口: 広がる板金の段 */
+          if(Math.abs(y-74)<1.1||Math.abs(y-82)<1.1)t-=0.26;
+          if(Math.abs(y-72)<1.1||Math.abs(y-80)<1.1)t+=0.14;
+          if(y>=89)t-=0.20;
+          t-=Math.abs(x-48)*0.0035;
+        }
+        P.set(x,y,rampPick(ARMOR,t,x,y));
+      }
+      /* 金の鋲: 拳頭と袖口 */
+      fingerCx.forEach(cx=>{
+        P.ellipse(cx,26,2.1,2.1,(x,y,nx,ny)=>
+          rampPick(GOLD_R,0.72-nx*0.26-ny*0.26,x,y));
+        P.set(cx-0.7,24.9,"#ffffff");
+      });
+      [32,42.5,53,63.5].forEach(cx=>{
+        P.ellipse(cx,86,2.3,2.3,(x,y,nx,ny)=>
+          rampPick(GOLD_R,0.72-nx*0.26-ny*0.26,x,y));
+        P.set(cx-0.8,84.9,"#ffffff");
+      });
+    },"#4a2408");
     const[c,x]=mk();
-    const ORANGE="#ffd0a0",ORANGE_L="#fff3e0",ORANGE_D="#f2a65a",
-      LINE="#b85c1e",OUT="#7a3a12";
-    poly(x,[[30,70],[66,70],[70,88],[26,88]],ORANGE_D,OUT,3);
-    x.fillStyle=ORANGE;x.fillRect(29,74,38,4);
-    const grad=x.createLinearGradient(24,20,72,74);
-    grad.addColorStop(0,ORANGE_L);grad.addColorStop(0.45,ORANGE);
-    grad.addColorStop(1,ORANGE_D);
-    rr(x,24,24,48,50,15,grad,OUT,3);
-    [33,45,57,68].forEach((kx,i)=>
-      ell(x,kx-4,27,6.5,7,i<2?ORANGE_L:ORANGE,OUT,2.5));
-    x.strokeStyle=LINE;x.lineWidth=2.4;
-    [38,50,61].forEach(lx=>{x.beginPath();
-      x.moveTo(lx,32);x.lineTo(lx,52);x.stroke()});
-    x.beginPath();x.moveTo(27,54);x.lineTo(69,54);x.stroke();
-    ell(x,70,58,8,12,ORANGE_D,OUT,2.5); /* 親指 */
-    ell(x,38,38,9,5,"rgba(255,243,224,0.85)");
-    [36,48,60].forEach(rx=>ell(x,rx,81,2.6,2.6,"#f5c542",OUT,1.5));
-    dots(x,[[12,26,3,"#ffb03d"],[84,30,2,"#f2761a"],[14,62,2,"#ffb03d"],
-      [86,66,3,"#ffb03d"],[78,12,2,"#fff3c4"]]);
+    smooth(x);lighter(x,0.40);put(x,ATK.haloGold,50,48,92,92);
+    normal(x);
+    /* 拳と同じ速度線(左側、端は丸く切れないよう短く) */
+    x.fillStyle="#fff3e0";
+    [[6,32,15],[3,45,18],[6,58,15]].forEach(l=>{
+      x.globalAlpha=0.85;x.fillRect(l[0],l[1],l[2],3);
+      x.globalAlpha=0.45;x.fillRect(l[0]+l[2],l[1]+0.5,4,2);
+    });
+    x.globalAlpha=1;crisp(x);put(x,gauntSpr,48,48,96,96);
+    dots(x,[[14,18,3,"#ffb03d"],[86,22,2,"#f2761a"],[10,76,2,"#ffb03d"],
+      [88,72,3,"#ffb03d"],[74,8,2,"#fff3c4"],[24,88,2,"#f2761a"]]);
     setIconCanvas("gauntlet",c);
   }
-  /* --- 羽(アンク対応): 紫の羽スプライトそのもの+金の粒 --- */
+  /* --- 羽(アンク対応): 紫の羽スプライトそのものを扇状に --- */
   {
     const[c,x]=mk();smooth(x);
     lighter(x,0.42);put(x,ATK.haloViolet,48,48,96,96);
     lighter(x,0.35);put(x,ATK.haloGold,48,52,64,64);normal(x);
-    x.save();x.translate(48,48);x.rotate(0.16);crisp(x);
-    x.drawImage(ATK.feathers[1],-27,-42,54,84);x.restore();
-    dots(x,[[16,20,3,"#f5c542"],[80,26,2,"#ffe9a3"],
-      [78,74,3,"#f5c542"],[18,78,2,"#ffe9a3"]]);
+    /* 左右の羽はアンク爆発で舞う羽と同じ絵 */
+    [[ATK.feathers[0],29,54,-0.52,42,66],
+     [ATK.feathers[2],67,54,0.52,42,66]].forEach(f=>{
+      x.save();x.translate(f[1],f[2]);x.rotate(f[3]);
+      x.globalAlpha=0.88;crisp(x);
+      x.drawImage(f[0],-f[4]/2,-f[5]/2,f[4],f[5]);
+      x.restore();x.globalAlpha=1;
+    });
+    x.save();x.translate(48,47);x.rotate(0.10);crisp(x);
+    x.drawImage(ATK.feathers[1],-28,-44,56,88);x.restore();
+    dots(x,[[14,16,3,"#f5c542"],[82,20,2,"#ffe9a3"],
+      [84,76,3,"#f5c542"],[12,80,2,"#ffe9a3"],[70,88,2,"#ffffff"]]);
     setIconCanvas("feather",c);
   }
-  /* --- 包帯(大剣対応): 白い包帯+銀と深い青の差し色 --- */
+  /* --- 包帯(大剣対応): 布の巻き+銀と深い青のドットの軌跡 --- */
   {
+    const bandSpr=atkCanvas(96,96,P=>{
+      const CLOTH=["#8a764e","#b8a071","#d9c69a","#f0e2c8",
+        "#fff8e6","#ffffff"];
+      const BLUE_R=["#122a6e","#2456d8","#3d6fff","#9db8ff",
+        "#ffffff"];
+      for(let y=0;y<96;y++)for(let x=0;x<96;x++){
+        const rollR=Math.hypot(x-34,y-42);
+        const sideR=Math.hypot(x-41,y-45);
+        const stripCy=68+Math.sin((x-40)/52*Math.PI)*3.5;
+        const stripHw=x>86?9.5-(x-86)*0.9:9.5;
+        const inStrip=x>=40&&x<=92&&Math.abs(y-stripCy)<=stripHw;
+        if(rollR<=26){
+          /* 巻いた包帯の正面: 渦巻きの層と布の陰影 */
+          const ang=Math.atan2(y-42,x-34);
+          let t=0.68-(x-34)*0.0075-(y-42)*0.0055;
+          const spiral=Math.sin(rollR*1.22-ang*2);
+          t+=spiral*0.085;
+          if(spiral<-0.82)t-=0.22; /* 層の溝 */
+          if(rollR>24.2)t-=0.16; /* 外周の影 */
+          if(rollR<3.6)t=0.24; /* 芯の穴 */
+          else if(rollR<5.4)t-=0.14;
+          t+=(hash2(x,y)-0.5)*0.05; /* 布の目 */
+          P.set(x,y,rampPick(CLOTH,t,x,y));
+        }else if(sideR<=27){
+          /* 巻きの厚み: 層の縞が見える側面 */
+          const ang=Math.atan2(y-45,x-41);
+          let t=0.50-(y-45)*0.006;
+          if(Math.sin(sideR*1.5-ang)>0.45)t-=0.16;
+          if(sideR>25.4)t-=0.14;
+          P.set(x,y,rampPick(CLOTH,t,x,y));
+        }else if(inStrip){
+          /* ほどけた帯: 波打つ布の折れと縁の影 */
+          let t=0.64-Math.abs(y-stripCy)/9.5*0.20
+            +0.11*Math.sin(x*0.55);
+          if(Math.abs(Math.abs(y-stripCy)-stripHw)<1.3)t-=0.20;
+          t+=(hash2(x,y)-0.5)*0.05;
+          /* 大剣の深い青の細い線 */
+          if(Math.abs(y-(stripCy-6.2))<1.1)
+            P.set(x,y,rampPick(BLUE_R,0.62,x,y));
+          else P.set(x,y,rampPick(CLOTH,t,x,y));
+        }
+      }
+      /* 青い十字の紋章(影付き) */
+      const cross=(ox,oy,c)=>{
+        P.rect(71.5+ox,64.5+oy,5,14,c);
+        P.rect(67+ox,69+oy,14,5,c);
+      };
+      cross(1,1.4,"#8a764e");
+      for(let y=64;y<=79;y++)for(let x=67;x<=81;x++){
+        const inCross=(x>=71.5&&x<=76.5&&y>=64.5&&y<=78.5)
+          ||(x>=67&&x<=81&&y>=69&&y<=74);
+        if(inCross)P.set(x,y,rampPick(BLUE_R,
+          0.66-(x-74)*0.02-(y-71)*0.02,x,y));
+      }
+      P.rect(72.5,65.5,2,12,"#d7e6f5");P.rect(68,70,12,2,"#d7e6f5");
+    },"#6e5a38");
     const[c,x]=mk();
-    poly(x,[[46,56],[90,64],[88,84],[44,76]],"#f7f2e2","#a98f5f",2.5);
-    x.strokeStyle="#2a52e8";x.lineWidth=3;x.beginPath();
-    x.moveTo(47,60);x.lineTo(89,68);x.stroke();
-    x.strokeStyle="#9db8d8";x.lineWidth=2;x.beginPath();
-    x.moveTo(46,72);x.lineTo(88,80);x.stroke();
-    x.fillStyle="#2a52e8"; /* 青い十字 */
-    x.fillRect(71,67,5,14);x.fillRect(66.5,71.5,14,5);
-    const grad=x.createRadialGradient(30,36,4,38,48,30);
-    grad.addColorStop(0,"#ffffff");grad.addColorStop(0.6,"#f0e2c8");
-    grad.addColorStop(1,"#cbb287");
-    ell(x,38,48,27,27,grad,"#a98f5f",3);
-    x.strokeStyle="#cbb287";x.lineWidth=2.5;
-    [20,13.5,7].forEach(r=>{x.beginPath();
-      x.ellipse(38,48,r,r,0,0.4,TAU-0.6);x.stroke()});
-    ell(x,38,48,3.4,3.4,"#a98f5f");
-    dots(x,[[80,26,3,"#3d6fff"],[88,40,2,"#d7e6f5"],
-      [70,14,2,"#ffffff"],[16,14,2,"#9db8d8"]]);
+    /* 大剣の棒状の光と同じ銀+深い青のドットが弧を描く */
+    const trail=[[88,14,4,"#ffffff"],[78,10,3,"#d7e6f5"],
+      [66,9,3,"#3d6fff"],[54,11,2,"#d7e6f5"],[43,15,2,"#9db8d8"],
+      [90,26,3,"#3d6fff"],[84,36,2,"#d7e6f5"]];
+    dots(x,trail);
+    crisp(x);put(x,bandSpr,48,48,96,96);
+    dots(x,[[14,84,2,"#9db8d8"],[88,84,3,"#3d6fff"]]);
     setIconCanvas("bandage",c);
   }
 })();
@@ -5360,7 +5660,7 @@ function renderSkills(){
       b.className=skillNodeClass(s,lv,un)+(selSkill===s.id?" sel":"");
       b.dataset.nodeId=s.id;
       b.innerHTML='<span class="ic">'+esc(s.icon)+'</span><span class="nm">'+esc(s.name)+'</span>'+
-        '<span class="lv">'+(lv>0?"Lv."+lv+"/"+s.max:un?"🪙"+s.cost:"🔒"+s.cost)+'</span>';
+        '<span class="lv">'+(lv>0?"Lv."+lv+"/"+s.max:un?coinImg()+s.cost:"🔒"+s.cost)+'</span>';
       b.addEventListener("click",()=>{
         // 選択中の解放可能ノードをもう一度タップしたら、そのまま解放する
         if(selSkill===s.id&&selSkillByTap&&skillBuyable(s)){buySkill(s);return}
@@ -5381,8 +5681,8 @@ function renderSkills(){
   const canBuy=skillBuyable(s);
   const buyLabel=maxed?(s.max>1?"最大レベル":"解放済み")
     :!un?"🔒 前提「"+esc(reqS?reqS.name:"?")+"」が必要"
-    :SAVE.coins<s.cost?"コイン不足（あと🪙"+(s.cost-SAVE.coins)+"）"
-    :"🪙"+s.cost+" で"+(lv>0?"強化":"解放");
+    :SAVE.coins<s.cost?"コイン不足（あと"+coinImg()+(s.cost-SAVE.coins)+"）"
+    :coinImg()+s.cost+" で"+(lv>0?"強化":"解放");
   d.innerHTML='<div class="detailHead"><h3>'+esc(s.icon)+" "+esc(s.name)+"　Lv."+lv+"/"+s.max+"</h3>"+
     '<p class="detailEffect"><b>'+(s.max>1?"1Lvごとに: ":"効果: ")+esc(skillEffectsText(s))+"</b></p>"+
     '<button type="button" class="detailToggle" id="skillDetailToggle" aria-expanded="'+skillDetailOpen+'">'+
@@ -5391,7 +5691,7 @@ function renderSkills(){
       (reqS&&!un?"<p>前提: "+esc(reqS.name)+" を解放すると進める</p>":"")+
       (canBuy?'<p class="tapHint">ノードをもう一度タップしても解放できる</p>':""):"")+
     '<div class="buyRow"><button class="bigBtn" id="buySkill" '+(canBuy?"":"disabled")+">"+buyLabel+"</button>"+
-    "<p>所持コイン: 🪙"+SAVE.coins+"</p></div>";
+    "<p>所持コイン: "+coinImg()+SAVE.coins+"</p></div>";
   const buy=$("buySkill");
   if(buy)buy.addEventListener("click",()=>buySkill(s));
   const toggle=$("skillDetailToggle");
@@ -5486,7 +5786,7 @@ function dbgSkillTreeHTML(){
           (lv>=s.max?" maxed":lv>0?" owned":un&&SAVE.coins>=s.cost?" avail":"")+
           (dbgSelSkill===s.id?" sel":"")+'" data-act="selSkill" data-id="'+esc(s.id)+'" data-node-id="'+esc(s.id)+'">'+
           '<span class="ic">'+esc(s.icon)+'</span><span class="nm">'+esc(s.name)+'</span>'+
-          '<span class="lv">'+(lv>0?"Lv."+lv+"/"+s.max:un?"🪙"+s.cost:"🔒")+'</span></button>'+
+          '<span class="lv">'+(lv>0?"Lv."+lv+"/"+s.max:un?coinImg()+s.cost:"🔒")+'</span></button>'+
         '<button class="dbgSkillPlus" data-act="addChildSkill" data-id="'+esc(s.id)+
           '" title="子ノードを追加" aria-label="'+esc(s.name)+'の子ノードを追加">＋</button></div>';
     });
@@ -8346,8 +8646,22 @@ function render(){
       ctx.fillStyle="#e8c15a";ctx.beginPath();ctx.arc(it.x,it.y,34,0,TAU);ctx.fill();ctx.restore();
       drawSprite(SPR.chest,it.x,it.y+bob,54,false,1);
     }
-    else if(it.kind==="coin")drawSprite(SPR.coin,it.x,it.y+bob,20,false,1);
-    else if(it.kind==="heal")drawSprite(SPR.heart,it.x,it.y+bob,28,false,1);
+    else if(it.kind==="coin"||it.kind==="heal"){
+      /* 64x64の細かい絵を滑らかに縮小し、柔らかい光を添える */
+      const isCoin=it.kind==="coin",gr=isCoin?17:19;
+      const glow=ctx.createRadialGradient(it.x,it.y+bob,2,
+        it.x,it.y+bob,gr);
+      glow.addColorStop(0,isCoin?"rgba(255,233,163,0.40)"
+        :"rgba(255,120,150,0.38)");
+      glow.addColorStop(1,"rgba(255,233,163,0)");
+      ctx.fillStyle=glow;
+      ctx.beginPath();ctx.arc(it.x,it.y+bob,gr,0,TAU);ctx.fill();
+      ctx.imageSmoothingEnabled=true;
+      ctx.imageSmoothingQuality="high";
+      drawSprite(isCoin?SPR.coin:SPR.heart,it.x,it.y+bob,
+        isCoin?22:30,false,1);
+      ctx.imageSmoothingEnabled=false;
+    }
     else if(it.kind==="magnet")drawSprite(SPR.magnet,it.x,it.y+bob,30,false,1);
   }
   const shadow=(x,y,w)=>{ctx.fillStyle="rgba(0,0,0,.35)";ctx.beginPath();
@@ -9016,7 +9330,7 @@ function updateHud(){
     $("timerText").textContent=fmtTime(G.stageT+(G.bossT||0));
     $("phaseText").textContent=G.test?"武器テスト・ボス戦":"ボス戦";
   }
-  $("killBox").innerHTML="撃破 "+G.kills+"<br>🪙 "+G.coins+"　グレイズ "+G.graze;
+  $("killBox").innerHTML="撃破 "+G.kills+"<br>"+coinImg()+" "+G.coins+"　グレイズ "+G.graze;
   $("hpText").textContent="HP "+Math.ceil(p.hp)+" / "+Math.round(p.maxHp);
   $("hpBar").style.width=clamp(p.hp/p.maxHp*100,0,100)+"%";
   const ultFrac=clamp(p.ult/CFG.player.ultNeed,0,1);
@@ -9048,8 +9362,8 @@ function gameOver(clear){
     "<span>到達レベル</span><b>Lv."+G.player.level+"</b>"+
     "<span>撃破数</span><b>"+G.kills+"</b>"+
     "<span>グレイズ</span><b>"+G.graze+"</b>"+
-    "<span>獲得コイン</span><b>🪙 "+earned+"</b>"+
-    "<span>所持コイン</span><b>🪙 "+SAVE.coins+"</b>";
+    "<span>獲得コイン</span><b>"+coinImg()+" "+earned+"</b>"+
+    "<span>所持コイン</span><b>"+coinImg()+" "+SAVE.coins+"</b>";
   setTimeout(()=>{if(G)$("resultOverlay").classList.add("on")},clear?500:900);
   sfx(clear?"chest":"boss");
 }
@@ -9074,7 +9388,7 @@ function togglePause(){
   if(!G||G.over)return;
   G.paused=!G.paused;
   if(G.paused){
-    $("pauseStats").textContent="Lv."+G.player.level+"　撃破 "+G.kills+"　🪙 "+G.coins+
+    $("pauseStats").innerHTML="Lv."+G.player.level+"　撃破 "+G.kills+"　"+coinImg()+" "+G.coins+
       "　武器: "+G.weapons.map(w=>weaponById(w.id).name+" Lv"+w.lv+(w.evo?"(進化)":"")).join("、");
     $("soundBtn").textContent="サウンド: "+(SAVE.sound?"ON":"OFF");
     $("pauseOverlay").classList.add("on");
