@@ -4978,10 +4978,11 @@ function particles(x,y,n,color,spd,size){
 const GOLD_PARTS=["#fff3c4","#f7dc8f","#e8c15a","#e8c15a","#c9973f"];
 function spawnPart(x,y,vx,vy,life,color,size,grav,drag,src,opt){
   if(G.parts.length>=650)return;
-  G.parts.push({x,y,vx,vy,t:0,life,color,size,grav:grav||0,drag:drag,src:src||"",
+  G.parts.push({x,y,vx,vy,t:opt&&opt.t0||0,life,color,size,grav:grav||0,drag:drag,src:src||"",
     grow:opt&&opt.grow||0,alpha:opt&&opt.alpha,fade:opt&&opt.fade||"",
     shape:opt&&opt.shape||"",len:opt&&opt.len||0,
     ang:opt&&opt.ang||0,angV:opt&&opt.angV||0,
+    breakAt:opt&&opt.breakAt,
     seed:opt&&opt.seed!==undefined?opt.seed:Math.random(),
     fine:!!(opt&&opt.fine)});
 }
@@ -5751,35 +5752,53 @@ function drawGreatswordSwing(bd){
 function startGreatswordSpin(bd){
   const p=G.player;bd.x=p.x;bd.y=p.y-10;
   sfx("ult");G.shake=Math.max(G.shake,bd.evo?4:6);
-  G.rings.push({x:bd.x,y:bd.y,r:14,fine:true,
+  G.rings.push({x:bd.x,y:bd.y,r:14,fine:true,seed:Math.random()*100,
     maxR:bd.swingR*0.92,t:0,color:bd.evo?"#f5c542":"#d7e6f5"});
-  G.rings.push({x:bd.x,y:bd.y,r:9,fine:true,
+  G.rings.push({x:bd.x,y:bd.y,r:9,fine:true,seed:Math.random()*100,
     maxR:bd.swingR*0.6,t:-0.07,color:"#ffffff"});
   const shardCols=bd.evo?["#ffffff","#fff2b8","#f5c542","#e8c15a"]
     :["#ffffff","#eaf3ff","#d7e6f5","#9db8d8"];
   const dustCols=["#c2b28f","#a08a64","#7d6f55"];
   const n=bd.evo?76:92;
   for(let i=0;i<n;i++){
-    const a=rand(0,TAU),rr=rand(30,bd.swingR*0.95);
-    const px=bd.x+Math.cos(a)*rr,py=bd.y+Math.sin(a)*rr;
-    /* 接線方向(回転の向き)へ弾き散らす */
-    const tv=rand(70,260),ov=rand(6,80);
-    const vx=-Math.sin(a)*tv+Math.cos(a)*ov;
-    const vy=Math.cos(a)*tv+Math.sin(a)*ov;
+    /* 位置・向き・速さ・寿命・大きさ全部にばらつきを持たせて、
+       規則的な並びや等間隔の線に見えないようにランダムに飛ばす */
+    const a=rand(0,TAU);
+    const rr=bd.swingR*(Math.random()<0.6?rand(0.15,0.98)
+      :0.08+0.95*Math.pow(Math.random(),0.55));
+    const px=bd.x+Math.cos(a)*rr+rand(-9,9);
+    const py=bd.y+Math.sin(a)*rr+rand(-9,9);
+    /* 基本は接線方向へ弾き散らすが、一部は逆向き・内向き・
+       ほぼ止まったまま漂うものも混ぜる */
+    let tv=rand(25,300)*(Math.random()<0.16?rand(1.4,2.2)
+      :Math.random()<0.22?rand(0.1,0.4):1);
+    if(Math.random()<0.13)tv*=-rand(0.2,0.85);
+    const ov=rand(-70,115)*(Math.random()<0.2?rand(1.3,2):1);
+    const vx=-Math.sin(a)*tv+Math.cos(a)*ov+rand(-42,42);
+    const vy=Math.cos(a)*tv+Math.sin(a)*ov+rand(-42,42)-rand(-12,34);
     const roll=Math.random();
-    if(roll<0.38) /* 細い線の破片: 接線を向いて粒に崩れて霧散する */
-      spawnPart(px,py,vx,vy,rand(.4,.8),
-        shardCols[randi(0,3)],rand(1.4,2.2),0,0.18,"greatsword",
-        {shape:"gsline",len:rand(8,18),ang:a+Math.PI/2+rand(-0.08,0.08),
-         angV:rand(0.2,0.6),alpha:0.95});
+    if(roll<0.38) /* 細い線の破片: 向きも崩れる時機も個ごとに違う */
+      spawnPart(px,py,vx,vy,
+        Math.random()<0.25?rand(.22,.45):rand(.4,1.05),
+        shardCols[randi(0,3)],1.1+1.9*Math.pow(Math.random(),1.7),
+        0,rand(0.05,0.34),"greatsword",
+        {shape:"gsline",len:6+22*Math.pow(Math.random(),1.35),
+         ang:a+Math.PI/2+(Math.random()<0.18?rand(-0.85,0.85):rand(-0.4,0.4)),
+         angV:rand(-1.7,1.7)*Math.pow(Math.random(),0.7),
+         alpha:rand(0.55,1),t0:rand(0,0.1),breakAt:rand(0.13,0.52)});
     else if(roll<0.86) /* 細かい火花の粒 */
-      spawnPart(px,py,vx*1.1,vy*1.1,rand(.3,.65),
-        shardCols[randi(0,3)],Math.random()<0.5?1.4:2.2,60,0.16,
-        "greatsword",{fine:true,alpha:0.95});
+      spawnPart(px+rand(-6,6),py+rand(-6,6),
+        vx*rand(0.5,1.8)+rand(-55,55),vy*rand(0.5,1.8)+rand(-55,55),
+        Math.random()<0.25?rand(.18,.4):rand(.3,.9),
+        shardCols[randi(0,3)],0.9+2.1*Math.pow(Math.random(),1.6),
+        rand(0,110),rand(0.04,0.3),
+        "greatsword",{fine:true,alpha:rand(0.45,1),t0:rand(0,0.08)});
     else /* 土煙: 細かい粒でゆっくり広がって沈む */
-      spawnPart(px,py,vx*0.32,vy*0.32-rand(0,30),rand(.5,.95),
-        dustCols[randi(0,2)],rand(2.4,3.8),70,0.08,"greatsword",
-        {fine:true,alpha:0.5,grow:2.2});
+      spawnPart(px,py,vx*rand(0.12,0.5),vy*rand(0.12,0.5)-rand(-8,38),
+        rand(.35,1.15),
+        dustCols[randi(0,2)],rand(1.8,4.4),rand(25,110),rand(0.03,0.16),
+        "greatsword",
+        {fine:true,alpha:rand(0.3,0.65),grow:rand(0.8,3.4),t0:rand(0,0.08)});
   }
 }
 /* 斬撃の対象: 一定距離内で最も近い敵(画面内の敵を優先して斬撃が見えるように) */
@@ -6689,8 +6708,10 @@ function update(dt){
     if(!bd.spun&&bd.t>=bd.charge){bd.spun=true;startGreatswordSpin(bd)}
     else if(!bd.spun)spawnGreatswordCharge(bd,dt); /* 溜め中は粒子だけ(剣は出さない) */
     /* 回転中〜振り切りは、刃の通り道へ濃い細線を密に残す。
-       細線は接線方向を向き、少し遅れて細かい粒に崩れて
-       霧散する(描画側のgsline)。細かい霧の粒も混ぜる。
+       細線は少し遅れて細かい粒に崩れて霧散する(描画側のgsline)。
+       細かい霧の粒も混ぜる。規則正しく見えないよう、出る位置・
+       向き・速さ・寿命・大きさ・崩れる時機・出る量の全部に
+       ばらつきを持たせてランダムに飛ばす。
        数に上限を付ける: 1回の発動で300個まで、全体の粒子が
        多い時も出さない。判定・回転速度は従来通り */
     if(bd.spun&&bd.t<bd.charge+bd.spin+0.26){
@@ -6701,34 +6722,55 @@ function update(dt){
       const rate=(bd.evo?760:600)*(inSpin
         ?0.55+0.65*Math.sin(Math.PI*spinK)
         :Math.max(0,1-tailK)*0.55);
-      bd.partAcc=(bd.partAcc||0)+dt*rate;
+      /* 出る量もフレームごとに揺らして、等間隔の線にしない */
+      bd.partAcc=(bd.partAcc||0)+dt*rate*(0.4+1.2*Math.random());
       const cur=greatswordSwingAt(bd,bd.t);
       const cols=bd.evo?["#ffffff","#fff2b8","#f5c542","#f5c542","#e8c15a"]
         :["#ffffff","#eaf3ff","#d7e6f5","#d7e6f5","#9db8d8"];
       if(cur)while(bd.partAcc>=1){bd.partAcc-=1;
         if(bd.trailLeft<=0||G.parts.length>=620)break;
         bd.trailLeft--;
-        const a=bd.ang+cur.off+rand(-0.34,0.015);
-        /* 半径は外側ほど密に(刃先の線が濃く)、根元側にも残す */
-        const rr=bd.swingR*(0.30+0.70*Math.pow(Math.random(),0.62));
-        const px=bd.x+Math.cos(a)*rr,py=bd.y+Math.sin(a)*rr;
-        /* 霧散: 接線へ少し流れ、外へわずかに広がって漂う。重力なし */
-        const tv=rand(28,120)*(0.45+rr/bd.swingR),ov=rand(-6,42);
-        const vx=-Math.sin(a)*tv+Math.cos(a)*ov+rand(-14,14);
-        const vy=Math.cos(a)*tv+Math.sin(a)*ov+rand(-14,14)-rand(0,16);
-        if(Math.random()<0.72) /* 濃い細線 */
-          spawnPart(px,py,vx,vy,rand(.55,1.0),
-            cols[randi(0,cols.length-1)],rand(1.5,2.4),0,0.16,
+        /* 刃の少し後ろが中心だが、遅れ具合は個ごとに大きく違う。
+           たまに刃より先や、ずっと後ろにも出る */
+        const lag=Math.random()<0.14?rand(-0.62,0.16)
+          :-Math.pow(Math.random(),1.55)*0.58+rand(-0.045,0.075);
+        const a=bd.ang+cur.off+lag;
+        /* 半径は外側ほど密に(刃先の線が濃く)。ただし分布も混ぜて、
+           根元寄りや判定半径の少し外にもまばらに出る */
+        const rRoll=Math.random();
+        const rr=bd.swingR*(rRoll<0.62?0.30+0.70*Math.pow(Math.random(),0.62)
+          :rRoll<0.85?rand(0.16,1.05):rand(0.10,0.58));
+        const px=bd.x+Math.cos(a)*rr+rand(-8,8);
+        const py=bd.y+Math.sin(a)*rr+rand(-8,8);
+        /* 霧散: 基本は接線へ流れて外へ広がるが、速いもの・ほぼ
+           止まるもの・逆向きや内向きに飛ぶものも混ぜる。重力なし */
+        let tv=rand(10,155)*(0.4+rr/bd.swingR)
+          *(Math.random()<0.16?rand(1.5,2.4)
+            :Math.random()<0.22?rand(0.08,0.4):1);
+        if(Math.random()<0.12)tv*=-rand(0.2,0.9);
+        const ov=rand(-58,88)*(Math.random()<0.18?rand(1.3,2.1):1);
+        const vx=-Math.sin(a)*tv+Math.cos(a)*ov+rand(-40,40);
+        const vy=Math.cos(a)*tv+Math.sin(a)*ov+rand(-40,40)-rand(-14,36);
+        if(Math.random()<0.70) /* 濃い細線: 長さ・太さ・向き・回り方もばらばら */
+          spawnPart(px,py,vx,vy,
+            Math.random()<0.24?rand(.28,.55):rand(.5,1.3),
+            cols[randi(0,cols.length-1)],
+            1.1+1.9*Math.pow(Math.random(),1.8),0,rand(0.05,0.34),
             "greatsword",
-            {shape:"gsline",len:rand(14,32)*(0.55+0.65*rr/bd.swingR),
-             ang:a+Math.PI/2+rand(-0.06,0.06),angV:rand(0.25,0.75),
-             alpha:0.96});
+            {shape:"gsline",
+             len:(7+34*Math.pow(Math.random(),1.3))*(0.5+0.7*rr/bd.swingR),
+             ang:a+Math.PI/2+(Math.random()<0.16?rand(-0.85,0.85):rand(-0.42,0.42)),
+             angV:rand(-1.8,1.8)*Math.pow(Math.random(),0.7),
+             alpha:rand(0.55,1),t0:rand(0,0.13),breakAt:rand(0.13,0.52)});
         else /* 細かい霧の粒 */
-          spawnPart(px+rand(-4,4),py+rand(-4,4),
-            vx*1.25+rand(-26,26),vy*1.25+rand(-26,26),
-            rand(.45,.95),cols[randi(0,cols.length-1)],
-            Math.random()<0.55?1.4:2.2,0,0.10,"greatsword",
-            {fine:true,alpha:0.9});
+          spawnPart(px+rand(-10,10),py+rand(-10,10),
+            vx*rand(0.5,1.9)+rand(-58,58),
+            vy*rand(0.5,1.9)+rand(-58,58),
+            Math.random()<0.24?rand(.22,.48):rand(.4,1.2),
+            cols[randi(0,cols.length-1)],
+            0.9+2.1*Math.pow(Math.random(),1.6),0,rand(0.03,0.24),
+            "greatsword",
+            {fine:true,alpha:rand(0.4,0.98),t0:rand(0,0.1)});
       }
     }
   }
@@ -7274,12 +7316,25 @@ function render(){
       ctx.globalAlpha=Math.pow(a,0.8)*(row?0.45:1);
       for(let i=0;i<step;i++){
         if(row&&i%2&&!r.fine)continue;
-        const th=(i+(row?0.5:0))/step*TAU;
-        const px=r.fine?r.x+Math.cos(th)*rr
-          :Math.round((r.x+Math.cos(th)*rr)/2)*2;
-        const py=r.fine?r.y+Math.sin(th)*rr
-          :Math.round((r.y+Math.sin(th)*rr)/2)*2;
-        ctx.fillRect(px-bs/2,py-bs/2,bs,bs);
+        let th=(i+(row?0.5:0))/step*TAU,rr2=rr,bs2=bs;
+        if(r.fine){
+          /* 大剣の輪は等間隔の粒にせず、角度・半径・大きさを
+             個ごとにずらし、一部を欠けさせる(seed固定でちらつかない) */
+          const sd=(r.seed||0)+i*17.31+row*91.7;
+          const h1=((Math.sin(sd*127.1)*43758.5453)%1+1)%1;
+          const h2=((Math.sin(sd*269.5)*28001.8384)%1+1)%1;
+          const h3=((Math.sin(sd*419.2)*12543.1234)%1+1)%1;
+          if(h3<0.16)continue;
+          th+=(h1-0.5)*2.4/step;
+          rr2=rr*(0.90+0.20*h2);
+          bs2=bs*(0.55+1.0*h3);
+          ctx.globalAlpha=Math.pow(a,0.8)*(row?0.45:1)*(0.45+0.55*h1);
+        }
+        const px=r.fine?r.x+Math.cos(th)*rr2
+          :Math.round((r.x+Math.cos(th)*rr2)/2)*2;
+        const py=r.fine?r.y+Math.sin(th)*rr2
+          :Math.round((r.y+Math.sin(th)*rr2)/2)*2;
+        ctx.fillRect(px-bs2/2,py-bs2/2,bs2,bs2);
       }
     }
   }
@@ -7288,8 +7343,10 @@ function render(){
     const pk=clamp(pt.t/pt.life,0,1);
     /* fade:"in"の粒子(大剣の溜め)は集まるほど濃くなる。
        大剣の細線と霧の粒は最初濃く、後半で霧散して薄れる */
+    const gsBreak=pt.breakAt||0.34; /* 細線が崩れ始める時機(個ごとに違う) */
     const baseAlpha=(pt.fade==="in"?clamp(pt.t/(pt.life*0.45),0,1)
-      :pt.shape==="gsline"?(pk<0.30?1:Math.pow(1-(pk-0.30)/0.70,1.45))
+      :pt.shape==="gsline"?(pk<gsBreak*0.85?1
+        :Math.pow(1-(pk-gsBreak*0.85)/Math.max(0.1,1-gsBreak*0.85),1.45))
       :pt.fine?Math.pow(1-pk,1.25)
       :1-pk)*(pt.alpha==null?1:pt.alpha);
     ctx.globalAlpha=baseAlpha;
@@ -7300,24 +7357,29 @@ function render(){
          やがて線が細かい粒に崩れ、粒の間隔と横ずれが
          増えて霧のように散って消える */
       ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(pt.ang||0);
-      const ln=(pt.len||22)*(1-pk*0.38);
-      const th=Math.max(1,pt.size*(1-pk*0.45));
-      if(pk<0.34){
+      const seedH=((Math.sin(pt.seed*733.7)*24634.6345)%1+1)%1;
+      const ln=(pt.len||22)*(1-pk*(0.18+0.4*seedH));
+      const th=Math.max(0.8,pt.size*(1-pk*(0.25+0.45*seedH)));
+      if(pk<gsBreak){
         ctx.fillRect(-ln/2,-th/2,ln,th);
-        ctx.globalAlpha=baseAlpha*0.6;ctx.fillStyle="#ffffff";
-        ctx.fillRect(-ln*0.36,-0.5,ln*0.72,1); /* 芯の明るい細線 */
+        ctx.globalAlpha=baseAlpha*(0.35+0.45*seedH);ctx.fillStyle="#ffffff";
+        /* 芯の明るい細線: 長さと寄りも個ごとに違う */
+        const core=ln*(0.4+0.5*seedH);
+        ctx.fillRect(-core/2+(seedH-0.5)*ln*0.3,-0.5,core,1);
       }else{
-        const bk=(pk-0.34)/0.66; /* 崩れ具合 0→1 */
-        const n=Math.max(3,Math.round(ln/4.5));
+        const bk=clamp((pk-gsBreak)/Math.max(0.1,1-gsBreak),0,1); /* 崩れ具合 0→1 */
+        const n=Math.max(3,Math.round(ln/(3.2+2.6*seedH)));
         for(let i=0;i<n;i++){
-          const u=n===1?0.5:i/(n-1);
           const h1=((Math.sin(pt.seed*127.1+i*311.7)*43758.5453)%1+1)%1;
           const h2=((Math.sin(pt.seed*269.5+i*183.3)*28001.8384)%1+1)%1;
-          if(h1<bk*0.55)continue; /* 粒が間引かれて霧散する */
-          const ds=Math.max(1,th+0.7-bk*1.1);
-          const ox=(u-0.5)*ln+(h2-0.5)*4*bk;
-          const oy=(h1-0.5)*(2+11*bk); /* 横へ散っていく */
-          ctx.globalAlpha=baseAlpha*(1-bk*0.45)*(0.55+0.45*h2);
+          const h3=((Math.sin(pt.seed*419.2+i*97.3)*12543.1234)%1+1)%1;
+          if(h1<bk*(0.35+0.45*seedH))continue; /* 粒が間引かれて霧散する */
+          const ds=Math.max(0.8,(th+0.7-bk*1.1)*(0.55+1.0*h3));
+          /* 粒の並びは等間隔にせず、縦横とも大きくずらして散らす */
+          const u=(i+h2)/n;
+          const ox=(u-0.5)*ln+(h3-0.5)*(3+15*bk);
+          const oy=(h1-0.5)*(3+19*bk); /* 横へ散っていく */
+          ctx.globalAlpha=baseAlpha*(1-bk*0.45)*(0.3+0.7*h2);
           ctx.fillRect(ox-ds/2,oy-ds/2,ds,ds);
         }
       }
