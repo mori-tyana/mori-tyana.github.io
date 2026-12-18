@@ -3134,60 +3134,290 @@ const ATK={};
   ATK.bandEvo=Array.from({length:BAND_FRAMES},
     (_,fr)=>band(["#ffffff","#ffe9a3","#f5c542","#c98f1d"],fr));
 
-  /* ===== 自機周辺で振りかぶる大剣本体(銀/金) =====
-     溜めの間に自機の周りで構えて振る剣そのもの。帯と同じく細かい
-     ドット(320x84)で、刃・樋(中心の溝)・鍔・柄・柄頭を描く。
-     柄の中心(x=44)が回転の軸で、刃先(x=312)が振りの判定半径に届く */
-  const bladeSprite=evo=>atkCanvas(320,84,P=>{
-    const cy=42;
-    const mix=(c1,c2,t)=>{
-      const a=hexRgb(c1),b=hexRgb(c2);
-      return "#"+[0,1,2].map(k=>Math.round(a[k]+(b[k]-a[k])*clamp(t,0,1))
-        .toString(16).padStart(2,"0")).join("");
-    };
-    /* 刃: 鍔(x=74)から刃先(x=312)へ。先端で尖り、上下の刃は白く光る */
+  /* ===== 自機周辺で振りかぶる大剣本体と振りモーション(銀/金)24フレーム =====
+     剣そのものも、振りかぶって振り抜く動きもドット絵で構成する。
+     1枚絵を滑らかに回すのではなく、フレームごとに形が変わる:
+     構えでは刃が少ししなって震え、光の筋が刃先へ走る。振りでは
+     刃が後ろへ大きくしなって細く伸び、残像の刃(3枚まで)と
+     扇形の軌跡が後ろに広がる。振り切りでは刃が前へ反って戻り、
+     縁からディザで崩れて消える。角度もフレームごとに段階で進む。
+     軌跡と残像は滑らかな弧や半透明ではなく、2ピクセルのドットの
+     ディザ(密度と色の段階)で濃淡を表す。ドットは帯と同じく
+     細かく、刃・樋(中心の溝)・鍔・柄・柄頭まで描き込む。
+     柄の中心が回転の軸で、刃先(軸から268)が振りの判定半径に
+     届く。帯の見た目と判定、自機周辺の扇形判定は従来通り。
+     フレームの時刻uは構え0-0.40/振り0.40-0.78/振り切り0.78-1で、
+     角度の進み方はgreatswordSwingAtと同じ式を段階化したもの。
+     銀と金は形が同じで色だけ違うので、形(色番号の格子)を
+     1回だけ焼いて、銀/金の色表で2通りに色付けする */
+  const SWING_FRAMES=24,SWING_W=340,SWING_H=332,SWING_AX=46,SWING_AY=278;
+  const swingParams=fr=>{
+    const u=(fr+0.5)/SWING_FRAMES;
+    if(u<0.40){ /* 構え: 後ろへ振りかぶり、刃がしなって震える */
+      const k=u/0.40;
+      return{u,off:-2.05-0.70*(1-Math.pow(1-k,3)),
+        flex:0.12+0.38*k*k+(k>0.7?0.10*Math.sin(fr*2.6):0),
+        trail:0.10+0.30*k,tdens:0.22+0.25*k,ghosts:[],
+        sheen:50+190*k,dissolve:0,speed:0.15*k};
+    }
+    if(u<0.78){ /* 振り: 加速して振り抜く。残像と軌跡が広がる */
+      const k=(u-0.40)/0.38,swept=2.75*Math.pow(k,1.7);
+      const speed=clamp(1.7*Math.pow(k,0.7),0,1);
+      let flex=0.50+0.62*Math.sin(Math.PI*Math.min(1,k*1.12))*(1-k*0.55);
+      if(k>0.8)flex*=1-(k-0.8)/0.2*0.75; /* 届く直前に刃が真っ直ぐに戻る */
+      const ghosts=[];
+      for(const [ga,gd] of [[-0.15-0.22*speed,0.34],
+          [-0.36-0.42*speed,0.22],[-0.68-0.55*speed,0.13]])
+        if(-ga<swept+0.05)ghosts.push([ga,gd]); /* まだ通っていない所には出さない */
+      return{u,off:-2.75+swept,flex,
+        trail:Math.min(1.55,0.22+swept*0.80),tdens:0.62,ghosts,
+        sheen:210+60*k,dissolve:0,speed};
+    }
+    /* 振り切り: 減速して刃が前へ反り、軌跡と一緒に崩れて消える */
+    const k=(u-0.78)/0.22,kt=Math.min(1,k*0.30/0.13);
+    return{u,off:0.88*(1-Math.pow(1-kt,2.4)),
+      flex:-0.58*Math.sin(Math.PI*Math.min(1,k*1.25))*(1-k*0.4),
+      trail:1.55*(1-k*0.55),tdens:0.55*(1-k*0.85),
+      ghosts:k<0.55?[[-0.34,0.20*(1-k)]]:[],
+      sheen:-999,dissolve:clamp((k-0.42)/0.58,0,1)*0.8,speed:0.3*(1-k)};
+  };
+  /* 刃の半分の太さ: 鍔(x=30)から刃先(x=268)へ、先端で尖る。
+     速く振るほど細く見える(伸びの表現) */
+  const swingHalf=(x,speed)=>{
+    const t=(x-30)/238;
+    if(t<0||t>1.06)return 0;
+    let half=15.5*(1-t*0.22)*(1-0.16*speed);
+    if(t>0.80){const q=(t-0.80)/0.20;half*=Math.sqrt(Math.max(0,1-q*q))}
+    return half;
+  };
+  /* 色表: 形の格子に入れる色番号と、銀/金それぞれの色。
+     刃の陰影は上面/下面の階調(13段)×光の筋の強さ(13段)で
+     先に全部作っておく */
+  const swingMix=(c1,c2,t)=>{
+    const a=hexRgb(c1),b=hexRgb(c2);
+    return "#"+[0,1,2].map(k=>Math.round(a[k]+(b[k]-a[k])*clamp(t,0,1))
+      .toString(16).padStart(2,"0")).join("");
+  };
+  const swingPalette=evo=>{
     const faceHi=evo?"#fff6d8":"#eef4fc",face=evo?"#f2c14e":"#b9c9dd",
-          faceLo=evo?"#c98f1d":"#7d95b5",fuller=evo?"#9a6d14":"#5f7fa8";
-    for(let x=74;x<314;x++){
-      const t=(x-74)/238;
-      let half=15.5*(1-t*0.22);
-      if(t>0.80){const q=(t-0.80)/0.20;half*=Math.sqrt(Math.max(0,1-q*q))}
-      for(let y=0;y<84;y++){
-        const dy=y-cy,d=Math.abs(dy)/Math.max(half,0.001);
-        if(d>1)continue;
-        let c;
-        if(Math.abs(dy)<1.7&&t<0.86)c=fuller; /* 樋(中心の溝) */
-        else if(d>0.86)c="#ffffff"; /* 刃の光 */
-        else{ /* 上面は明るく下面は暗く、刃先へ向けて明るくなる */
-          const base=dy<0?mix(faceHi,face,d):mix(face,faceLo,d);
-          c=mix(base,"#ffffff",t*0.25+(bandHash(x>>2,y>>1)-0.5)*0.10);
+          faceLo=evo?"#c98f1d":"#7d95b5";
+    const guardC=evo?"#c98f1d":"#8a6a2e",guardHi=evo?"#ffe9a3":"#e8c15a";
+    const pal=[null],add=c=>{pal.push(c);return pal.length-1};
+    const idx={
+      outline:add(evo?"#4a3208":"#1c2733"),
+      fuller:add(evo?"#9a6d14":"#5f7fa8"),
+      white:add("#ffffff"),gem:add(evo?"#9b5de5":"#8a4dff"),
+      grip1:add("#5a3d22"),grip2:add("#7a5636"),
+      guardHi:add(guardHi),guardC:add(guardC),
+      ghost:add(evo?"#ffe9a3":"#d7e6f5"),
+      trail:(evo?["#fff6d8","#ffe9a3","#f5c542","#c98f1d"]
+        :["#ffffff","#d7e6f5","#9db8d8","#5f7fa8"]).map(add),
+      upper:[],lower:[],guard:[]};
+    for(let q=0;q<=12;q++){
+      idx.upper[q]=[];idx.lower[q]=[];
+      for(let s=0;s<=12;s++){
+        idx.upper[q][s]=add(swingMix(swingMix(faceHi,face,q/12),
+          "#ffffff",s/12));
+        idx.lower[q][s]=add(swingMix(swingMix(face,faceLo,q/12),
+          "#ffffff",s/12));
+      }
+      idx.guard[q]=add(swingMix(guardHi,guardC,q/12));
+    }
+    return{pal,idx,rgb:pal.map(c=>c?hexRgb(c):null)};
+  };
+  const SWING_PAL=swingPalette(false),SWING_PAL_EVO=swingPalette(true);
+  const SWI=SWING_PAL.idx; /* 色番号は銀/金で共通 */
+  /* 画素ごとの半径・角度とディザ用ハッシュはフレームで共通なので
+     先に1回だけ計算して使い回す(焼き終わったら捨てる) */
+  let swingRad=new Float32Array(SWING_W*SWING_H),
+      swingAng=new Float32Array(SWING_W*SWING_H),
+      swingHashT=new Float32Array(SWING_W*SWING_H),
+      swingHashG=new Float32Array(SWING_W*SWING_H),
+      swingHashD=new Float32Array(SWING_W*SWING_H),
+      swingHashN=new Float32Array(SWING_W*SWING_H);
+  for(let y=0;y<SWING_H;y++)for(let x=0;x<SWING_W;x++){
+    const i=y*SWING_W+x,lx=x-SWING_AX,ly=y-SWING_AY;
+    if(lx>0&&ly<0){swingRad[i]=Math.sqrt(lx*lx+ly*ly);
+      swingAng[i]=Math.atan2(ly,lx)}
+    swingHashT[i]=bandHash((x>>1)+217,(y>>1)-93);
+    swingHashG[i]=bandHash((x>>1)+399,(y>>1)-171);
+    swingHashD[i]=bandHash(x+497,y-213);
+    swingHashN[i]=bandHash((x>>1)+91,(y>>1)-39);
+  }
+  const swingHalfTable=new Float32Array(274);
+  for(let gx=0;gx<274;gx++)swingHalfTable[gx]=swingHalf(gx,0);
+  /* 形を焼く: 色番号の格子を返す。軌跡→残像→柄頭/柄/鍔→刃の順に
+     重ね、刃が一番上に来る */
+  const swingShape=fr=>{
+    const p=swingParams(fr),flex=p.flex,speed=p.speed;
+    const shape=new Int16Array(SWING_W*SWING_H),filled=[];
+    const ghosts=p.ghosts.map(([ga,gd])=>
+      [Math.cos(ga),Math.sin(ga),gd]);
+    const tilt=flex*0.10,tiltC=Math.cos(tilt),tiltS=Math.sin(tilt);
+    /* 刃は列ごとに中心線の寄り・太さ・光の筋が決まる */
+    const colDy=new Float32Array(SWING_W),colHalf=new Float32Array(SWING_W),
+          colSheen=new Float32Array(SWING_W),colT=new Float32Array(SWING_W);
+    for(let x=SWING_AX+28;x<=SWING_AX+272&&x<SWING_W;x++){
+      const lx=x-SWING_AX,t=clamp((lx-30)/238,0,1);
+      colT[x]=t;colDy[x]=flex*27*t*t;
+      colHalf[x]=swingHalf(lx,speed);
+      colSheen[x]=Math.max(0,1-Math.abs(lx-p.sheen)/26)*0.55;
+    }
+    for(let y=SWING_AY-272;y<=SWING_AY+34;y++){
+      const ly=y-SWING_AY,row=y*SWING_W;
+      const x0=ly<-40?SWING_AX+1:SWING_AX-42;
+      for(let x=x0;x<=SWING_AX+284;x++){
+        const lx=x-SWING_AX;
+        let col=0;
+        /* 軌跡: 刃の後ろ(角度が小さい側)に広がる扇形。
+           刃に近いほど・外側ほど濃く、弧に沿った筋の帯が入り、
+           2ピクセルのドットのディザで薄さを表す */
+        if(lx>0&&ly<0&&p.trail>0.03){
+          const r=swingRad[row+x];
+          if(r>48&&r<264){
+            const ang=swingAng[row+x];
+            if(ang>=-p.trail&&ang<=-0.015){
+              const af=1-Math.abs(ang)/p.trail;
+              const rf=Math.min(1,(r-48)/70)*Math.min(1,(264-r)/26);
+              const outer=0.10+0.90*Math.min(1,Math.max(0,(r-90)/165));
+              const band=(r%27)<9?1:0.62; /* 弧に沿った筋 */
+              let I=p.tdens*(0.10+0.90*af*af*(0.7+0.3*af))
+                *rf*outer*band;
+              if(r>240&&af>0.45) /* 刃先の通った跡の縁 */
+                I=Math.max(I,p.tdens*0.75*af);
+              if(swingHashT[row+x]<I*0.62)
+                col=SWI.trail[I>0.72?0:I>0.46?1:I>0.22?2:3];
+            }
+          }
         }
-        P.set(x,y,c);
+        /* 残像の刃: 少し前の角度の刃の形を、薄いドットの
+           ディザで重ねる(古いものほど薄い) */
+        if(lx>0&&ly<10&&ghosts.length
+          &&(ly>=0||(swingRad[row+x]<270&&swingAng[row+x]>-1.45)))
+          for(const [gc,gs,gd] of ghosts){
+          const gx=lx*gc+ly*gs;
+          if(gx<17||gx>266)continue;
+          const gy=-lx*gs+ly*gc;
+          const inBlade=gx>=30&&gx<=266
+            &&Math.abs(gy)<swingHalfTable[Math.min(273,Math.max(0,gx|0))]*0.94;
+          const inGuard=gx>=17&&gx<=32&&Math.abs(gy)<28;
+          if((inBlade||inGuard)&&swingHashG[row+x]<gd)
+            col=SWI.ghost;
+        }
+        if(lx<40&&Math.abs(ly)<36){
+          /* 柄頭: 金の円に宝石 */
+          const dpm=Math.sqrt((lx+25)*(lx+25)+ly*ly);
+          if(dpm<10.3)col=SWI.outline;
+          if(dpm<9)col=SWI.guardC;
+          if(dpm<6)col=SWI.guardHi;
+          if(dpm<3.2)col=SWI.gem;
+          if(Math.abs(lx+27)<1.2&&Math.abs(ly+3)<1.2)col=SWI.white;
+          /* 柄: 斜め巻きの縞 */
+          if(lx>=-18.5&&lx<=19&&Math.abs(ly)<7.4-Math.abs(lx)*0.02){
+            col=SWI.outline;
+            if(lx>=-17.5&&lx<=18&&Math.abs(ly)<6.2-Math.abs(lx)*0.02)
+              col=Math.floor((lx+ly)/6)%2?SWI.grip1:SWI.grip2;
+          }
+          /* 鍔: しなりに合わせてわずかに傾く縦の棒、両端に金の粒、
+             中央に宝石 */
+          const gx2=(lx-24.5)*tiltC+ly*tiltS;
+          const gy2=-(lx-24.5)*tiltS+ly*tiltC;
+          const gw=Math.abs(gy2)<26?6.8
+            :Math.max(2.2,6.8-(Math.abs(gy2)-26)*0.9);
+          if(Math.abs(gy2)<32.5&&Math.abs(gx2)<gw+1.3)col=SWI.outline;
+          if(Math.abs(gy2)<31&&Math.abs(gx2)<gw)
+            col=SWI.guard[Math.round(clamp(
+              Math.abs(gx2)/7+Math.abs(gy2)/31*0.35,0,1)*12)];
+          if(gx2*gx2+(gy2-27)*(gy2-27)<17.6
+            ||gx2*gx2+(gy2+27)*(gy2+27)<17.6)
+            col=SWI.guardHi;
+          if(Math.abs(gx2)/6+Math.abs(gy2)/7.5<1)col=SWI.gem;
+          if(Math.abs(gx2+2)<1.2&&Math.abs(gy2+2.5)<1.2)col=SWI.white;
+        }
+        /* 刃本体: 中心線がしなりで曲がる。上面は明るく下面は暗く、
+           樋と白い刃の光、光の筋が走る。振り切りの後半は
+           縁からディザで崩れる */
+        if(lx>=28&&lx<=272){
+          const half=colHalf[x];
+          if(half>0.4){
+            const dy=ly+colDy[x],d=Math.abs(dy)/half;
+            if(d<=1+1.7/Math.max(half,1)){
+              if(d>1)col=SWI.outline;
+              else if(p.dissolve>0
+                &&swingHashD[row+x]<p.dissolve*(0.25+0.75*d)){
+                /* 崩れて消えるドット(下の軌跡は残す) */
+              }else if(Math.abs(dy)<1.7&&colT[x]<0.86)col=SWI.fuller;
+              else if(d>0.84)col=SWI.white;
+              else{
+                const q=Math.round(clamp(d,0,1)*12);
+                const s=Math.round(clamp(colT[x]*0.22+colSheen[x]
+                  +(swingHashN[row+x]-0.5)*0.10,0,1)*12);
+                col=(dy<0?SWI.upper:SWI.lower)[q][s];
+              }
+            }
+          }
+        }
+        if(col){shape[row+x]=col;filled.push(row+x)}
       }
     }
-    /* 鍔: 縦の棒に金の粒と中央の宝石 */
-    const guardC=evo?"#c98f1d":"#8a6a2e",guardHi=evo?"#ffe9a3":"#e8c15a";
-    for(let y=cy-31;y<=cy+31;y++)for(let x=62;x<75;x++){
-      const edge=Math.abs(y-cy)/31;
-      if(edge>0.92&&Math.abs(x-68)>2)continue; /* 両端を丸める */
-      P.set(x,y,mix(guardHi,guardC,Math.abs(x-68)/7+edge*0.35));
+    return{shape,filled};
+  };
+  /* 形に色を付けてキャンバスにする。閃きと散るドットも
+     フレームごとに位置が変わる */
+  const swingCanvas=(shapeObj,palette,fr)=>{
+    const p=swingParams(fr),flex=p.flex;
+    const c=document.createElement("canvas");
+    c.width=SWING_W;c.height=SWING_H;
+    const x=c.getContext("2d"),img=x.createImageData(SWING_W,SWING_H);
+    for(const i of shapeObj.filled){
+      const rgb=palette.rgb[shapeObj.shape[i]];
+      const o=i*4;
+      img.data[o]=rgb[0];img.data[o+1]=rgb[1];
+      img.data[o+2]=rgb[2];img.data[o+3]=255;
     }
-    P.ellipse(68,cy-27,4,4,guardHi);P.ellipse(68,cy+27,4,4,guardHi);
-    P.poly([[68,cy-7],[74,cy],[68,cy+7],[62,cy]],evo?"#9b5de5":"#8a4dff");
-    P.set(66,cy-2,"#ffffff");
-    /* 柄: 斜め巻きの縞 */
-    for(let x=27;x<62;x++)for(let y=cy-6;y<=cy+6;y++){
-      if(Math.abs(y-cy)>6-Math.abs(x-44)*0.04)continue;
-      P.set(x,y,Math.floor((x+y)/6)%2?"#5a3d22":"#7a5636");
+    x.putImageData(img,0,0);
+    const sparkle=(cx,cy,r,col)=>{
+      x.fillStyle=col;
+      x.fillRect(Math.round(cx)-1,Math.round(cy-r),2,Math.round(r*2));
+      x.fillRect(Math.round(cx-r),Math.round(cy)-1,Math.round(r*2),2);
+      x.fillStyle="#ffffff";
+      x.fillRect(Math.round(cx)-1,Math.round(cy)-1,2,2);
+    };
+    const trailCols=palette.idx.trail.map(i=>palette.pal[i]);
+    if(p.u<0.40){ /* 構え: 光が刃の上を刃先へ走る */
+      const k=p.u/0.40,sx=50+190*k,t=clamp((sx-30)/238,0,1);
+      sparkle(SWING_AX+sx,
+        SWING_AY-flex*27*t*t-swingHalf(sx,0),3+5*k,trailCols[1]);
+      if(k>0.55)sparkle(SWING_AX+70,SWING_AY-24,3,trailCols[2]);
+    }else if(p.u<0.78){ /* 振り: 刃先の閃きと弧から散るドット */
+      const k=(p.u-0.40)/0.38;
+      if(k<0.3)sparkle(SWING_AX+258,SWING_AY-flex*27+6,7,trailCols[1]);
+      x.fillStyle=trailCols[2];
+      for(let i=0;i<4;i++){
+        const a=-0.14-i*0.17-0.3*k,rr=240+((i*37+fr*13)%18);
+        x.fillRect(Math.round(SWING_AX+Math.cos(a)*rr),
+          Math.round(SWING_AY+Math.sin(a)*rr),2,2);
+      }
+    }else{ /* 振り切り: 落ちていくドット */
+      const k=(p.u-0.78)/0.22;
+      x.fillStyle=trailCols[2];
+      for(let i=0;i<5;i++){
+        if(bandHash(i+637,fr-273)<=k*0.8)continue;
+        x.fillRect(SWING_AX+150+i*26,
+          Math.round(SWING_AY+16+k*30+((i*29)%17)),2,2);
+      }
     }
-    /* 柄頭: 金の円に宝石 */
-    P.ellipse(19,cy,9,9,guardC);
-    P.ellipse(19,cy,6,6,guardHi);
-    P.ellipse(19,cy,3,3,evo?"#9b5de5":"#8a4dff");
-    P.set(17,cy-3,"#ffffff");
-  },evo?"#4a3208":"#1c2733");
-  ATK.blade=bladeSprite(false);
-  ATK.bladeEvo=bladeSprite(true);
+    return c;
+  };
+  ATK.bladeFrames=[];ATK.bladeEvoFrames=[];
+  for(let fr=0;fr<SWING_FRAMES;fr++){
+    const shape=swingShape(fr);
+    ATK.bladeFrames.push(swingCanvas(shape,SWING_PAL,fr));
+    ATK.bladeEvoFrames.push(swingCanvas(shape,SWING_PAL_EVO,fr));
+  }
+  swingRad=swingAng=swingHashT=swingHashG=swingHashD=swingHashN=null;
+  ATK.bladeSwing={ax:SWING_AX,ay:SWING_AY,
+    offs:Array.from({length:SWING_FRAMES},(_,fr)=>swingParams(fr).off)};
 
   /* ===== 爆発 24フレーム(炎/赤黒/金) =====
      単純な星型ではなく、ノイズでうねる火球として細かく描く。
@@ -5590,48 +5820,32 @@ function greatswordSwingHit(bd,t0,t1){
   }
 }
 /* 自機周辺の振りかぶりアニメーション描画: 構え→振り→振り切り。
-   振っている間は刃の残像と扇形の軌跡を重ねて速さを見せる。
-   刃先が判定半径(swingR)に届く大きさで描く */
+   剣・残像・軌跡は全部ドット絵の24フレーム(ATK.bladeFrames/
+   bladeEvoFrames)で、形も角度もフレームごとに段階で進む。
+   1枚絵の滑らかな回転や、滑らかな弧の軌跡は描かない。
+   刃先が判定半径(swingR)に届く大きさで、ドットを補間せずに
+   そのまま出す。判定(greatswordSwingHit)と帯は従来通り */
 function drawGreatswordSwing(bd){
   const cur=greatswordSwingAt(bd,bd.t);
   if(!cur||cur.alpha<=0)return;
-  const R=bd.swingR||170,spr=bd.evo?ATK.bladeEvo:ATK.blade;
-  if(!spr)return;
-  const wd=R*320/268,hd=wd*spr.height/spr.width; /* 刃先(x=312)がRに届く */
-  const drawBlade=(off,alpha)=>{
-    ctx.save();ctx.translate(bd.x,bd.y);ctx.rotate(bd.ang+off);
-    ctx.globalAlpha=alpha;
-    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
-    ctx.drawImage(spr,-44/320*wd,-hd/2,wd,hd);
-    ctx.restore();
-  };
-  /* 振りの軌跡: 刃が掃いた扇形を薄く光らせる */
-  if(bd.t>bd.charge*0.6){
-    ctx.save();
-    ctx.globalCompositeOperation="lighter";
-    ctx.lineCap="round";
-    const arcFrom=bd.ang+Math.max(-2.75,cur.off-1.7);
-    ctx.globalAlpha=cur.alpha;
-    ctx.strokeStyle=bd.evo?"rgba(245,197,66,0.13)":"rgba(183,205,230,0.12)";
-    ctx.lineWidth=R*0.30;
-    ctx.beginPath();
-    ctx.arc(bd.x,bd.y,R*0.76,arcFrom,bd.ang+cur.off,false);
-    ctx.stroke();
-    ctx.strokeStyle=bd.evo?"rgba(255,233,163,0.26)":"rgba(234,243,255,0.24)";
-    ctx.lineWidth=Math.max(3,R*0.05);
-    ctx.beginPath();
-    ctx.arc(bd.x,bd.y,R*0.94,arcFrom,bd.ang+cur.off,false);
-    ctx.stroke();
-    ctx.globalAlpha=1;
-    ctx.restore();
-    /* 残像: 少し前の刃の位置を薄く重ねる */
-    for(let k=3;k>=1;k--){
-      const prev=greatswordSwingAt(bd,bd.t-0.02*k);
-      if(prev&&bd.t-0.02*k>bd.charge*0.6)
-        drawBlade(prev.off,cur.alpha*(0.10+0.07*(3-k)));
-    }
-  }
-  drawBlade(cur.off,cur.alpha);
+  const frames=bd.evo?ATK.bladeEvoFrames:ATK.bladeFrames;
+  const meta=ATK.bladeSwing;
+  if(!frames||!meta)return;
+  /* 溜め時間(通常/進化で違う)を構え/振り/振り切りの
+     フレーム時刻uへ割り当てる */
+  const C=bd.charge;let u;
+  if(bd.t<C*0.6)u=0.40*clamp(bd.t/Math.max(0.01,C*0.6),0,1);
+  else if(bd.t<C)
+    u=0.40+0.38*clamp((bd.t-C*0.6)/Math.max(0.01,C*0.4),0,1);
+  else u=0.78+0.22*clamp((bd.t-C)/0.30,0,1);
+  const fr=Math.min(frames.length-1,Math.floor(u*frames.length));
+  const spr=frames[fr],sc=(bd.swingR||170)/268;
+  ctx.save();ctx.translate(bd.x,bd.y);
+  ctx.rotate(bd.ang+meta.offs[fr]);
+  ctx.globalAlpha=cur.alpha;
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(spr,-meta.ax*sc,-meta.ay*sc,spr.width*sc,spr.height*sc);
+  ctx.restore();
 }
 /* 大剣の出現: 溜めが終わった瞬間に呼ばれ、横には振らず太い範囲攻撃が
    ずどーんと一気に出て、その瞬間に楔形の範囲へ判定を出す。
