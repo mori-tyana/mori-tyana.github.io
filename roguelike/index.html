@@ -977,7 +977,7 @@ function builtinConfig(){return {
     {id:"dark",name:"黒魔術",icon:"炎",iconKey:"dark",behavior:"dark",
      desc:"炎の弾を素早く一番近くの敵へ次々と飛ばす。常に1発で、レベルアップで発射速度が上がる",
      dmg:9,evoDmg:14.4,cd:0.36,count:1,speed:430,pierce:0,area:78,
-     evoName:"赤黒い黒魔術",evoDesc:"炎が赤黒くなり、着弾時に爆発して範囲ダメージ",
+     evoName:"赤黒い黒魔術",evoDesc:"黒いドクロになり、発射後0.2秒はゆっくり進んでから素早く敵へホーミングし、着弾時に爆発して範囲ダメージ",
      evoPassive:"grimoire"},
     {id:"fist",name:"拳",icon:"拳",iconKey:"fist",behavior:"fist",
      desc:"近距離の敵の方向へ、小さく半透明な拳の衝撃を扇型にランダムに、0.1秒間隔で5回連続で出してから少し休む",
@@ -1615,6 +1615,17 @@ function migrateCfg(cfg){
       if(w.desc==="短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に太く長い棒状の光が現れて自機の周りを素早く一回転する。一回転ぶんの重い一撃で、判定範囲に入った敵弾も消す。クールタイムは長く、レベルアップで光が大きくなって回る半径が広がる。進化すると三回転になる")w.desc="短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に太く長い棒状の光が現れて自機の周りを素早く一回転する。一回転ぶんの重い一撃。クールタイムは長く、レベルアップで光が大きくなって回る半径が広がる。進化すると三回転になり、判定範囲に入った敵弾も消すようになる";
     });
     cfg.version=44;cfg._migrated=true;
+  }
+  if((cfg.version||0)<45){
+    /* 進化黒魔術(ドクロ): 発射後0.2秒は遅く進んでから素早く
+       ホーミングする挙動に変更(通常の黒魔術・威力・クールタイムや
+       デバッグで変えた数値は残す)。旧初期値の説明文だけ新しくする */
+    (cfg.weapons||[]).forEach(w=>{
+      if(w.behavior!=="dark")return;
+      if(w.evoDesc==="炎が赤黒くなり、着弾時に爆発して範囲ダメージ")
+        w.evoDesc="黒いドクロになり、発射後0.2秒はゆっくり進んでから素早く敵へホーミングし、着弾時に爆発して範囲ダメージ";
+    });
+    cfg.version=45;cfg._migrated=true;
   }
   return cfg;
 }
@@ -5013,8 +5024,7 @@ const ATK={};
    コイン・回復ハート・宝箱(正面)・マグネットは、承認済みの
    アイコンシートから切り取って白背景を透過した画像を使う。
    フィールド表示(SPR)とUI表示(ICONS)の両方を同じ絵に差し替える。
-   経験値ジェムだけは画像を使わず、描画側で簡素な青緑の
-   ひし形をゲーム内生成する。読み込み前は従来の生成絵が
+   経験値ジェムだけは画像を使わず、従来どおり描画側で描く。読み込み前は従来の生成絵が
    そのまま表示されるので、空白にはならない */
 const APPROVED_ICON_SRC={
   sword:"data:image/webp;base64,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",
@@ -7092,7 +7102,7 @@ function gainExp(n){
 }
 /* ---- 武器(自動攻撃) ----
    斬撃=銀の平たいスウッシュ形が敵の位置に直接現れる。レベルで連続攻撃回数アップ→進化で金色・巨大化
-   黒魔術=炎の弾を素早く一番近くの敵へ1発ずつ。レベルで発射速度アップ→進化で赤黒く着弾爆発
+   黒魔術=炎の弾を素早く一番近くの敵へ1発ずつ。レベルで発射速度アップ→進化でドクロになり、0.2秒ゆっくり進んでから素早くホーミングして着弾爆発
    拳=小さい半透明の衝撃を扇型に0.1秒間隔で5回連続→休止→進化で長い龍1匹を約1.8秒間隔で速く遠距離まで飛ばし、頭から尾まで6区間で多段ヒット
    アンク=周回して終わりに爆発→進化で全画面爆発
    大剣=溜めて、太く長い棒状の光が自機の周りを素早く一回転する回転斬り。レベルで回る半径アップ→進化で三回転になって判定範囲の敵弾も消すようになり、溜めは短くなるがクールタイムは長くなる。金の光 */
@@ -7749,9 +7759,13 @@ function updateWeapons(dt){
          nearestTargetが選んだ敵。ボス含む)へ素早く次々と出す。
          発射の速さ・威力・進化の爆発は従来通り。通常は細い炎に合わせて判定半径を10→7に、進化のドクロも小さくして判定半径を13→9にした(表示とオーラも連動して縮む) */
       const a=Math.atan2(tgt.y-(p.y-14),tgt.x-p.x)+rand(-0.03,0.03);
-      G.pbullets.push({kind:"darkfire",x:p.x,y:p.y-14,vx:Math.cos(a)*s.speed,vy:Math.sin(a)*s.speed,
-        dmg:s.dmg,pierce:0,r:(w.evo?9:7)*s.areaMul,area:s.area,life:2.0,travel:0,
-        maxTravel:760*s.areaMul,evo:w.evo,t:rand(0,TAU),hitSet:new Set()});
+      /* 進化(ドクロ)は発射後0.2秒だけ遅く進み、その後素早く
+         対象へホーミングする(updatePBullets側)。通常は従来通り */
+      const spd0=w.evo?s.speed*0.16:s.speed;
+      G.pbullets.push({kind:"darkfire",x:p.x,y:p.y-14,vx:Math.cos(a)*spd0,vy:Math.sin(a)*spd0,
+        dmg:s.dmg,pierce:0,r:(w.evo?9:7)*s.areaMul,area:s.area,life:w.evo?2.6:2.0,travel:0,
+        maxTravel:(w.evo?1500:760)*s.areaMul,evo:w.evo,t:rand(0,TAU),hitSet:new Set(),
+        age:0,fullSpeed:s.speed,target:w.evo?tgt.ref:null});
     }else if(def.behavior==="fist"&&!w.evo){
       /* バースト開始: 0.1秒間隔で5回連続。最初の1回はすぐ出て、
          5回終わったらクールタイム(s.cd)に入る */
@@ -7843,6 +7857,31 @@ function updatePBullets(dt){
   for(const b of G.pbullets){
     b.life-=dt;
     if(b.t!==undefined)b.t+=dt;
+    if(b.kind==="darkfire"&&b.evo){
+      /* 進化ドクロ: 発射後0.2秒は遅いまま進み、その後は素早く
+         対象へホーミングする。対象が倒れていたら一番近くの敵へ
+         狙いを変える */
+      b.age=(b.age||0)+dt;
+      if(b.age>=0.2){
+        if(!b.target||b.target.dead){
+          const nt=nearestTarget(b.x,b.y,900);
+          b.target=nt?nt.ref:null;
+        }
+        const cur=Math.hypot(b.vx,b.vy)||1;
+        const top=(b.fullSpeed||430)*1.7;
+        const spd=Math.min(top,cur+top*3.2*dt); /* 一気に加速する */
+        let ang=Math.atan2(b.vy,b.vx);
+        if(b.target){
+          const want=Math.atan2(b.target.y-b.y,b.target.x-b.x);
+          let diff=want-ang;
+          while(diff>Math.PI)diff-=TAU;
+          while(diff<-Math.PI)diff+=TAU;
+          const turn=10*dt; /* 旋回速度(rad/秒) */
+          ang+=clamp(diff,-turn,turn);
+        }
+        b.vx=Math.cos(ang)*spd;b.vy=Math.sin(ang)*spd;
+      }
+    }
     b.x+=b.vx*dt;b.y+=b.vy*dt;
     b.travel+=(b.travel!==undefined?Math.hypot(b.vx,b.vy)*dt:0);
     if(b.maxTravel&&b.travel>=b.maxTravel){
@@ -8725,23 +8764,13 @@ function render(){
                                :TILES.grass[Math.floor(hash2(tx,ty)*4)];
     ctx.drawImage(tile,wx,wy,TS,TS);
   }
-  // gems: 経験値ジェムは画像を使わず、簡素な青緑のひし形をゲーム内で描く
+  // gems
   for(const g of G.gems){
-    const w=g.val>=12?18:g.val>=4?14:11,h=w*1.45;
-    ctx.save();ctx.translate(g.x,g.y+Math.sin(g.t*5)*2);
-    ctx.beginPath();
-    ctx.moveTo(0,-h/2);ctx.lineTo(w/2,0);ctx.lineTo(0,h/2);
-    ctx.lineTo(-w/2,0);ctx.closePath();
-    ctx.fillStyle="#149e8c";ctx.fill();
-    ctx.beginPath(); /* 左の面だけ明るくして立体感を出す */
-    ctx.moveTo(0,-h/2);ctx.lineTo(-w/2,0);ctx.lineTo(0,h/2);
-    ctx.closePath();ctx.fillStyle="#3fd8c2";ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(0,-h/2);ctx.lineTo(w/2,0);ctx.lineTo(0,h/2);
-    ctx.lineTo(-w/2,0);ctx.closePath();
-    ctx.strokeStyle="#0b5f56";ctx.lineWidth=1.5;ctx.stroke();
-    ctx.fillStyle="rgba(255,255,255,.9)";
-    ctx.fillRect(-w*0.16,-h*0.30,2,2);
+    const s=g.val>=12?17:g.val>=4?13:10;
+    ctx.fillStyle=g.val>=12?"#ff5a7a":g.val>=4?"#5fe08a":"#4fd8e8";
+    ctx.save();ctx.translate(g.x,g.y+Math.sin(g.t*5)*2);ctx.rotate(Math.PI/4);
+    ctx.fillRect(-s/2,-s/2,s,s);
+    ctx.fillStyle="rgba(255,255,255,.85)";ctx.fillRect(-s/4,-s/4,s/2,s/2);
     ctx.restore();
   }
   // items
