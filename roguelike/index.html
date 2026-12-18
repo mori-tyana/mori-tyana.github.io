@@ -3386,10 +3386,15 @@ const ATK={};
      中では大きさの違うぼんやりした丸い光(ガウス分布)が位相ごとに
      少しずつ漂って明滅し、ぼやぼや感を保つ。座標は拳の表示幅を
      1とした単位で、拳本体はx=-0.5〜0.5、拳の上下幅は約0.43。
-     先端(x=0.44付近)の光の幅は約0.45、後ろの最大幅は約0.73 */
-  ATK.fistGlowBox={x0:-1.28,y0:-0.72,w:2.2,h:1.44};
+     先端(x=0.44付近)の光の幅は約0.5、後ろの最大幅は約0.8。
+     拳の絵は親指が下にあるぶん描画範囲の中心が軸より約0.045
+     下にあり、下の輪郭線が光の縁と重なって途切れて見えていた。
+     光の中心も同じだけ下げ、半幅を1.1倍にして輪郭の外側へ
+     薄い裾を伸ばし、下側にも光の帯が残って滑らかに消える形に
+     する。描画範囲は上下左右とも裾が透明に消え切る余白を取る */
+  ATK.fistGlowBox={x0:-1.28,y0:-0.80,w:2.2,h:1.60};
   ATK.fistGlow=(()=>{
-    const box=ATK.fistGlowBox,W=440,H=288;
+    const box=ATK.fistGlowBox,W=440,H=320,CY=0.045; /* 光の中心の下げ幅 */
     /* 半幅の制御点[x,半幅]: 後ろ端と先端は丸いキャップになるよう
        端の近くで急に細くし、中ほど後ろ寄りで一番広くする */
     const PTS=[[-1.02,0],[-1.00,0.15],[-0.95,0.245],[-0.86,0.315],
@@ -3430,7 +3435,7 @@ const ATK={};
       const x=box.x0+box.w*i/(W-1);
       let ef=Math.min(1,(x+1.02)/0.22)*Math.min(1,(0.71-x)/0.20);
       ef=ef*ef*(3-2*ef);
-      cols.push({x,hw:halfW(x),
+      cols.push({x,hw:halfW(x)*1.1,
         lon:0.42+0.58*Math.exp(-Math.pow((x-0.12)/0.62,2)),
         coreX:Math.exp(-Math.pow((x-0.18)/0.5,2)),ef});
     }
@@ -3445,20 +3450,23 @@ const ATK={};
       const c=document.createElement("canvas");c.width=W;c.height=H;
       const cx=c.getContext("2d"),img=cx.createImageData(W,H),d=img.data;
       for(let j=0;j<H;j++){
-        const y=box.y0+box.h*j/(H-1);
+        const y=box.y0+box.h*j/(H-1)-CY; /* 光の中心を拳の絵の中心へ合わせる */
         for(let i=0;i<W;i++){
           const col=cols[i];
           if(col.hw<=0.001)continue;
           const s=Math.abs(y)/col.hw;
-          if(s>=1)continue;
-          const edge=Math.pow(1-s*s,2); /* 縁で滑らかに0へ */
+          if(s>=1.55)continue; /* 薄い裾の外側は透明 */
+          const edge=s<1?Math.pow(1-s*s,1.5):0; /* 縁で滑らかに0へ */
+          const ss=s/1.55;
+          const skirt=Math.pow(1-ss*ss,2); /* 輪郭の外へ伸びる薄い裾 */
           let orb=0;
           for(const o of orbs){
             const dx=col.x-o.x,dy=y-o.y;
             orb+=o.a*Math.exp(-(dx*dx+dy*dy)/(2*o.r*o.r));
           }
           const core=Math.exp(-Math.pow(s/0.34,2))*col.coreX;
-          let t=(edge*col.lon*(0.48+0.75*orb)+0.22*core*edge)*col.ef;
+          let t=(edge*col.lon*(0.48+0.75*orb)+0.22*core*edge)*col.ef
+            +0.20*skirt*col.lon*col.ef*(0.5+0.5*orb);
           t=Math.min(1,t);
           if(t<=0.002)continue;
           const rgb=ramp(t),o=(j*W+i)*4;
@@ -6818,7 +6826,7 @@ function render(){
       ctx.imageSmoothingEnabled=false;
       ctx.globalAlpha=0.72; /* 拳本体(薄いオレンジ、少し半透明・従来通り) */
       ctx.drawImage(spr,-wdt/2,-hgt/2,wdt,hgt);
-      drawGlow(0.32); /* 拳の上の薄い光: 本体の縁を光に馴染ませる */
+      drawGlow(0.36); /* 拳の上の薄い光: 本体の縁(特に下の輪郭線)を光に馴染ませる */
       ctx.globalCompositeOperation="source-over";
       ctx.imageSmoothingEnabled=false;
     }
