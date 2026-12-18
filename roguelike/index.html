@@ -2887,10 +2887,11 @@ const ATK={};
   const fist=fr=>atkCanvas(46,34,P=>{
     const ORANGE="#ffd0a0",ORANGE_L="#fff3e0",ORANGE_D="#f2a65a",LINE="#b85c1e";
     const fx=fr?2:0;
-    /* 速度線3本(左端から手首へ向かう薄いオレンジの線) */
-    P.line(0,10.5,9+fx,10.5,2,ORANGE_L);
-    P.line(0,17,11+fx,17,2.2,ORANGE_L);
-    P.line(0,23.5,9+fx,23.5,2,ORANGE_L);
+    /* 速度線3本(手首へ向かう薄いオレンジの線。左端は絵の縁で
+       直線に切れないよう、縁から離して丸い端にする) */
+    P.line(3,10.5,9+fx,10.5,2,ORANGE_L);
+    P.line(3,17,11+fx,17,2.2,ORANGE_L);
+    P.line(3,23.5,9+fx,23.5,2,ORANGE_L);
     /* 手首のような付け根(速度線と手の甲をつなぐ) */
     P.ellipse(16+fx,17,7.5,6,ORANGE_D);
     P.ellipse(17+fx,17,6.5,5.2,ORANGE);
@@ -3376,18 +3377,101 @@ const ATK={};
   };
   ATK.haloGold=radialGlow([[0,"#fff3c4",0.9],[0.28,"#ffd76a",0.58],
     [0.58,"#e8a91c",0.30],[1,"#e09a12",0]]);
-  /* 拳(通常)の発光用: 拳のシルエットには沿わせず、ぼんやりした
-     丸い光をいくつか重ねるための、オレンジ〜金の柔らかい
-     放射グラデーション(金の後光haloGoldと交互に重ねる) */
-  /* 縁は画像の内側60%の位置で透明にし切り、外側40%は完全な
-     透明余白にする。濃さも外側へ長く尾を引いて落とすので、
-     描画範囲の上下左右どこでも直線で切れず、滑らかに消える */
-  ATK.haloFist=radialGlow([[0,"#ffe9a3",0.80],[0.22,"#ffb03d",0.52],
-    [0.45,"#f2761a",0.26],[0.70,"#f2761a",0.10],[1,"#f2761a",0]],0.60);
-  /* 拳用に交互に重ねる金色の光も、同じく縁の内側で透明にし切って
-     大きな余白を持たせる(haloGoldそのものは龍・アンク用に変えない) */
-  ATK.haloFistGold=radialGlow([[0,"#fff3c4",0.85],[0.22,"#ffd76a",0.54],
-    [0.45,"#e8a91c",0.27],[0.70,"#e09a12",0.10],[1,"#e09a12",0]],0.60);
+  /* 拳(通常)の発光: 拳を先頭にした涙型・しずく型の光を、読み込み時に
+     位相6段階ぶん焼いておく。先端(進行方向の前側)は細く拳と同じ
+     くらいの幅、後ろ側は少し広げて丸みを持たせる。形は半幅の
+     制御点列をなめらかにつないだ輪郭で、濃さは輪郭の内側で
+     中心からの相対距離と前後端からの距離の両方で落とすので、
+     縁はどこも滑らかに透明へ消え、矩形や直線の切れ目は出ない。
+     中では大きさの違うぼんやりした丸い光(ガウス分布)が位相ごとに
+     少しずつ漂って明滅し、ぼやぼや感を保つ。座標は拳の表示幅を
+     1とした単位で、拳本体はx=-0.5〜0.5、拳の上下幅は約0.43。
+     先端(x=0.44付近)の光の幅は約0.45、後ろの最大幅は約0.73 */
+  ATK.fistGlowBox={x0:-1.28,y0:-0.72,w:2.2,h:1.44};
+  ATK.fistGlow=(()=>{
+    const box=ATK.fistGlowBox,W=440,H=288;
+    /* 半幅の制御点[x,半幅]: 後ろ端と先端は丸いキャップになるよう
+       端の近くで急に細くし、中ほど後ろ寄りで一番広くする */
+    const PTS=[[-1.02,0],[-1.00,0.15],[-0.95,0.245],[-0.86,0.315],
+      [-0.70,0.355],[-0.48,0.365],[-0.20,0.35],[0.05,0.315],
+      [0.28,0.265],[0.44,0.23],[0.55,0.19],[0.63,0.135],
+      [0.685,0.07],[0.71,0]];
+    const halfW=x=>{
+      if(x<=PTS[0][0]||x>=PTS[PTS.length-1][0])return 0;
+      let i=0;while(PTS[i+1][0]<x)i++;
+      const p0=PTS[Math.max(0,i-1)],p1=PTS[i],p2=PTS[i+1],
+            p3=PTS[Math.min(PTS.length-1,i+2)];
+      const t=(x-p1[0])/(p2[0]-p1[0]);
+      const v=0.5*((2*p1[1])+(-p0[1]+p2[1])*t
+        +(2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*t*t
+        +(-p0[1]+3*p1[1]-3*p2[1]+p3[1])*t*t*t);
+      return Math.max(0,v);
+    };
+    /* ぼんやりした丸い光: [中心x,中心y,半径,濃さ,位相] */
+    const ORBS=[[-0.55,0.10,0.30,0.55,0.0],[-0.15,-0.14,0.26,0.60,1.7],
+      [0.22,0.08,0.20,0.70,3.4],[0.45,-0.02,0.13,0.80,5.1],
+      [-0.82,-0.08,0.20,0.45,2.6],[0.02,0.16,0.17,0.50,4.3]];
+    /* 色: 薄い部分はオレンジ、濃い芯は金〜白に近い色 */
+    const RAMP=[[0,242,118,26],[0.45,255,176,61],
+      [0.75,255,233,163],[1,255,250,230]];
+    const ramp=t=>{
+      for(let i=0;i<RAMP.length-1;i++){
+        const a=RAMP[i],b=RAMP[i+1];
+        if(t<=b[0]){const f=(t-a[0])/(b[0]-a[0]);
+          return[a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f,
+                 a[3]+(b[3]-a[3])*f];}
+      }
+      return RAMP[RAMP.length-1].slice(1);
+    };
+    const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+    /* 列ごとに輪郭の半幅・前後の濃さ・端の丸みを先に求める */
+    const cols=[];
+    for(let i=0;i<W;i++){
+      const x=box.x0+box.w*i/(W-1);
+      let ef=Math.min(1,(x+1.02)/0.22)*Math.min(1,(0.71-x)/0.20);
+      ef=ef*ef*(3-2*ef);
+      cols.push({x,hw:halfW(x),
+        lon:0.42+0.58*Math.exp(-Math.pow((x-0.12)/0.62,2)),
+        coreX:Math.exp(-Math.pow((x-0.18)/0.5,2)),ef});
+    }
+    const frames=[];
+    for(let fr=0;fr<6;fr++){
+      const ph=fr/6*TAU;
+      const orbs=ORBS.map(o=>({
+        x:o[0]+Math.sin(ph+o[4])*0.045,
+        y:o[1]+Math.cos(ph*0.83+o[4]*1.7)*0.04,
+        r:o[2]*(1+0.10*Math.sin(ph*1.31+o[4])),
+        a:o[3]*(0.82+0.18*Math.sin(ph*1.73+o[4]*2.1))}));
+      const c=document.createElement("canvas");c.width=W;c.height=H;
+      const cx=c.getContext("2d"),img=cx.createImageData(W,H),d=img.data;
+      for(let j=0;j<H;j++){
+        const y=box.y0+box.h*j/(H-1);
+        for(let i=0;i<W;i++){
+          const col=cols[i];
+          if(col.hw<=0.001)continue;
+          const s=Math.abs(y)/col.hw;
+          if(s>=1)continue;
+          const edge=Math.pow(1-s*s,2); /* 縁で滑らかに0へ */
+          let orb=0;
+          for(const o of orbs){
+            const dx=col.x-o.x,dy=y-o.y;
+            orb+=o.a*Math.exp(-(dx*dx+dy*dy)/(2*o.r*o.r));
+          }
+          const core=Math.exp(-Math.pow(s/0.34,2))*col.coreX;
+          let t=(edge*col.lon*(0.48+0.75*orb)+0.22*core*edge)*col.ef;
+          t=Math.min(1,t);
+          if(t<=0.002)continue;
+          const rgb=ramp(t),o=(j*W+i)*4;
+          d[o]=rgb[0];d[o+1]=rgb[1];d[o+2]=rgb[2];
+          d[o+3]=clamp(Math.round(Math.min(1,t*1.12)*0.9*255
+            +(bayer[(j&3)*4+(i&3)]/16-0.5)),0,255);
+        }
+      }
+      cx.putImageData(img,0,0);
+      frames.push(c);
+    }
+    return frames;
+  })();
   /* 龍の体全体を包む楕円の後光2枚(外側の広い光0.62と内側の濃い光
      0.5)を、あらかじめ加算で1枚に合成しておく。毎フレーム2枚
      貼る代わりに1枚貼るだけで、明滅は貼る時の濃さで付ける。
@@ -6708,49 +6792,33 @@ function render(){
       }
       ctx.imageSmoothingEnabled=false;
     }else if(b.kind==="fist"){
-      /* 拳(通常)の発光は拳本体とは完全に分離した別レイヤー。
-         大きさの違うぼんやりした丸い光(放射状グラデーション)を
-         いくつか重ね、各光は位相の違う周期でゆっくり明滅し、
-         大きさもわずかに膨らんだり縮んだり、位置も少し漂うので、
-         全体がぼやぼやと光って見える。色はオレンジ〜金のまま。
-         光の画像は縁の内側60%で透明にし切って外側に大きな透明
-         余白があるので、描画範囲の上下左右どこでも直線で切れず
-         滑らかに消える(余白ぶん直径を割って補正する)。
-         中心yも拳の表示幅基準で上下へ広く取り、拳スプライトの
-         上下の縁よりずっと外まで光が届くようにする。
-         描く順は、光(下)→拳本体→光(上・薄く)の3層で、
-         拳の上下の直線の縁が光の中で浮いて途切れて見えない
-         ようにする。火の粉は更新側のまま */
+      /* 拳(通常)の発光は拳本体とは完全に分離した別レイヤーで、
+         読み込み時に焼いた涙型の光(ATK.fistGlow)を貼るだけ。
+         先端は細く拳と同じくらいの幅、後ろは少し広く丸い。
+         中の丸い光のぼやぼやは位相フレーム側で動き、全体の濃さと
+         大きさもわずかに明滅・呼吸する。縁は全周滑らかに透明へ
+         消えるので直線の切れ目は出ない。描く順は光(下)→拳本体→
+         光(上・薄く)の3層で、拳の縁を光に馴染ませる。
+         火の粉は更新側のまま */
       const tt=b.t||0; /* 発射時にランダムな初期値が入るので拳ごとに位相がずれる */
-      /* [中心x,中心y,直径,濃さ,明滅の速さ,位相,漂う幅]
-         (すべて拳の表示幅基準。中心yは上下の広がりを確保する) */
-      const orbs=[
-        [-0.06, 0.00,2.30,0.42,2.6,0.0,0.05], /* 全体を包む一番大きな光 */
-        [ 0.30,-0.52,1.45,0.36,3.6,1.7,0.09], /* 前の上 */
-        [-0.44, 0.50,1.28,0.34,3.1,3.4,0.08], /* 後ろの下 */
-        [ 0.16, 0.08,0.98,0.48,4.4,5.1,0.06], /* 指の節あたりの明るい芯 */
-        [-0.30,-0.62,0.88,0.32,3.9,2.6,0.10], /* 後ろの上 */
-        [ 0.52, 0.60,0.74,0.30,5.0,4.3,0.09], /* 前の下の小さい光 */
-      ];
-      const drawOrbs=mul=>{
+      const glowFr=ATK.fistGlow[Math.floor(tt*9)%ATK.fistGlow.length];
+      const gb=ATK.fistGlowBox;
+      const pulse=0.84+0.16*Math.sin(tt*3.1);
+      const sx=1+0.025*Math.sin(tt*2.3+1.0);
+      const sy=1+0.045*Math.sin(tt*2.3+1.0);
+      const drawGlow=mul=>{
         ctx.globalCompositeOperation="lighter";
         ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
-        for(let i=0;i<orbs.length;i++){
-          const o=orbs[i],ph=tt*o[4]+o[5];
-          const breathe=0.78+0.22*Math.sin(ph); /* ゆっくり明滅 */
-          const d=wdt*o[2]*(0.94+0.06*Math.sin(ph*0.83+1.3))/0.60;
-          const ox=wdt*o[0]+Math.sin(tt*1.9+o[5]*2.1)*wdt*o[6];
-          const oy=wdt*o[1]*0.82+Math.cos(tt*1.55+o[5]*1.7)*wdt*o[6]*0.8;
-          ctx.globalAlpha=o[3]*breathe*mul;
-          ctx.drawImage(i%2?ATK.haloFistGold:ATK.haloFist,ox-d/2,oy-d/2,d,d);
-        }
+        ctx.globalAlpha=pulse*mul;
+        ctx.drawImage(glowFr,gb.x0*wdt*sx,gb.y0*wdt*sy,
+          gb.w*wdt*sx,gb.h*wdt*sy);
       };
-      drawOrbs(1); /* 拳の下の光: 上下左右へはみ出して滑らかに消える */
+      drawGlow(0.95); /* 拳の下の涙型の光 */
       ctx.globalCompositeOperation="source-over";
       ctx.imageSmoothingEnabled=false;
       ctx.globalAlpha=0.72; /* 拳本体(薄いオレンジ、少し半透明・従来通り) */
       ctx.drawImage(spr,-wdt/2,-hgt/2,wdt,hgt);
-      drawOrbs(0.35); /* 拳の上の薄い光: 本体の縁を光に馴染ませる */
+      drawGlow(0.32); /* 拳の上の薄い光: 本体の縁を光に馴染ませる */
       ctx.globalCompositeOperation="source-over";
       ctx.imageSmoothingEnabled=false;
     }
