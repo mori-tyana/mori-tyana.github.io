@@ -2741,48 +2741,144 @@ const ATK={};
   },null);
   ATK.flame=[flame(0),flame(1),flame(2),flame(3)];
 
-  /* ===== 黒魔術(進化): 黒いドクロ 4フレーム(ドット絵) =====
-     口が開閉し、目の光が明滅する本体だけの絵。周りの赤黒い
+  /* ===== 黒魔術(進化): 黒いドクロ 回転16方向×口・目の4位相(ドット絵) =====
+     正面→横顔→後頭部→横顔→正面と、頭がぐるっと回る向きごとの絵。
+     1枚絵を回すのではなく、顔のパーツを頭の表面の位置から投影して
+     向きごとに描き分け、裏へ回った目・歯・鼻は描かない。
+     口の開閉と目の光は回転とは別の位相で重ねる。周りの赤黒い
      オーラは描画側で別に滑らかな発光として重ねるので、
      本体とオーラは別々の位相で動く。着弾時の爆発は従来通り */
-  const skull=fr=>atkCanvas(40,38,P=>{
+  const SKULL_ROT=16;
+  ATK.skullRot=SKULL_ROT;
+  const skull=(rot,fr)=>atkCanvas(40,38,P=>{
     const BONE="#1b121c",BONE_L="#382433",BONE_D="#0d0810",
       HOLE="#050308",TEETH="#5a3d4c",RIM="#8f2a44";
     const jaw=[0,1.6,3,1.6][fr]; /* 口の開き具合 */
     const eye=[1.0,1.6,1.15,1.9][fr]; /* 目の光の大きさ */
-    /* 頭蓋: 黒い骨に左上の照りと右下の影 */
-    P.ellipse(20,15,13,11.5,BONE);
-    P.ellipse(15.5,10.5,7.5,5.5,BONE_L);
-    P.ellipse(25.5,19.5,6.5,5.5,BONE_D);
-    P.ellipse(20,14,10.5,9,BONE);
-    P.ellipse(15,10,6,4,BONE_L);
-    /* 頬骨 */
-    P.ellipse(10,22,4,3.4,BONE);
-    P.ellipse(30,22,4,3.4,BONE);
-    /* 額のひびと縁の赤い照り */
-    P.line(24,4.5,22,8.5,1.2,HOLE);
-    P.line(22,8.5,24.5,10.5,1.2,HOLE);
-    P.line(9,9,12,5.5,1.6,RIM);
-    P.line(31,9,28.5,5.5,1.4,RIM);
-    /* 口の中(開くほど広がる暗い隙間)と上の歯 */
-    P.rect(13,24.8,14,1.4+jaw,HOLE);
-    for(let x=13;x<=25;x+=3)P.rect(x,23.8,2,2.6,TEETH);
-    /* 下顎(フレームで上下し、口が開閉する)と下の歯 */
-    P.ellipse(20,29.5+jaw,9,4.2,BONE);
-    P.rect(12,26.8+jaw,16,3,BONE);
-    P.ellipse(16,30+jaw,5,2.6,BONE_L);
-    for(let x=14;x<=24;x+=3)P.rect(x,26.4+jaw,2,2.2,TEETH);
-    /* 眼窩と、明滅する赤い目の光 */
-    [13.5,26.5].forEach(ex=>{
-      P.ellipse(ex,16.5,4.2,5,HOLE);
-      P.ellipse(ex,16.5,eye+1.1,eye+1.4,"#8f1226");
-      P.ellipse(ex,16.5,eye*0.6,eye*0.75,"#ff5a3c");
+    /* 回転角: 0=正面、1/4周=横顔(右向き)、1/2周=後頭部、3/4周=横顔(左向き)。
+       顔のパーツは頭の表面の位置(X=左右、Z=前後)を縦軸まわりに
+       回して投影するので、斜め・横・後ろでは向きなりの絵になる。
+       裏へ回ったパーツは描かない */
+    const th=rot/SKULL_ROT*TAU,sn=Math.sin(th),cs=Math.cos(th);
+    const side=Math.abs(sn),front=Math.max(0,cs),back=Math.max(0,-cs);
+    const px=(X,Z)=>20+X*cs+Z*sn;   /* 表面の点の画面x */
+    const dep=(X,Z)=>-X*sn+Z*cs;    /* 手前ほど大きい(見える側の判定) */
+    /* 後ろ向きでは口の開きはほとんど見えないので、下顎の下がりも控える */
+    const drop=jaw*(0.25+0.75*clamp((cs+0.7)/1.2,0,1));
+    /* 頭蓋: 横向きでは前後に長く、後ろ向きでは少し細い。
+       照りと影は光の向きとして画面に固定し、ひびや縫合線だけが
+       頭と一緒に回る */
+    const crx=13+1.6*side*side-0.2*back,ccx=20-0.8*sn;
+    P.ellipse(ccx,15,crx,11.5,BONE);
+    P.ellipse(ccx-4.5,10.5,7.5,5.5,BONE_L);
+    P.ellipse(ccx+5.5,19.5,6.5,5.5,BONE_D);
+    P.ellipse(ccx,14,crx-2.5,9,BONE);
+    P.ellipse(ccx-5,10,6,4,BONE_L);
+    /* 横顔では後頭部の下にくびれを作る(頭蓋と下顎の間のへこみ) */
+    if(side>0.35)P.eraseEllipse(px(0,-8.5),28.5,5.5*side,3.6);
+    /* 縁の赤い照り */
+    P.line(ccx-crx+2,9,ccx-crx+5,5.5,1.6,RIM);
+    P.line(ccx+crx-2,9,ccx+crx-4.5,5.5,1.4,RIM);
+    /* 額のひび(正面の右寄り。回って裏へ行くと消える) */
+    if(dep(3,10)>-1){
+      P.line(px(4,9.5),4.5,px(2,10.5),8.5,1.2,HOLE);
+      P.line(px(2,10.5),8.5,px(4.5,9.5),10.5,1.2,HOLE);
+    }
+    /* 後頭部: 中央の縫合線、ラムダ縫合、小さなひび、後頭の稜線 */
+    if(back>0.2){
+      P.line(px(0,-6),4.8,px(0,-10.5),9,1.2,HOLE);
+      let prev=null;
+      for(let X=-9;X<=9;X+=2.25){
+        const Z=-9.5+Math.abs(X)*0.28,y=8.5+Math.pow(Math.abs(X)/9,2)*5;
+        const pt=[px(X,Z),y];
+        if(prev&&dep(X,Z)>0)P.line(prev[0],prev[1],pt[0],pt[1],1.2,HOLE);
+        prev=pt;
+      }
+      P.line(px(-3,-11),14,px(-4.5,-10),18,1.2,HOLE);
+      P.line(px(-4.5,-10),18,px(-2.5,-10.5),20.5,1.2,HOLE);
+      P.ellipse(20,23.5,8*back,4,BONE_D);
+      P.ellipse(20,21.8,7.6*back,4,BONE);
+    }
+    /* こめかみの縫合線(耳の上を通る弧。見える側の側頭部) */
+    if(side>0.55){
+      const Xv=-Math.sign(sn)*11.5;
+      const pts=[[4.5,12.8],[0,11.6],[-4.5,12.8]];
+      for(let i=0;i<pts.length-1;i++)
+        if(dep(Xv,(pts[i][0]+pts[i+1][0])/2)>-2)
+          P.line(px(Xv,pts[i][0]),pts[i][1],px(Xv,pts[i+1][0]),pts[i+1][1],1,BONE_D);
+    }
+    /* 頬骨の張り出し(見える側だけ)と、耳の後ろの乳様突起 */
+    [-10,10].forEach(X=>{
+      if(dep(X,5)>-3.5)
+        P.ellipse(px(X,5),22,2+2*Math.abs(cs),3.4,BONE);
+      if(dep(X,-3)>-2&&back+side>0.5)
+        P.ellipse(px(X,-3),24.5,2.6,3.2,BONE);
+    });
+    /* 横顔の頬骨弓: 頬から耳の方へ伸びる骨の橋と、その下の影 */
+    if(side>0.4){
+      const Xv=-Math.sign(sn)*10;
+      P.line(px(Xv,5.5),22.6,px(Xv,-5),21.4,1.6,HOLE);
+      P.line(px(Xv,5.5),21.6,px(Xv,-5),20.4,1.8,BONE_L);
+    }
+    /* 上顎(顔の下半分の張り出し)。後ろ向きでは描かない */
+    if(cs>-0.3)P.ellipse(px(0,7.5),24,2.4+4.8*front,3.2,BONE);
+    /* 口の中の暗い隙間(開くほど広がる)と上の歯。
+       歯は歯列弓(前歯から奥歯までU字)に並べるので、横顔では
+       前歯から奥歯への列になり、後ろ向きでは裏に回って消える */
+    const teethTop=[[-6,8.8],[-3,10],[0,10.4],[3,10],[6,8.8],
+      [-6.4,5.5],[-6.4,2.2],[-6.4,-1.1],[6.4,5.5],[6.4,2.2],[6.4,-1.1]];
+    const drawTeeth=(list,y,h)=>{
+      const vis=list.filter(t=>dep(t[0],t[1])>0.5)
+        .sort((a,b)=>dep(a[0],a[1])-dep(b[0],b[1]));
+      const tw=1.9+0.5*side;
+      vis.forEach(t=>P.rect(px(t[0],t[1])-tw/2,y,tw,h,TEETH));
+      vis.forEach(t=>P.line(px(t[0],t[1])+tw/2,y+0.3,px(t[0],t[1])+tw/2,y+h-0.3,1,HOLE));
+    };
+    if(cs>-0.3){
+      P.ellipse(px(0,5.5),25.4+drop*0.5,5.4+1.8*front,1+drop*0.5,HOLE);
+      drawTeeth(teethTop,23.8,2.6);
+    }
+    /* 後ろ向きの首元の影(下顎を描く前に敷き、つながりは残す) */
+    if(back>0.2)P.ellipse(20,27.2,5*back,1.7,BONE_D);
+    /* 下顎: 横向きでは顎先が顔の向きへ出て、付け根は後ろに残る。
+       後ろ向きでは頭蓋の下に幅広く見える */
+    const jawCx=20+2.2*sn,jawRx=7+2*front+2*back;
+    P.ellipse(jawCx,29.5+drop,jawRx,4.2,BONE);
+    P.rect(jawCx-jawRx+1,26.8+drop,jawRx*2-2,3,BONE);
+    P.ellipse(jawCx-4+1.5*sn,30.5+drop,4,2,BONE_L);
+    /* 下顎の付け根(耳の下の縦の骨。見える側だけ) */
+    [-8.5,8.5].forEach(X=>{
+      if(dep(X,-3.5)>-2.5)
+        P.ellipse(px(X,-3.5),26+drop*0.4,2+1.4*Math.abs(cs),4.2,BONE);
+    });
+    /* 顎先の張り出し */
+    if(cs>-0.3)P.ellipse(px(0,8.8),30.8+drop,2+1.8*front,2.2,BONE);
+    /* 下の歯(上の歯より一回り小さい歯列弓) */
+    if(cs>-0.3)drawTeeth(teethTop.map(t=>[t[0]*0.85,t[1]-0.6]),26.4+drop,2.2);
+    /* 眉の張り出し(横顔) */
+    if(side>0.4){
+      const Xv=-Math.sign(sn)*3;
+      P.ellipse(px(Xv,9.8),12.3,2.4,1.8,BONE_L);
+    }
+    /* 眼窩と明滅する赤い目の光。裏へ回った目は描かない */
+    [-6.5,6.5].forEach(X=>{
+      const d=dep(X,9.5);
+      if(d<-1.5)return;
+      const vis=clamp((d+1)/6.5,0.2,1);
+      const ex=px(X,9.5),erx=(2.7+1.5*Math.abs(cs))*vis;
+      P.ellipse(ex,16.5,erx,4.4+0.6*Math.abs(cs),HOLE);
+      const e=eye*vis;
+      P.ellipse(ex,16.5,e+1.1,e+1.4,"#8f1226");
+      P.ellipse(ex,16.5,e*0.6,e*0.75,"#ff5a3c");
       P.set(ex,15.9,"#ffb03d");
     });
-    /* 鼻の穴 */
-    P.poly([[20,20],[17.2,25],[22.8,25]],HOLE);
+    /* 鼻の穴: 正面では三角、横顔では顔の縁の小さな窪みになる */
+    if(cs>-0.25)
+      P.poly([[px(0,10.6),20],[px(-2.8,9),25],[px(2.8,9),25]],HOLE);
   },"#3d0f1c");
-  ATK.skull=[skull(0),skull(1),skull(2),skull(3)];
+  ATK.skull=[];
+  for(let rot=0;rot<SKULL_ROT;rot++)
+    for(let fr=0;fr<4;fr++)ATK.skull.push(skull(rot,fr));
 
   /* ===== 拳: 衝撃の拳 2フレーム =====
      細身で薄いオレンジ色の拳に、左側の速度線3本と手首のような付け根を
@@ -6511,7 +6607,9 @@ function render(){
     }
     let spr,wdt;
     if(b.kind==="darkfire"&&b.evo){
-      spr=ATK.skull[Math.floor((b.t||0)*9)%4]; /* 口の開閉と目の光 */
+      /* 回転16方向(約1.07秒で1周)と口の開閉・目の光4位相を別々に進める */
+      spr=ATK.skull[(Math.floor((b.t||0)*15)%ATK.skullRot)*4
+        +Math.floor((b.t||0)*9)%4];
       wdt=b.r*3.6; /* 黒いドクロ(オーラは描画側で別に重ねる) */
     }else if(b.kind==="darkfire"){
       spr=ATK.flame[Math.floor((b.t||0)*16)%4];
