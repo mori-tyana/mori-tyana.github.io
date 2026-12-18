@@ -9080,12 +9080,12 @@ function render(){
       }
       ctx.globalCompositeOperation="source-over";
       ctx.imageSmoothingEnabled=false;ctx.globalAlpha=1;
-      /* ドクロ本体は顎(絵の下側)が進行方向を向くように回す。
-         絵の縦軸(頭頂→顎)が進行方向と一致するので、回転アニメーション
-         (正面→横顔→後頭部)は顎を前にしたままその軸まわりに回る。
+      /* ドクロ本体は頭(絵の上側・頭頂)が進行方向を向くように回す。
+         絵の縦軸(顎→頭頂)が進行方向と一致するので、回転アニメーション
+         (正面→横顔→後頭部)は頭頂を前にしたままその軸まわりに回る。
          わずかな揺れは進行方向と直交する向きに入れる */
       if(Math.cos(ang)<0)ctx.scale(1,-1); /* 左向きの反転を戻し、回る向きを保つ */
-      ctx.rotate(-Math.PI/2); /* 絵の下側(顎)を進行方向(+x)へ向ける */
+      ctx.rotate(Math.PI/2); /* 絵の上側(頭頂)を進行方向(+x)へ向ける */
       ctx.drawImage(spr,-wdt/2+Math.sin(tt*7)*1.2,-hgt/2,wdt,hgt);
     }else if(b.kind==="dragon"){
       /* 神々しい発光: 体全体を包む大きな後光を加算で敷き、その上に
