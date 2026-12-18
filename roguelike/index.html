@@ -912,6 +912,14 @@ let uidC=1;const uid=()=>"id"+(uidC++)+"_"+Math.random().toString(36).slice(2,7)
 /* ---------------- 設定(デバッグで編集可能) ---------------- */
 function pat(o){return Object.assign({type:"komai",color:"#ff5a7a",way:1,spread:0,speed:130,accel:0,curve:0,
   interval:1.6,burst:1,burstGap:0.16,aim:"aim",angle:90,rot:40,offset:0,dmg:8,laser:0},o||{})}
+/* 敵の経験値は4択(小3/中8/大15/特大35)。既存の数値は一番近い
+   選択肢に寄せる(1〜5→3、6〜11→8、12〜24→15、25以上→35。
+   ちょうど中間の5.5/11.5/25は小さい方) */
+const EXP_OPTS=[[3,"小 (3)"],[8,"中 (8)"],[15,"大 (15)"],[35,"特大 (35)"]];
+function snapExp(v){
+  const n=Number.isFinite(+v)?+v:3;
+  return EXP_OPTS.reduce((best,o)=>Math.abs(o[0]-n)<Math.abs(best-n)?o[0]:best,3);
+}
 /* 敵100種の仮置き(提供画像100体。名前は見た目からの仮名で、デバッグで変更できる)。
    弱い順に並べてあり、出現期間は30秒ごとに10種ずつ入れ替わるので、
    5分の道中で100種すべてが登場する(序盤は弱く、後半ほど硬く・弾幕持ちが増える)。
@@ -1021,7 +1029,7 @@ const ENEMY_ROSTER=[
 ];
 function enemyDef(id,name,hp,speed,move,contact,exp,coin,size,dm){
   return {id:id,name:name,sprite:id,img:"",hp:hp,speed:speed,move:move,contact:contact,
-    exp:exp,coin:coin,size:size,
+    exp:snapExp(exp),coin:coin,size:size,
     danmaku:dm?Object.assign(pat(dm[2]),{enabled:1,trigger:dm[0],hpPct:dm[1]})
               :Object.assign(pat(),{enabled:0,trigger:"enter",hpPct:50})};
 }
@@ -1074,7 +1082,7 @@ function newWeaponDefs(){return [
   {id:"light",name:"光魔法",icon:"光",iconKey:"light",behavior:"light",
    desc:"光弾を放ち、着地点で攻撃して回復エリアを残す。着地するたびに跳ねて次の着地点へ進み、レベルアップでバウンド数が増える。攻撃判定は着地時だけ",
    dmg:8,evoDmg:12,cd:2.0,count:1,speed:380,pierce:0,area:74,heal:2.4,
-   evoName:"天の光",evoDesc:"敵の真上から光を降らせる必中攻撃になり、8回バウンドして着地のたびに攻撃と回復エリアを出す",
+   evoName:"天の光",evoDesc:"敵の真上から光を降らせる必中攻撃になり、8回バウンドぶんの光柱が短い間隔で素早く連続して降って、着地のたびに攻撃と回復エリアを出す。その後は長めのクールタイムに入る",
    evoPassive:"robe"},
   {id:"charge",name:"突進",icon:"突",iconKey:"charge",behavior:"charge",
    desc:"発動前に短く溜めてから、一定期間無敵になって移動速度が2倍になり、オレンジの矢印と放射するレーザー光を纏う。その状態で敵に触れるとダメージを与えてノックバックさせる。終わる直前は点滅して知らせる。レベルアップで時間が延び、クールタイムは変わらない",
@@ -1998,6 +2006,19 @@ function migrateCfg(cfg){
         w.evoDesc=d.evoDesc;
     });
     cfg.version=58;cfg._migrated=true;
+  }
+  if((cfg.version||0)<59){
+    /* 敵の経験値を小3/中8/大15/特大35の4択にし、既存値は
+       一番近い選択肢に寄せる。天の光(連発間隔短縮・長めの
+       クールタイム)の旧初期値の説明文も新しくする */
+    (cfg.enemies||[]).forEach(e=>{e.exp=snapExp(e.exp)});
+    const fresh={};newWeaponDefs().forEach(d=>fresh[d.behavior]=d);
+    (cfg.weapons||[]).forEach(w=>{
+      if(w.behavior==="light"&&fresh.light
+        &&w.evoDesc==="敵の真上から光を降らせる必中攻撃になり、8回バウンドして着地のたびに攻撃と回復エリアを出す")
+        w.evoDesc=fresh.light.evoDesc;
+    });
+    cfg.version=59;cfg._migrated=true;
   }
   return cfg;
 }
@@ -7044,7 +7065,7 @@ const MOVE_OPTS=[["chase","自機を追う"],["sine","蛇行しながら追う"]
 const TRIGGER_OPTS=[["spawn","出現直後から"],["enter","画面に入ったら"],["hp","HPが減ったら"],["death","死んだら(1回)"]];
 const AIM_OPTS=[["aim","自機狙い"],["rotate","回転放射"],["fixed","固定角度"],["random","ランダム"]];
 const BOSS_MOVE_OPTS=[["sway","左右に揺れる"],["teleport","ワープ移動"],["center","自機の上で静止"],["chase","ゆっくり追う"],["orbit","円運動"]];
-const BEHAVIOR_OPTS=[["slash","斬撃(平たいスウッシュ形・敵の位置に出現)"],["dark","黒魔術(炎の弾)"],["fist","拳(小さい衝撃を扇型に0.1秒間隔で5回連続→休止→画面を横切るほど長い龍1匹を約2.8秒間隔)"],["ankh","アンク(周回+爆発)"],["greatsword","大剣(溜めの粒子→太く長い棒状の光が自機を素早く一回転する。進化後は三回転になって判定範囲の敵弾も消し、溜めは短いがクールタイムは長い)"],["light","光魔法(着地点で攻撃+回復エリア、レベルでバウンド増加→進化で天の光・必中8回バウンド)"],["charge","突進(溜め→無敵+速度2倍・オレンジの矢印と放射レーザー光で接触ダメージ、終了直前に点滅、レベルで時間延長→進化で速度2.5倍・薄い虹色レーザー+接触爆発)"],["necro","ネクロマンス(青い炎を纏った白いドクロが敵の攻撃を引きつける。炎が消えてからクールタイム開始・重ね掛けなし→進化で黒いドクロになり、死ぬと爆発・時間切れは敵へ激突して爆発)"],["mechanic","メカニック(広がり続ける範囲が被弾/最大射程で円形に発動→進化で多段ヒット+クールタイムなし、最大で一度防ぐバリア5秒)"]];
+const BEHAVIOR_OPTS=[["slash","斬撃(平たいスウッシュ形・敵の位置に出現)"],["dark","黒魔術(炎の弾)"],["fist","拳(小さい衝撃を扇型に0.1秒間隔で5回連続→休止→画面を横切るほど長い龍1匹を約2.8秒間隔)"],["ankh","アンク(周回+爆発)"],["greatsword","大剣(溜めの粒子→太く長い棒状の光が自機を素早く一回転する。進化後は三回転になって判定範囲の敵弾も消し、溜めは短いがクールタイムは長い)"],["light","光魔法(着地点で攻撃+回復エリア、レベルでバウンド増加→進化で天の光・必中8回バウンドを0.07秒間隔で連発し、その後長めのクールタイム)"],["charge","突進(溜め→無敵+速度2倍・オレンジの矢印と放射レーザー光で接触ダメージ、終了直前に点滅、レベルで時間延長→進化で速度2.5倍・薄い虹色レーザー+接触爆発)"],["necro","ネクロマンス(青い炎を纏った白いドクロが敵の攻撃を引きつける。炎が消えてからクールタイム開始・重ね掛けなし→進化で黒いドクロになり、死ぬと爆発・時間切れは敵へ激突して爆発)"],["mechanic","メカニック(広がり続ける範囲が被弾/最大射程で円形に発動→進化で多段ヒット+クールタイムなし、最大で一度防ぐバリア5秒)"]];
 const STAT_OPTS=[["atk","攻撃力%"],["speed","移動速度%"],["area","攻撃範囲%"],["magnet","吸引範囲%"],["hp","最大HP"],["exp","経験値%"],
   ["cd","クールタイム短縮%"],["coin","コイン%"],["regen","毎秒回復"],["defense","防御力(被ダメージ-% )"],["ult","必殺充填%"],
   ["reroll","リロール+回"],["revive","復活回数"],["hit","当たり判定半径±"]];
@@ -7052,7 +7073,7 @@ function getPath(o,p){return p.split(".").reduce((a,k)=>a==null?a:a[k],o)}
 function setPath(o,p,v){const ks=p.split(".");let a=o;for(let i=0;i<ks.length-1;i++)a=a[ks[i]];a[ks[ks.length-1]]=v}
 function F(label,path,type,opts){
   const v=getPath(CFG,path);
-  if(type==="select")return '<label>'+label+'<select data-path="'+path+'" data-type="text">'+
+  if(type==="select"||type==="selectnum")return '<label>'+label+'<select data-path="'+path+'" data-type="'+(type==="selectnum"?"num":"text")+'">'+
     opts.map(o=>'<option value="'+esc(o[0])+'"'+(String(v)===String(o[0])?" selected":"")+">"+esc(o[1])+"</option>").join("")+"</select></label>";
   if(type==="check")return '<label>'+label+'<select data-path="'+path+'" data-type="num">'+
     '<option value="1"'+(v?" selected":"")+'>有効</option><option value="0"'+(!v?" selected":"")+">無効</option></select></label>";
@@ -7261,7 +7282,7 @@ function renderDebug(){
         F("名前",p+".name","text")+F("画像(ドット絵)",p+".sprite","select",SPRITE_OPTS)+
         '<label>画像アップロード<input type="file" accept="image/*" data-imgpath="'+p+'.img"></label>'+
         F("HP",p+".hp","num")+F("移動速度",p+".speed","num")+F("移動の仕方",p+".move","select",MOVE_OPTS)+
-        F("接触ダメージ",p+".contact","num")+F("経験値",p+".exp","num")+F("コイン期待値",p+".coin","num")+
+        F("接触ダメージ",p+".contact","num")+F("経験値",p+".exp","selectnum",EXP_OPTS)+F("コイン期待値",p+".coin","num")+
         F("大きさ",p+".size","num")+
         '<div class="dbgSub">弾幕</div>'+patFields(p+".danmaku",true)+
         '</div><div class="rowBtns"><button class="miniBtn" data-act="dupEnemy" data-i="'+i+'">複製</button>'+
@@ -7337,7 +7358,7 @@ function renderDebug(){
   }
   if(dbgSection==="weapons"){
     h+='<p class="dbgNote">武器はLv5まで、パッシブはLv3まで。武器Lv5＋対応パッシブ所持で進化が候補に出ます。レベルごとの伸びは自動計算です（斬撃=連続攻撃回数アップ、黒魔術=発射速度アップ（通常1発、進化後はドクロを全方向へ120度ずつ3方向に射出）、大剣=回る半径アップで常に1本、拳=小さい衝撃を0.1秒間隔で5回連続で出してから休み、進化後は画面を横切るほど長い龍1匹を約2.8秒間隔で速く飛ばし、頭から尾まで6区間で多段ヒットする）。「弾数/個数」は拳（進化前）の1回に出る数・アンクの個数と斬撃の連続回数の基礎値で、黒魔術・大剣と進化後の龍（常に1匹）では使いません。拳のクールダウンは5回連続のあとの休止の長さの基礎値で、変えると龍の発射間隔も比例して変わります。'+
-      '光魔法はレベルアップでバウンド数が増え(進化「天の光」は必中8回バウンド)、突進は発動前に短く溜め、終わる直前に点滅します。同じ敵への接触ダメージは0.2秒ごとで、矢印と放射するレーザー光は通常オレンジ・進化後は薄い虹色です。レベルアップで無敵・速度アップ（通常2倍・進化2.5倍）の時間が延びてクールタイムは変わりません。ネクロマンスは青い炎を纏った白いドクロ（進化後は黒いドクロ）で、レベルアップで個数が増え、場のドクロがすべて消えてからクールタイムが始まります（重ね掛けなし）。メカニックは被弾か最大射程で円形の専用エフェクトを出して発動します(進化は多段ヒットでクールタイムなし。最大まで溜めると一度だけ攻撃を防ぐバリアを5秒間得て、バリアで防いだ時も発動します)。武器枠・パッシブ枠は5つです。'+
+      '光魔法はレベルアップでバウンド数が増え(進化「天の光」は必中8回バウンドぶんの光柱が短い間隔で素早く連続して降り、その後は長めのクールタイムに入ります)、突進は発動前に短く溜め、終わる直前に点滅します。同じ敵への接触ダメージは0.2秒ごとで、矢印と放射するレーザー光は通常オレンジ・進化後は薄い虹色です。レベルアップで無敵・速度アップ（通常2倍・進化2.5倍）の時間が延びてクールタイムは変わりません。ネクロマンスは青い炎を纏った白いドクロ（進化後は黒いドクロ）で、レベルアップで個数が増え、場のドクロがすべて消えてからクールタイムが始まります（重ね掛けなし）。メカニックは被弾か最大射程で円形の専用エフェクトを出して発動します(進化は多段ヒットでクールタイムなし。最大まで溜めると一度だけ攻撃を防ぐバリアを5秒間得て、バリアで防いだ時も発動します)。武器枠・パッシブ枠は5つです。'+
       '対応は '+CFG.weapons.map(w=>esc(w.name)+'←'+esc((passiveById(w.evoPassive)||{}).name||"")).join("、")+'。'+
       '「進化ダメージ」は進化後の基礎ダメージで、通常の「ダメージ」とは別に武器ごとに設定できます（レベル補正と攻撃力％は従来通り掛かります。拳の進化・龍は6区間合計ぶん、大剣は1回転あたり・アンクの爆発などは従来の割合で計算されます）。'+
       '「範囲」は斬撃=斬撃の半径、黒魔術=進化時の爆発半径、拳=射程、アンク=周回半径、大剣=回る半径(剣の大きさ)、光魔法=着地攻撃と回復エリアの半径、突進=接触判定の半径、ネクロマンス=ドクロのダメージ範囲、メカニック=最大射程です。「弾速/速度」は光魔法=光弾の速さ、突進=速度倍率（通常の値で、進化はその1.25倍＝初期値2.5倍）、ネクロマンス=ドクロの移動速度、メカニック=範囲の拡大速度の基礎値です（実際に広がりきるまでの時間は、進化前後とも最大射程÷基礎速度−0.2秒です）。'+
@@ -7457,6 +7478,7 @@ $("debugBody").addEventListener("change",e=>{
     let v=t.value;
     if(t.dataset.type==="num")v=parseFloat(v);if(isNaN(v)&&t.dataset.type==="num")v=0;
     if(t.dataset.type==="time")v=parseTime(v);
+    if(/^enemies\.\d+\.exp$/.test(path)){v=snapExp(v);t.value=v;}
     const sm=path.match(/^skills\.(\d+)\.(max|cost)$/);
     if(sm){v=sm[2]==="max"?Math.max(1,Math.round(v)):Math.max(0,Math.round(v));t.value=v;}
     setPath(CFG,path,v);saveCfg();
@@ -7630,7 +7652,7 @@ $("debugBody").addEventListener("click",e=>{
     case "clearImg":setPath(CFG,b.dataset.path,"");rerender();break;
     case "selEnemy":dbgSelEnemy=CFG.enemies[i]?CFG.enemies[i].id:null;renderDebug();break;
     case "addEnemy":{const id=uid();CFG.enemies.push({id,name:"新しい敵",sprite:"slime",img:"",hp:20,speed:60,
-      move:"chase",contact:10,exp:1,coin:0.2,size:40,danmaku:Object.assign(pat(),{enabled:0,trigger:"enter",hpPct:50})});dbgSelEnemy=id;rerender();break}
+      move:"chase",contact:10,exp:3,coin:0.2,size:40,danmaku:Object.assign(pat(),{enabled:0,trigger:"enter",hpPct:50})});dbgSelEnemy=id;rerender();break}
     case "dupEnemy":{const c=JSON.parse(JSON.stringify(CFG.enemies[i]));c.id=uid();c.name+="のコピー";CFG.enemies.splice(i+1,0,c);dbgSelEnemy=c.id;rerender();break}
     case "delEnemy":if(CFG.enemies.length>1){CFG.enemies.splice(i,1);rerender()}break;
     case "addPeriod":CFG.periods.push({start:0,end:60,entries:[{enemy:CFG.enemies[0].id,rate:30,place:"out"}]});rerender();break;
@@ -7710,6 +7732,7 @@ function normalizeCfg(){
   });
   if(!SPRITE_KEYS.includes(CFG.boss.sprite))CFG.boss.sprite=OLD_SPRITE_MAP[CFG.boss.sprite]||"witch";
   CFG.enemies.forEach(e=>{
+    e.exp=snapExp(e.exp); /* 経験値は小3/中8/大15/特大35の4択 */
     if(!e.danmaku)e.danmaku=Object.assign(pat(),{enabled:0,trigger:"enter",hpPct:50});
     if(!SPRITE_KEYS.includes(e.sprite))e.sprite=OLD_SPRITE_MAP[e.sprite]||"slime";
   });
@@ -8436,6 +8459,11 @@ function gainExp(n){
    拳=小さい半透明の衝撃を扇型に0.1秒間隔で5回連続→休止→進化で長い龍1匹を約2.8秒間隔で速く遠距離まで飛ばし、頭から尾まで6区間で多段ヒット
    アンク=周回して終わりに爆発→進化で大きな爆発(従来の全画面半径の3分の2)
    大剣=溜めて、太く長い棒状の光が自機の周りを素早く一回転する回転斬り。レベルで回る半径アップ→進化で三回転になって判定範囲の敵弾も消すようになり、溜めは短くなるがクールタイムは長くなる。金の光 */
+/* 天の光(光魔法進化): 光柱の連発間隔は0.07秒(9本が約0.56秒で降り切る)。
+   クールタイムは通常光魔法の1.5倍で、降り終わってから始まる
+   (updateWeapons側で連発中はcdTを進めず、最後の1本でcdT=s.cdに戻す)。
+   DPM表示も同じ定数で周期を計算する */
+const HEAVEN_LIGHT_INTERVAL=0.07,HEAVEN_LIGHT_CD_MULT=1.5;
 function wStats(w,stIn,defIn){
   const def=defIn||weaponById(w.id),st=stIn||computeStats(),lv=w.lv,evo=w.evo,bh=def.behavior;
   /* レベルアップの伸び方:
@@ -8470,7 +8498,8 @@ function wStats(w,stIn,defIn){
     :Math.max(.35,((def.cd||0.34)*5*(1-.05*(lv-1))-0.8)*0.75)*st.cd; /* 拳は0.1秒間隔で5回連続のあとのクールタイム(初期値Lv1で約0.68秒、Lv5で0.42秒)。休止も短くして全体の回転を速くした */
   else if(bh==="charge")cd=Math.max(.12,(def.cd||6)*st.cd); /* レベルで時間は延びるがクールタイムは変わらない */
   else if(bh==="mechanic")cd=evo?0:Math.max(.12,(def.cd||2.5)*st.cd); /* 進化はクールタイムなし */
-  else if(bh==="light"||bh==="necro")cd=Math.max(.35,(def.cd||1)*(1-.05*(lv-1))*st.cd);
+  else if(bh==="light")cd=Math.max(.35,(def.cd||1)*(1-.05*(lv-1))*(evo?HEAVEN_LIGHT_CD_MULT:1)*st.cd); /* 天の光はクールタイム1.5倍で、降り終わってから始まる */
+  else if(bh==="necro")cd=Math.max(.35,(def.cd||1)*(1-.05*(lv-1))*st.cd);
   else cd=Math.max(.12,(def.cd||1)*(1-.06*(lv-1))*(evo?0.82:1)*st.cd);
   const areaVal=(def.area||80)*(1+(areaPerLv!==undefined?areaPerLv:.14)*(lv-1))*st.area*(evo?evoArea:1);
   /* メカニック: 進化前後とも、攻撃範囲が最大射程まで広がりきる
@@ -8520,7 +8549,8 @@ function weaponDpm(def,lv,evo){
     total=s.dmg*(evo?0.38*3:1.05);
     cycle=Math.max(s.cd,(evo?0.18+0.75:0.38+(1.40/3-0.15))+0.30);
   }else if(bh==="light"){ /* 着地はバウンド数+1回(最初の着地+跳ねた先) */
-    total=s.dmg*(s.count+1);cycle=s.cd;
+    total=s.dmg*(s.count+1);
+    cycle=evo?s.cd+s.count*HEAVEN_LIGHT_INTERVAL:s.cd; /* 天の光は連発(0.07秒間隔×8)+降り終わってからのクールタイム */
   }else if(bh==="charge"){ /* 触れ続けて0.2秒ごとに接触ダメージ。進化は爆発ぶんも加算。
        発動前の溜め0.55秒も周期に含める */
     total=s.dmg*(s.duration/0.2)*(evo?1.8:1);
@@ -9542,13 +9572,17 @@ function updateWeapons(dt){
       }
       continue;
     }
-    /* 天の光の連続落雷: 8回バウンドぶん、近くの敵へ跳ねながら降る */
+    /* 天の光の連続落雷: 8回バウンドぶん(9本)、0.07秒間隔で素早く
+       近くの敵へ跳ねながら降る。連発中はクールタイムを進めず、
+       降り終わった(または跳ね先が無くなった)時点から
+       長めのクールタイム(s.cd、通常の1.5倍)が始まる */
     if(def.behavior==="light"&&(w.beamLeft||0)>0){
-      w.cdT-=dt;w.beamT-=dt;
+      w.beamT-=dt;
       if(w.beamT<=0){
         if(strikeHeavenLight(w))w.beamLeft--;
         else w.beamLeft=0;
-        w.beamT+=0.16;
+        w.beamT+=HEAVEN_LIGHT_INTERVAL;
+        if(w.beamLeft<=0)w.cdT=s.cd;
       }
       continue;
     }
