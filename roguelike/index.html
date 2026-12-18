@@ -2718,64 +2718,104 @@ const ATK={};
   ATK.slash=Array.from({length:SLASH_FRAMES},(_,fr)=>slashFrame(SILVER,fr));
   ATK.slashEvo=Array.from({length:SLASH_FRAMES},(_,fr)=>slashFrame(GOLD,fr));
 
-  /* ===== 黒魔術: 小さく丸い炎の弾(通常/赤黒い進化) 2フレーム =====
-     横長の炎ではなく、ほぼ真円の火の玉に短い尾が付いた形 */
-  const flame=(pal,ph)=>atkCanvas(28,24,P=>{
-    const cx=17,cy=12,R=9.5;
-    /* 後ろ(左)へ短く揺れる尾 */
-    const wag=ph>0?1.6:-1.6;
-    P.poly([[cx-6,cy-4.5],[2,cy-3+wag],[cx-7,cy+0.5]],pal[3]);
-    P.poly([[cx-6,cy+4.5],[3,cy+4-wag],[cx-7,cy-0.5]],pal[2]);
-    P.poly([[cx-7,cy-2],[5,cy+wag*0.5],[cx-7,cy+2]],pal[2]);
-    /* 丸い本体: 外側から内側へ色が明るくなる */
-    for(let y=0;y<24;y++)for(let x=0;x<28;x++){
-      const d=Math.hypot(x-cx,y-cy)/R;
-      if(d>1)continue;
-      /* 芯は少し先頭(右)寄り、フレームでわずかに揺れる */
-      const core=Math.hypot(x-(cx+1.5),y-(cy+wag*0.35))/(R*0.92);
-      P.set(x,y,core<0.3?pal[0]:core<0.55?pal[1]:core<0.8?pal[2]:pal[3]);
+  /* ===== 黒魔術(通常): 細くて小さい赤黒い炎 4フレーム =====
+     先頭(右)が尖り、尾(左)へ細く伸びるスマートな涙型。
+     外側は黒に近い赤、芯だけが明るい赤で、尾が上下に揺れる。
+     当たり判定もこの細さに合わせて小さくしてある(生成側) */
+  const flame=fr=>atkCanvas(38,16,P=>{
+    const wag=Math.sin(fr/4*TAU)*1.25;
+    for(let y=0;y<16;y++)for(let x=0;x<38;x++){
+      const s=x/37;
+      if(s<=0||s>=1)continue;
+      const prof=Math.pow(s,1.0)*Math.pow(1-s,0.62)/0.34;
+      const half=4.7*prof,cy=7.5+wag*Math.pow(1-s,2);
+      const d=Math.abs(y-cy);
+      if(d>half)continue;
+      const q=half>0?d/half:1;
+      P.set(x,y,q>0.78?"#2a0d14":q>0.52?"#57101f":q>0.30?"#a31621"
+        :(s>0.62&&q<0.16?"#ff7a4d":"#e23b4e"));
     }
-    /* 尾から散る火の粉 */
-    const embers=[[1,5],[0,17],[4,20]];
-    embers.forEach((e,i)=>{if((i+(ph>0?1:0))%2===0)P.rect(e[0],e[1],2,2,pal[2]);});
+    /* 尾の先から散る小さな火の粉 */
+    if(fr%2===0)P.rect(0,7+wag,2,2,"#a31621");
+    else P.rect(1,6-wag,2,2,"#57101f");
   },null);
-  ATK.flame=[flame(["#ffffff","#ffd23d","#ff8a3d","#d81f3c"],0),
-             flame(["#ffffff","#ffd23d","#ff8a3d","#d81f3c"],2.4)];
-  ATK.flameEvo=[flame(["#ffb03d","#e23b4e","#8f1226","#2a0d14"],0),
-                flame(["#ffb03d","#e23b4e","#8f1226","#2a0d14"],2.4)];
+  ATK.flame=[flame(0),flame(1),flame(2),flame(3)];
+
+  /* ===== 黒魔術(進化): 黒いドクロ 4フレーム(ドット絵) =====
+     口が開閉し、目の光が明滅する本体だけの絵。周りの赤黒い
+     オーラは描画側で別に滑らかな発光として重ねるので、
+     本体とオーラは別々の位相で動く。着弾時の爆発は従来通り */
+  const skull=fr=>atkCanvas(40,38,P=>{
+    const BONE="#1b121c",BONE_L="#382433",BONE_D="#0d0810",
+      HOLE="#050308",TEETH="#5a3d4c",RIM="#8f2a44";
+    const jaw=[0,1.6,3,1.6][fr]; /* 口の開き具合 */
+    const eye=[1.0,1.6,1.15,1.9][fr]; /* 目の光の大きさ */
+    /* 頭蓋: 黒い骨に左上の照りと右下の影 */
+    P.ellipse(20,15,13,11.5,BONE);
+    P.ellipse(15.5,10.5,7.5,5.5,BONE_L);
+    P.ellipse(25.5,19.5,6.5,5.5,BONE_D);
+    P.ellipse(20,14,10.5,9,BONE);
+    P.ellipse(15,10,6,4,BONE_L);
+    /* 頬骨 */
+    P.ellipse(10,22,4,3.4,BONE);
+    P.ellipse(30,22,4,3.4,BONE);
+    /* 額のひびと縁の赤い照り */
+    P.line(24,4.5,22,8.5,1.2,HOLE);
+    P.line(22,8.5,24.5,10.5,1.2,HOLE);
+    P.line(9,9,12,5.5,1.6,RIM);
+    P.line(31,9,28.5,5.5,1.4,RIM);
+    /* 口の中(開くほど広がる暗い隙間)と上の歯 */
+    P.rect(13,24.8,14,1.4+jaw,HOLE);
+    for(let x=13;x<=25;x+=3)P.rect(x,23.8,2,2.6,TEETH);
+    /* 下顎(フレームで上下し、口が開閉する)と下の歯 */
+    P.ellipse(20,29.5+jaw,9,4.2,BONE);
+    P.rect(12,26.8+jaw,16,3,BONE);
+    P.ellipse(16,30+jaw,5,2.6,BONE_L);
+    for(let x=14;x<=24;x+=3)P.rect(x,26.4+jaw,2,2.2,TEETH);
+    /* 眼窩と、明滅する赤い目の光 */
+    [13.5,26.5].forEach(ex=>{
+      P.ellipse(ex,16.5,4.2,5,HOLE);
+      P.ellipse(ex,16.5,eye+1.1,eye+1.4,"#8f1226");
+      P.ellipse(ex,16.5,eye*0.6,eye*0.75,"#ff5a3c");
+      P.set(ex,15.9,"#ffb03d");
+    });
+    /* 鼻の穴 */
+    P.poly([[20,20],[17.2,25],[22.8,25]],HOLE);
+  },"#3d0f1c");
+  ATK.skull=[skull(0),skull(1),skull(2),skull(3)];
 
   /* ===== 拳: 衝撃の拳 2フレーム =====
-     細身で白っぽい緑の拳に、左側の速度線3本と手首のような付け根を
-     付けて描く。拳の周りの粒子・粒のような表示(キラキラ等)は付けない。
+     細身で薄いオレンジ色の拳に、左側の速度線3本と手首のような付け根を
+     付けて描く。火の粉の粒子は更新側で飛ぶ時と当たる時に散らす。
      表示サイズ(46x34の絵を従来の幅で描く)と半透明・当たり判定は従来通り */
   const fist=fr=>atkCanvas(46,34,P=>{
-    const MINT="#c8ecd2",MINT_L="#f2fff4",MINT_D="#86c79c",LINE="#3f7d58";
+    const ORANGE="#ffd0a0",ORANGE_L="#fff3e0",ORANGE_D="#f2a65a",LINE="#b85c1e";
     const fx=fr?2:0;
-    /* 速度線3本(左端から手首へ向かう白っぽい緑の線) */
-    P.line(0,10.5,9+fx,10.5,2,MINT_L);
-    P.line(0,17,11+fx,17,2.2,MINT_L);
-    P.line(0,23.5,9+fx,23.5,2,MINT_L);
+    /* 速度線3本(左端から手首へ向かう薄いオレンジの線) */
+    P.line(0,10.5,9+fx,10.5,2,ORANGE_L);
+    P.line(0,17,11+fx,17,2.2,ORANGE_L);
+    P.line(0,23.5,9+fx,23.5,2,ORANGE_L);
     /* 手首のような付け根(速度線と手の甲をつなぐ) */
-    P.ellipse(16+fx,17,7.5,6,MINT_D);
-    P.ellipse(17+fx,17,6.5,5.2,MINT);
-    P.line(12+fx,12.5,12+fx,21.5,1.6,MINT_D);
+    P.ellipse(16+fx,17,7.5,6,ORANGE_D);
+    P.ellipse(17+fx,17,6.5,5.2,ORANGE);
+    P.line(12+fx,12.5,12+fx,21.5,1.6,ORANGE_D);
     /* 手の甲(縦に細く、左端は丸く) */
-    P.ellipse(29+fx,17,11,7.5,MINT);
+    P.ellipse(29+fx,17,11,7.5,ORANGE);
     /* 指の節(右端のこぶ4つ。間隔を詰めて細く) */
     [12,15.3,18.6,21.9].forEach((ky,i)=>{
-      P.ellipse(39+fx,ky,4.6,2.4,i<2?MINT_L:MINT);
+      P.ellipse(39+fx,ky,4.6,2.4,i<2?ORANGE_L:ORANGE);
       P.line(34+fx,ky+1.8,42+fx,ky+1.8,1.4,LINE);
     });
     [13.6,16.9,20.2].forEach(ly=>P.line(38+fx,ly,43+fx,ly,1.6,LINE));
     /* 指の付け根の影と関節線 */
-    P.line(27+fx,11,27+fx,23,2,MINT_D);
-    [13.6,16.9,20.2].forEach(ly=>P.line(21+fx,ly,33+fx,ly,1.4,MINT_D));
+    P.line(27+fx,11,27+fx,23,2,ORANGE_D);
+    [13.6,16.9,20.2].forEach(ly=>P.line(21+fx,ly,33+fx,ly,1.4,ORANGE_D));
     /* 親指 */
-    P.ellipse(25+fx,24.5,6,2.8,MINT_D);
-    P.ellipse(27+fx,23.8,4.2,2,MINT);
+    P.ellipse(25+fx,24.5,6,2.8,ORANGE_D);
+    P.ellipse(27+fx,23.8,4.2,2,ORANGE);
     /* ハイライト */
-    P.ellipse(26+fx,13,5,2.2,MINT_L);
-  },"#27503c");
+    P.ellipse(26+fx,13,5,2.2,ORANGE_L);
+  },"#7a3a12");
   ATK.fist=[fist(0),fist(1)];
 
   /* ===== アンク 2フレーム =====
@@ -3255,6 +3295,9 @@ const ATK={};
   })();
   ATK.haloViolet=radialGlow([[0,"#e6d4ff",0.8],[0.35,"#b07dff",0.42],
     [0.7,"#7b3fd4",0.18],[1,"#7b3fd4",0]]);
+  /* 進化黒魔術ドクロの赤黒いオーラの発光 */
+  ATK.haloDarkRed=radialGlow([[0,"#ff5a3c",0.55],[0.3,"#d81f3c",0.38],
+    [0.62,"#57101f",0.28],[1,"#2a0d14",0]]);
   ATK.flash={
     fire:radialGlow([[0,"#ffffff",1],[0.22,"#ffd23d",0.85],[0.55,"#ff8a3d",0.38],[1,"#d81f3c",0]]),
     dark:radialGlow([[0,"#ffffff",1],[0.2,"#ffb03d",0.85],[0.52,"#e23b4e",0.4],[1,"#8f1226",0]]),
@@ -4540,6 +4583,21 @@ function spawnPart(x,y,vx,vy,life,color,size,grav,drag,src,opt){
     grow:opt&&opt.grow||0,alpha:opt&&opt.alpha,fade:opt&&opt.fade||"",
     shape:opt&&opt.shape||"",len:opt&&opt.len||0});
 }
+/* 拳(通常)の火の粉: 小さなオレンジ〜金の四角いドット粒子。
+   飛んでいる間は後ろへこぼれ、当たった時は周りへ弾ける。
+   粒子全体が増えすぎている時は出さず、重くならないようにする */
+const FIST_EMBERS=["#fff3c4","#ffd23d","#ffb03d","#ff8a3d"];
+function spawnFistEmbers(x,y,ang,n,burst){
+  for(let i=0;i<n;i++){
+    if(G.parts.length>=560)return;
+    const a=burst?rand(0,TAU):ang+Math.PI+rand(-0.85,0.85);
+    const sp=burst?rand(70,230):rand(35,125);
+    spawnPart(x+rand(-5,5),y+rand(-5,5),
+      Math.cos(a)*sp,Math.sin(a)*sp-rand(0,55),
+      rand(0.24,0.52),FIST_EMBERS[randi(0,FIST_EMBERS.length-1)],
+      Math.random()<0.28?4:2,150,0.12,"fist",{alpha:0.95});
+  }
+}
 /* 敵弾が消える時の粒子: 画面内(見えている範囲)で消える弾だけ、
    その弾の色の小さな四角いドット粒子を散らして、ふっと消える
    感じにする。画面外で消える弾には出さない。budgetを渡すと
@@ -5426,10 +5484,10 @@ function updateWeapons(dt){
       sfx("shoot");
       /* 常に1発だけ。対象は一番近くの敵(tgt。範囲740*areaMul内で
          nearestTargetが選んだ敵。ボス含む)へ素早く次々と出す。
-         発射の速さ・威力・進化の爆発は従来通り */
+         発射の速さ・威力・進化の爆発は従来通り。通常は細い炎に合わせて判定半径を10→7に小さくした */
       const a=Math.atan2(tgt.y-(p.y-14),tgt.x-p.x)+rand(-0.03,0.03);
       G.pbullets.push({kind:"darkfire",x:p.x,y:p.y-14,vx:Math.cos(a)*s.speed,vy:Math.sin(a)*s.speed,
-        dmg:s.dmg,pierce:0,r:(w.evo?13:10)*s.areaMul,area:s.area,life:2.0,travel:0,
+        dmg:s.dmg,pierce:0,r:(w.evo?13:7)*s.areaMul,area:s.area,life:2.0,travel:0,
         maxTravel:760*s.areaMul,evo:w.evo,t:rand(0,TAU),hitSet:new Set()});
     }else if(def.behavior==="fist"&&!w.evo){
       /* バースト開始: 0.1秒間隔で5回連続。最初の1回はすぐ出て、
@@ -5539,7 +5597,16 @@ function updatePBullets(dt){
       G.rings.push({x:b.x,y:b.y,r:8,maxR:96,t:-0.08,color:"#fff3c4"});
     }
     if(b.kind==="darkfire"&&Math.random()<0.7)
-      particles(b.x,b.y,1,b.evo?"#e23b4e":"#ff8a3d",40,4);
+      particles(b.x,b.y,1,b.evo?"#e23b4e":"#d81f3c",40,4);
+    if(b.kind==="fist"){
+      /* 飛ぶ拳の後ろから火の粉がこぼれる(拳1個あたり毎秒26個まで) */
+      b.partAcc=(b.partAcc||0)+dt*26;
+      const fa=Math.atan2(b.vy,b.vx),fc=Math.cos(fa),fs=Math.sin(fa);
+      while(b.partAcc>=1){b.partAcc-=1;
+        const back=rand(8,24),lat=rand(-7,7);
+        spawnFistEmbers(b.x-fc*back-fs*lat,b.y-fs*back+fc*lat,fa,1,false);
+      }
+    }
     if(b.kind==="dragon"){
       /* 太い長い体から金色の鱗・火花・光の帯が華やかにこぼれて尾を引く。
          鱗は四角いドット粒子、火花は速く小さい粒子、光の帯は進行方向へ
@@ -5642,7 +5709,8 @@ function updatePBullets(dt){
           const a=Math.atan2(b.vy,b.vx);
           if(b.kind==="darkfire"&&b.evo){explodeDarkFire(b);b.life=0;break}
           damageEnemy(e,b.dmg,Math.cos(a)*160,Math.sin(a)*160);sfx("hit");
-          if(b.kind!=="fist")particles(e.x,e.y,4,"#ffe9a3",150,4); /* 拳の周りに粒を出さない */
+          if(b.kind==="fist")spawnFistEmbers(e.x,e.y,a,8,true); /* 当たった時に火の粉が弾ける */
+          else particles(e.x,e.y,4,"#ffe9a3",150,4);
           b.hitSet.add(e);
           if(b.pierce>0)b.pierce--;else{b.life=0;break}
         }
@@ -5663,7 +5731,9 @@ function updatePBullets(dt){
         }else if(!b.hitSet.has(G.boss)){
           if(b.kind==="darkfire"&&b.evo){explodeDarkFire(b);b.life=0}
           else{
-            damageBoss(b.dmg);sfx("hit");if(b.kind!=="fist")particles(G.boss.x,G.boss.y,5,"#ffe9a3",140,4);
+            damageBoss(b.dmg);sfx("hit");
+            if(b.kind==="fist")spawnFistEmbers(G.boss.x,G.boss.y,Math.atan2(b.vy,b.vx),9,true);
+            else particles(G.boss.x,G.boss.y,5,"#ffe9a3",140,4);
             b.hitSet.add(G.boss);
             if(b.pierce>0)b.pierce--;else b.life=0;
           }
@@ -6440,9 +6510,12 @@ function render(){
       if(mx<left-R||mx>left+vw+R||my<top-R||my>top+vh+R)continue;
     }
     let spr,wdt;
-    if(b.kind==="darkfire"){
-      spr=(b.evo?ATK.flameEvo:ATK.flame)[Math.floor((b.t||0)*14)%2];
-      wdt=b.r*2.9; /* 小さく丸い火の玉 */
+    if(b.kind==="darkfire"&&b.evo){
+      spr=ATK.skull[Math.floor((b.t||0)*9)%4]; /* 口の開閉と目の光 */
+      wdt=b.r*3.6; /* 黒いドクロ(オーラは描画側で別に重ねる) */
+    }else if(b.kind==="darkfire"){
+      spr=ATK.flame[Math.floor((b.t||0)*16)%4];
+      wdt=b.r*5.0; /* 細くて小さい赤黒い炎(判定半径7に合わせた細さ) */
     }else if(b.kind==="fist"){
       spr=ATK.fist[Math.floor((b.t||0)*16)%2];
       wdt=b.r*2.7; /* 小さい拳 */
@@ -6457,7 +6530,37 @@ function render(){
     ctx.save();ctx.translate(b.x,b.y);ctx.rotate(ang);
     if(Math.cos(ang)<0)ctx.scale(1,-1); /* 左向きでも上下逆さまにしない */
     if(b.kind==="fist")ctx.globalAlpha=0.72; /* 拳は少し半透明 */
-    if(b.kind==="dragon"){
+    if(b.kind==="darkfire"&&b.evo){
+      /* 赤黒いオーラ: 滑らかな発光の後光と、進行方向の後ろへ
+         伸びて揺らめく炎の舌。ドクロ本体のフレームとは別に、
+         連続した位相で揺らす */
+      const tt=b.t||0,pulse=0.9+0.1*Math.sin(tt*11);
+      ctx.globalCompositeOperation="lighter";ctx.imageSmoothingEnabled=true;
+      const hs=wdt*2.6*pulse;
+      ctx.globalAlpha=0.85;
+      ctx.drawImage(ATK.haloDarkRed,-hs/2-wdt*0.15,-hs/2,hs,hs);
+      for(let i=-2;i<=2;i++){
+        const ph=tt*13+i*1.7;
+        const len=wdt*(1.05+0.30*Math.sin(ph))*(1-Math.abs(i)*0.14);
+        const by=i*hgt*0.17,bw=hgt*(0.30-Math.abs(i)*0.045);
+        const ty=by+Math.sin(ph*0.9)*hgt*0.20;
+        for(const layer of [[1,"rgba(87,16,31,0.55)"],
+            [0.62,"rgba(163,22,33,0.50)"],[0.34,"rgba(255,90,60,0.38)"]]){
+          const lw=len*layer[0],ww=bw*layer[0];
+          ctx.fillStyle=layer[1];ctx.beginPath();
+          ctx.moveTo(-wdt*0.08,by-ww);
+          ctx.quadraticCurveTo(-lw*0.55,by-ww*0.75+Math.sin(ph+1)*3,-lw,ty);
+          ctx.quadraticCurveTo(-lw*0.55,by+ww*0.75+Math.cos(ph)*3,-wdt*0.08,by+ww);
+          ctx.closePath();ctx.fill();
+        }
+      }
+      ctx.globalCompositeOperation="source-over";
+      ctx.imageSmoothingEnabled=false;ctx.globalAlpha=1;
+      /* ドクロ本体は進行方向によらず正立させ、わずかに上下へ揺れる */
+      if(Math.cos(ang)<0)ctx.scale(1,-1);
+      ctx.rotate(-ang);
+      ctx.drawImage(spr,-wdt/2,-hgt/2+Math.sin(tt*7)*1.6,wdt,hgt);
+    }else if(b.kind==="dragon"){
       /* 神々しい発光: 体全体を包む大きな後光を加算で敷き、その上に
          読み込み時に焼いた位相フレーム(本体+発光+光の帯+頭の後光を
          合成済み)を1枚貼るだけ。ゲーム中の短冊描画や描き直しは
