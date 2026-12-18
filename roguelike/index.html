@@ -960,7 +960,7 @@ function builtinConfig(){return {
      斬撃=斬撃の半径、黒魔術=進化時の爆発半径、拳=射程、
      アンク=周回半径、大剣=回る半径(剣の大きさ)。
      レベルアップの伸び方: 斬撃=連続攻撃回数、黒魔術=発射速度(常に1発)、
-     大剣=回る半径(常に1本で自機を一周)。拳は小さい衝撃を0.1秒間隔で5回連続で出してから
+     大剣=回る半径(常に1本で自機を三回転)。拳は小さい衝撃を0.1秒間隔で5回連続で出してから
      休み、進化後は画面を横切る
      ほど長い龍1匹を約1.8秒間隔で速く飛ばす。アンクは個数など従来通り。 */
   weapons:[
@@ -985,9 +985,9 @@ function builtinConfig(){return {
      evoName:"全画面アンク",evoDesc:"終わる時の爆発が全画面に広がる",
      evoPassive:"feather"},
     {id:"greatsword",name:"大剣",icon:"大剣",iconKey:"greatsword",behavior:"greatsword",
-     desc:"短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に大剣が現れて自機の周りを素早く一周する。刃が通った範囲の敵全員に当たる。クールタイムは長く、レベルアップで剣が大きくなって回る半径が広がる",
+     desc:"短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に太く長い棒状の光が現れて自機の周りを素早く三回転する。刃が通るたびに当たる。クールタイムは長く、レベルアップで光が大きくなって回る半径が広がる",
      dmg:34,cd:3.2,count:1,speed:0,pierce:99,area:66,
-     evoName:"振り続ける大剣",evoDesc:"溜めもクールタイムもなくなり、大きくなって発光する金の大剣（棒状の光）が自機の周りを止まらず回り続ける。刃が通るたびに当たる",
+     evoName:"三回転の金大剣",evoDesc:"溜めとクールタイムが短くなり、大きくなって発光する金の棒状の光で三回転を連発できる。刃が通るたびに当たる",
      evoPassive:"bandage"},
   ],
   passives:[
@@ -1109,7 +1109,7 @@ const CHARACTERS=[
    src:CHAR_DATA.mage},
   {id:"winged",name:"紫の翼のキャラ",weapon:"ankh",weaponName:"アンク",weaponDesc:"周回して終わりに爆発",
    src:CHAR_DATA.winged},
-  {id:"greatsword",name:"白ターバンの大剣使い",weapon:"greatsword",weaponName:"大剣",weaponDesc:"溜めて大剣を自機一周",
+  {id:"greatsword",name:"白ターバンの大剣使い",weapon:"greatsword",weaponName:"大剣",weaponDesc:"溜めて大剣を自機三回転",
    src:CHAR_DATA.greatsword},
 ];
 const CHAR_IMG={};
@@ -1532,6 +1532,19 @@ function migrateCfg(cfg){
       if(w.evoDesc==="溜めが短くなり、大きくなって発光する金の大剣を連発できるようになる")w.evoDesc="溜めもクールタイムもなくなり、大きくなって発光する金の大剣（棒状の光）が自機の周りを止まらず回り続ける。刃が通るたびに当たる";
     });
     cfg.version=38;cfg._migrated=true;
+  }
+  if((cfg.version||0)<39){
+    /* 大剣: 進化後の常時回転をやめ、通常・進化とも1回の発動で
+       三回転してクールタイムに入る形に。棒状の光は太さ・長さとも
+       1.5倍で判定も連動(挙動側の変更で、デバッグで変えた数値は
+       残す)。旧初期値の説明文だけ新しくする */
+    (cfg.weapons||[]).forEach(w=>{
+      if(w.behavior!=="greatsword")return;
+      if(w.desc==="短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に大剣が現れて自機の周りを素早く一周する。刃が通った範囲の敵全員に当たる。クールタイムは長く、レベルアップで剣が大きくなって回る半径が広がる")w.desc="短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に太く長い棒状の光が現れて自機の周りを素早く三回転する。刃が通るたびに当たる。クールタイムは長く、レベルアップで光が大きくなって回る半径が広がる";
+      if(w.evoName==="振り続ける大剣")w.evoName="三回転の金大剣";
+      if(w.evoDesc==="溜めもクールタイムもなくなり、大きくなって発光する金の大剣（棒状の光）が自機の周りを止まらず回り続ける。刃が通るたびに当たる")w.evoDesc="溜めとクールタイムが短くなり、大きくなって発光する金の棒状の光で三回転を連発できる。刃が通るたびに当たる";
+    });
+    cfg.version=39;cfg._migrated=true;
   }
   return cfg;
 }
@@ -2401,7 +2414,7 @@ const DRAGON_SPRITE_W=488,DRAGON_BODY_W=448; /* 体長lenに対する表示幅�
    従来の1回ぶんと同じにする */
 const DRAGON_SEGMENTS=6;
 const ANKH_GLOW_PAD=30; /* 発光ブラーの広がりぶん(アンクスプライトのピクセル単位)。ぼんやりした光の裾が縁で切れずに透明へ消えるよう広く取る */
-const BLADE_GLOW_PAD=34; /* 進化大剣(金の棒)の発光ブラーの広がりぶん(棒スプライトのピクセル単位) */
+const BLADE_GLOW_PAD=51; /* 進化大剣(金の棒)の発光ブラーの広がりぶん(棒スプライトのピクセル単位) */
 /* 頭部(顔・たてがみ・角)は歪ませない。ただし止めたままには
    せず、形を一切変えずに首の付け根のうねりに合わせて上下に動き、
    わずかに傾く。焼き込み時は頭部だけをマスクで切り取り、
@@ -3050,19 +3063,21 @@ const ATK={};
 
   /* ===== 自機周辺を回る大剣の棒状の光(銀/金)24フレーム =====
      剣本体の絵は出さず、自機から外へ伸びる細長い棒(レーザーの
-     棒)の形の光が自機の周りを一周回る。棒は滑らかな面や線では
+     棒)の形の光が自機の周りを三回転する。棒は滑らかな面や線では
      なく、ドット(点)が密に集まってできている: 芯は白い点が
      ほぼ途切れずに詰まり、縁へ行くほど点が間引かれて霧散する。
      棒の後ろには、回転で置いていかれた点が短く尾を引いて
      ランダムに霧散する(扇形の帯にはしない)。
-     軸が回転の中心で、棒の先端(軸から268)が回転の判定半径に
+     棒の太さ・長さは従来の1.5倍で、ドットの大きさはそのまま
+     細かく保つ(形の座標だけ1.5倍に広げて焼く)。
+     軸が回転の中心で、棒の先端(軸から402)が回転の判定半径に
      届く。フレームの時刻uは構え0-0.40/振り0.40-0.78/振り切り
      0.78-1で、形(霧散の尾・崩れ)の段階を表す。
-     自機を一周する回転の角度そのものは描画側で回し、振りの
+     自機を三回転する回転の角度そのものは描画側で回し、振りの
      速さに応じてuを選ぶので、速い時ほど霧散の尾が長くなる。
      銀と金は形が同じで色だけ違うので、形(色番号の格子)を
      1回だけ焼いて、銀/金の色表で2通りに色付けする */
-  const SWING_FRAMES=24,SWING_W=340,SWING_H=332,SWING_AX=46,SWING_AY=278;
+  const SWING_FRAMES=24,SWING_W=510,SWING_H=498,SWING_AX=69,SWING_AY=417;
   const swingParams=fr=>{
     const u=(fr+0.5)/SWING_FRAMES;
     if(u<0.40){ /* 構え(溜め中は描かれない。棒は細く短い尾だけ) */
@@ -3084,14 +3099,15 @@ const ATK={};
       trail:0.54*(1-k*0.55),tdens:0.55*(1-k*0.85),
       dissolve:clamp((k-0.30)/0.70,0,1)*0.85,speed:0.3*(1-k)};
   };
-  /* 棒の半分の太さ: 根本(x=10)から先端(x=272)へ細長く伸び、
-     先端と根本は丸く閉じる。速く振るほど少し細く見える */
+  /* 棒の半分の太さ: 根本(x=15)から先端(x=408)へ細長く伸び、
+     先端と根本は丸く閉じる。太さ・長さとも従来の1.5倍。
+     速く振るほど少し細く見える */
   const rodHalf=(x,speed)=>{
-    if(x<8||x>272)return 0;
-    const t=clamp((x-10)/262,0,1);
-    let half=(11-4*t)*(1-0.16*speed);
-    if(x>246){const q=(x-246)/26;half*=Math.sqrt(Math.max(0,1-q*q))}
-    if(x<28){const q=(28-x)/20;half*=Math.sqrt(Math.max(0.12,1-q*q*0.88))}
+    if(x<12||x>408)return 0;
+    const t=clamp((x-15)/393,0,1);
+    let half=(16.5-6*t)*(1-0.16*speed);
+    if(x>369){const q=(x-369)/39;half*=Math.sqrt(Math.max(0,1-q*q))}
+    if(x<42){const q=(42-x)/30;half*=Math.sqrt(Math.max(0.12,1-q*q*0.88))}
     return half;
   };
   /* 色表: 形の格子に入れる色番号と、銀/金それぞれの色。
@@ -3156,10 +3172,10 @@ const ATK={};
     const shape=new Int16Array(SWING_W*SWING_H),filled=[];
     const dens=p.tdens/0.62; /* 振り最中の濃さを1とする */
     const keep=1-p.dissolve; /* 振り切りで点が間引かれて崩れる */
-    for(let y=SWING_AY-272;y<=SWING_AY+34;y++){
+    for(let y=SWING_AY-408;y<=SWING_AY+51;y++){
       const ly=y-SWING_AY,row=y*SWING_W;
-      const x0=ly<-40?SWING_AX+1:SWING_AX-42;
-      for(let x=x0;x<=SWING_AX+284;x++){
+      const x0=ly<-60?SWING_AX+1:SWING_AX-63;
+      for(let x=x0;x<=SWING_AX+426;x++){
         const lx=x-SWING_AX;
         let col=0;
         /* 霧散の尾: 棒の後ろ(回転と反対側)に置いていかれた点。
@@ -3168,11 +3184,11 @@ const ATK={};
            約4割混ぜる */
         if(lx>0&&ly<0&&p.trail>0.03){
           const r=swingRad[row+x];
-          if(r>30&&r<270){
+          if(r>45&&r<405){
             const ang=swingAng[row+x];
             if(ang>=-p.trail&&ang<=-0.03){
               const af=1-Math.abs(ang)/p.trail; /* 1=棒のすぐ後ろ */
-              const rf=Math.min(1,(r-30)/40)*Math.min(1,(270-r)/18);
+              const rf=Math.min(1,(r-45)/60)*Math.min(1,(405-r)/27);
               const fillP=dens*keep*0.24*Math.pow(af,2.1)*rf;
               if(swingHashT[row+x]<fillP){ /* 2px格子の点 */
                 const h2=swingHashG[row+x];
@@ -3189,7 +3205,7 @@ const ATK={};
            ほぼ途切れずに詰まってレーザーの棒になり、縁へ行くほど
            点が間引かれて霧散する。差し色(通常は深い青、進化は黄色)を約4割混ぜ、
            芯だけ白を多めにする */
-        if(lx>=8&&lx<=272&&Math.abs(ly)<=16){
+        if(lx>=12&&lx<=408&&Math.abs(ly)<=24){
           const half=rodHalf(lx,speed);
           if(half>0){
             const rel=Math.abs(ly)/half; /* 0=芯 1=棒の縁 */
@@ -3242,17 +3258,17 @@ const ATK={};
       x.fillRect(Math.round(cx)-1,Math.round(cy)-1,3,3);
     };
     if(p.u<0.40){ /* 構え: 光が棒の上を先端へ走る */
-      const k=p.u/0.40,sx=50+190*k;
+      const k=p.u/0.40,sx=75+285*k;
       sparkle(SWING_AX+sx,SWING_AY,3+5*k,trailCols[1]);
-      if(k>0.55)sparkle(SWING_AX+70,SWING_AY-10,3,trailCols[2]);
+      if(k>0.55)sparkle(SWING_AX+105,SWING_AY-15,3,trailCols[2]);
     }else if(p.u<0.78){ /* 振り: 棒の先端の閃きと後ろへ散るドット */
       const k=(p.u-0.40)/0.38;
-      if(k<0.3)sparkle(SWING_AX+262,SWING_AY,7,trailCols[1]);
+      if(k<0.3)sparkle(SWING_AX+393,SWING_AY,7,trailCols[1]);
       /* 棒の後ろへ霧散する細かい粒(1〜2px)。位置はランダムに、
          差し色も混ぜる。棒のすぐ後ろに寄せて扇には広げない */
-      for(let i=0;i<46;i++){
+      for(let i=0;i<64;i++){
         const a=-0.03-Math.pow(bandHash(i+31,fr*17+7),1.6)*0.50,
-          rr=64+bandHash(i+211,fr*23+1)*200;
+          rr=96+bandHash(i+211,fr*23+1)*300;
         x.fillStyle=bandHash(i+307,fr*29+3)<0.38
           ?accentCols[i%2]:trailCols[i%3?2:1];
         const ds=i%3?1:2;
@@ -3263,13 +3279,13 @@ const ATK={};
       const k=(p.u-0.78)/0.22;
       /* 棒のあった場所から散って落ちる細かい粒(1〜2px)。
          位置はランダムに、差し色も混ぜる */
-      for(let i=0;i<44;i++){
+      for(let i=0;i<60;i++){
         if(bandHash(i+637,fr-273)<=k*0.75)continue;
         x.fillStyle=bandHash(i+701,fr-311)<0.38
           ?accentCols[i%2]:trailCols[i%3?2:1];
         const ds=i%3?1:2;
-        x.fillRect(Math.round(SWING_AX+24+bandHash(i+809,fr-401)*246),
-          Math.round(SWING_AY+(bandHash(i+907,fr-503)-0.62)*(10+44*k)),ds,ds);
+        x.fillRect(Math.round(SWING_AX+36+bandHash(i+809,fr-401)*369),
+          Math.round(SWING_AY+(bandHash(i+907,fr-503)-0.62)*(15+66*k)),ds,ds);
       }
     }
     return c;
@@ -3533,9 +3549,9 @@ const ATK={};
     ATK.bladeEvoGlow=[];
     for(let fr=0;fr<ATK.bladeEvoFrames.length;fr+=2){
       const spr=ATK.bladeEvoFrames[fr];
-      const outer=makeGlow(spr,"#e09a12",9.0,BLADE_GLOW_PAD,1);
-      const mid=makeGlow(spr,"#f5c542",5.4,BLADE_GLOW_PAD,1);
-      const inner=makeGlow(spr,"#ffe9a3",3.0,BLADE_GLOW_PAD,1);
+      const outer=makeGlow(spr,"#e09a12",13.5,BLADE_GLOW_PAD,1);
+      const mid=makeGlow(spr,"#f5c542",8.1,BLADE_GLOW_PAD,1);
+      const inner=makeGlow(spr,"#ffe9a3",4.5,BLADE_GLOW_PAD,1);
       const glow=document.createElement("canvas");
       glow.width=outer.width;glow.height=outer.height;
       const gx=glow.getContext("2d");
@@ -3822,7 +3838,7 @@ function sfx(name,dur){
     case "level":{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,f,.16,"triangle",.07),i*80))}break;
     case "ult":tone(160,1400,.5,"sawtooth",.08);break;
     case "charge":tone(220,920,dur||.34,"triangle",.03);break;
-    case "swing":tone(760,240,.16,"triangle",.018);break; /* 常時回転の大剣が1周する風切り音 */
+    case "swing":tone(760,240,.16,"triangle",.018);break; /* 大剣が1周するたびの風切り音 */
     case "graze":tone(1980,2400,.05,"sine",.02);break;
     case "chest":{[784,988,1175,1568].forEach((f,i)=>setTimeout(()=>tone(f,f,.18,"triangle",.07),i*90))}break;
     case "boss":tone(98,65,.8,"sawtooth",.1);break;
@@ -4237,7 +4253,7 @@ const MOVE_OPTS=[["chase","自機を追う"],["sine","蛇行しながら追う"]
 const TRIGGER_OPTS=[["spawn","出現直後から"],["enter","画面に入ったら"],["hp","HPが減ったら"],["death","死んだら(1回)"]];
 const AIM_OPTS=[["aim","自機狙い"],["rotate","回転放射"],["fixed","固定角度"],["random","ランダム"]];
 const BOSS_MOVE_OPTS=[["sway","左右に揺れる"],["teleport","ワープ移動"],["center","自機の上で静止"],["chase","ゆっくり追う"],["orbit","円運動"]];
-const BEHAVIOR_OPTS=[["slash","斬撃(平たいスウッシュ形・敵の位置に出現)"],["dark","黒魔術(炎の弾)"],["fist","拳(小さい衝撃を扇型に0.1秒間隔で5回連続→休止→画面を横切るほど長い龍1匹を約1.8秒間隔)"],["ankh","アンク(周回+爆発)"],["greatsword","大剣(溜めの粒子→自機を一周する回転斬り。進化後は常時回転)"]];
+const BEHAVIOR_OPTS=[["slash","斬撃(平たいスウッシュ形・敵の位置に出現)"],["dark","黒魔術(炎の弾)"],["fist","拳(小さい衝撃を扇型に0.1秒間隔で5回連続→休止→画面を横切るほど長い龍1匹を約1.8秒間隔)"],["ankh","アンク(周回+爆発)"],["greatsword","大剣(溜めの粒子→太く長い棒状の光が自機を三回転。進化後は溜め・クールタイム短縮で連発)"]];
 const STAT_OPTS=[["atk","攻撃力%"],["speed","移動速度%"],["area","攻撃範囲%"],["magnet","吸引範囲%"],["hp","最大HP"],["exp","経験値%"],
   ["cd","クールタイム短縮%"],["coin","コイン%"],["regen","毎秒回復"],["ult","必殺充填%"],
   ["reroll","リロール+回"],["revive","復活回数"],["hit","当たり判定半径±"]];
@@ -5436,7 +5452,7 @@ function gainExp(n){
    黒魔術=炎の弾を素早く一番近くの敵へ1発ずつ。レベルで発射速度アップ→進化で赤黒く着弾爆発
    拳=小さい半透明の衝撃を扇型に0.1秒間隔で5回連続→休止→進化で長い龍1匹を約1.8秒間隔で速く遠距離まで飛ばし、頭から尾まで6区間で多段ヒット
    アンク=周回して終わりに爆発→進化で全画面爆発
-   大剣=溜めて、自機の周りを大剣が一周する回転斬り。レベルで回る半径アップ→進化で溜めもクールタイムもなく金の剣が常時回転 */
+   大剣=溜めて、太く長い棒状の光が自機の周りを三回転する回転斬り。レベルで回る半径アップ→進化で溜め・クールタイムが短くなり金の光で三回転を連発 */
 function wStats(w){
   const def=weaponById(w.id),st=computeStats(),lv=w.lv,evo=w.evo,bh=def.behavior;
   /* レベルアップの伸び方:
@@ -5459,7 +5475,7 @@ function wStats(w){
   const areaPerLv={slash:.06,dark:.08,greatsword:.30}[bh];
   let cd;
   if(bh==="dark")cd=Math.max(.07,(def.cd||1)*Math.pow(0.80,lv-1)*st.cd); /* 重複で発射速度アップ */
-  else if(bh==="greatsword")cd=Math.max(.12,(def.cd||1)*(evo?0.36:1)*st.cd); /* 通常は発動間隔。進化後は常時回転で、短縮率を回転周期へ読み替える(updateWeapons) */
+  else if(bh==="greatsword")cd=Math.max(.12,(def.cd||1)*(evo?0.36:1)*st.cd); /* 発動間隔(溜め+三回転を含む)。進化後は0.36倍で連発できる */
   else if(bh==="slash")cd=Math.max(.12,(def.cd||1)*(1-.04*(lv-1))*(evo?0.9:1)*st.cd);
   else if(bh==="fist")cd=evo?Math.max(.35,(def.cd||0.34)*5.4*st.cd) /* 龍は進化前よりはゆっくり1匹ずつ(初期値で約1.8秒間隔。描画は事前に焼いた位相フレームを貼るだけに軽量化済みだが、間隔はそのまま) */
     :Math.max(.35,((def.cd||0.34)*5*(1-.05*(lv-1))-0.8)*0.75)*st.cd; /* 拳は0.1秒間隔で5回連続のあとのクールタイム(初期値Lv1で約0.68秒、Lv5で0.42秒)。休止も短くして全体の回転を速くした */
@@ -5594,7 +5610,7 @@ function explodeAnkh(w,s){
 function spawnGreatswordCharge(bd,dt){
   const k=clamp(bd.t/bd.charge,0,1);
   const remain=Math.max(0.05,bd.charge-bd.t);
-  bd.chargeAcc=(bd.chargeAcc||0)+dt*(bd.evo?980:760)*(0.55+0.95*k);
+  bd.chargeAcc=(bd.chargeAcc||0)+dt*(bd.evo?1250:1000)*(0.55+0.95*k);
   const dx=Math.cos(bd.ang),dy=Math.sin(bd.ang);
   const gx=bd.x+dx*26,gy=bd.y+dy*26; /* 集まる先: 根本の少し前方 */
   /* 通常は銀+深い青、進化は金+黄色(回転中の帯と同じ色) */
@@ -5602,7 +5618,7 @@ function spawnGreatswordCharge(bd,dt){
     :["#ffffff","#eaf3ff","#d7e6f5","#d7e6f5","#9db8d8","#3d6fff","#2a52e8","#2a52e8"];
   while(bd.chargeAcc>=1){bd.chargeAcc-=1;
     /* 自機の周りの輪(回る半径の少し外側まで)から吸い寄せられる粒子 */
-    const a=rand(0,TAU),r=rand(66,Math.max(120,bd.swingR*0.95))*(1-0.25*k);
+    const a=rand(0,TAU),r=rand(99,Math.max(180,bd.swingR*0.95))*(1-0.25*k);
     const sx=gx+Math.cos(a)*r,sy=gy+Math.sin(a)*r*0.82;
     const tx=gx-sx,ty=gy-sy,dist=Math.hypot(tx,ty)||1;
     const life=remain*rand(0.8,1.05)+0.03;
@@ -5621,15 +5637,14 @@ function spawnGreatswordCharge(bd,dt){
       {alpha:0.9,fade:"in",fine:true});
 }
 /* 大剣の回転: 溜め中は剣を描かず(角度だけ回転開始の位置に置く)、
-   溜め終わりの瞬間に剣が現れて自機を中心に素早く1周回って、少し
-   振り切って消える。戻り値は基準方向(bd.ang)からの角度のずれと
-   濃さ。回転は加速してから減速する(smoothstep)ので、重い剣が
-   勢いよく回って収まる動きになる */
+   溜め終わりの瞬間に棒状の光が現れて自機を中心に素早く三回転し、
+   少し振り切って消える。戻り値は基準方向(bd.ang)からの角度の
+   ずれと濃さ。回転は加速してから減速するが、加速の山は緩やかに
+   して(等速0.65+なめらかな加速0.35)、真ん中の1周だけ極端に
+   速くならないようにする(1周あたり通常約0.26〜0.32秒、
+   進化約0.19〜0.23秒) */
 function greatswordSwingAt(bd,t){
-  /* 進化後(cont): 溜めも振り切りもなく一定速度で回り続ける。
-     角度は更新側で積み上げたbd.offをそのまま使う */
-  if(bd.cont)return{off:bd.off,alpha:clamp(t/0.14,0,1)};
-  const C=bd.charge,spin=bd.spin||0.38;
+  const C=bd.charge,spin=bd.spin||0.90;
   if(t<0||t>C+spin+0.30)return null;
   let off,alpha=1;
   if(t<C){ /* 溜め中: 剣は描かれない。回転開始の角度へ寄せておくだけ */
@@ -5637,63 +5652,63 @@ function greatswordSwingAt(bd,t){
     off=-2.05-0.70*(1-Math.pow(1-k,3));
     off+=Math.sin(t*70)*0.012*clamp((t-C*0.72)/Math.max(0.01,C*0.28),0,1);
     alpha=clamp(t/0.07,0,1);
-  }else if(t<C+spin){ /* 一周: 構えた角度からちょうど1回転する */
+  }else if(t<C+spin){ /* 三回転: 構えた角度からちょうど3回転する */
     const k=(t-C)/spin;
-    off=-2.75+TAU*(k*k*(3-2*k));
+    off=-2.75+3*TAU*(0.65*k+0.35*k*k*(3-2*k));
   }else{ /* 振り切り: 減速しながら少し進んで薄れて消える */
     const k=clamp((t-C-spin)/0.16,0,1);
-    off=-2.75+TAU+0.62*(1-Math.pow(1-k,2.4));
+    off=-2.75+3*TAU+0.62*(1-Math.pow(1-k,2.4));
     alpha=1-clamp((t-C-spin-0.05)/0.24,0,1);
   }
   return{off,alpha};
 }
+/* 今何周目か(0〜2。振り切りは2)。同じ敵への判定を1周に1回へ
+   絞るために使う */
+function greatswordRevAt(bd,t){
+  const C=bd.charge,spin=bd.spin||0.90;
+  if(t<C)return 0;
+  if(t>=C+spin)return 2;
+  const k=(t-C)/spin;
+  return Math.min(2,Math.floor(3*(0.65*k+0.35*k*k*(3-2*k))));
+}
 /* 大剣の判定: 回転中に刃が掃いた扇形の範囲(swingR以内で、前の
    フレームから今のフレームまでに刃が通った角度)に入った敵に当たる。
-   通常は1回の発動で1回だけ。進化後の常時回転では刃が通るたびに
-   当たるが、同じ敵には0.60秒空ける。一周するので、半径内の敵は
-   どの方向にいても刃が通る時に当たる */
+   三回転するので刃が通るたびに当たるが、同じ敵には1周に1回まで
+   (周回番号で管理)で、さらに最短間隔(通常0.22秒・進化0.16秒)を
+   空けるので、自機のすぐそばの敵にも極端に短い間隔では当たらない。
+   判定半径は棒の長さ(従来の1.5倍)に合わせ、角度の余裕も太さ
+   1.5倍ぶん広げる */
 function greatswordSwingHit(bd,t0,t1){
-  let lo,hi;
-  if(bd.cont){ /* 常時回転: 前フレームから今フレームまでに刃が通った角度 */
-    lo=bd.prevOff;hi=bd.off;
-    if(hi<=lo)return;
-    /* 同じ敵への判定間隔を管理するMapが膨らまないよう掃除する */
-    if(bd.hitCd.size>500)for(const [e,tt] of bd.hitCd)if(tt<bd.t)bd.hitCd.delete(e);
-  }else{
-    const C=bd.charge,spin=bd.spin||0.38;
-    const s0=Math.max(t0,C),s1=Math.min(t1,C+spin+0.10);
-    if(s1<=s0)return;
-    const a0=greatswordSwingAt(bd,s0),a1=greatswordSwingAt(bd,s1);
-    if(!a0||!a1)return;
-    lo=Math.min(a0.off,a1.off);hi=Math.max(a0.off,a1.off);
-  }
-  const R=bd.swingR||170;
-  if(!bd.swingHit)bd.swingHit=new Set();
+  const C=bd.charge,spin=bd.spin||0.90;
+  const s0=Math.max(t0,C),s1=Math.min(t1,C+spin+0.10);
+  if(s1<=s0)return;
+  const a0=greatswordSwingAt(bd,s0),a1=greatswordSwingAt(bd,s1);
+  if(!a0||!a1)return;
+  const lo=Math.min(a0.off,a1.off),hi=Math.max(a0.off,a1.off);
+  const rev=greatswordRevAt(bd,s1),minGap=bd.evo?0.16:0.22;
+  const R=bd.swingR||255;
+  if(!bd.hitRev)bd.hitRev=new Map();
+  if(!bd.hitCd)bd.hitCd=new Map();
   const inSwing=(x,y,er)=>{
     const dx=x-bd.x,dy=y-bd.y,dist=Math.hypot(dx,dy);
     if(dist>R+er)return false;
-    if(dist<=34)return true; /* 自機のすぐそばは刃の根元が掃く */
+    if(dist<=51)return true; /* 自機のすぐそばは刃の根元が掃く(太さ1.5倍ぶん広く) */
     /* 敵の角度を、今回掃いた区間(lo..hi)の近くへ寄せて比べる
-       (一周ぶん角度が増えていくので、そのままでは比べられない) */
+       (三回転ぶん角度が増えていくので、そのままでは比べられない) */
     let rel=Math.atan2(dy,dx)-bd.ang;
     rel=lo+Math.atan2(Math.sin(rel-lo),Math.cos(rel-lo));
-    const margin=0.14+Math.atan2(er+12,Math.max(dist,42));
+    const margin=0.20+Math.atan2(er+18,Math.max(dist,63));
     return rel>=lo-margin&&rel<=hi+margin;
   };
   for(const e of[...G.enemies]){
     if(e.dead||!inSwing(e.x,e.y,e.size*.34))continue;
-    if(bd.cont){
-      /* 常時回転では刃が通るたびに当たるが、同じ敵には0.60秒
-         空ける(1周約0.62秒なので、ほぼ毎周1回当たる) */
-      if(bd.t<(bd.hitCd.get(e)||0))continue;
-      bd.hitCd.set(e,bd.t+0.60);
-    }else{
-      if(bd.swingHit.has(e))continue;
-      bd.swingHit.add(e);
-    }
+    /* 1周に1回まで+最短間隔。周の境目や根元で連続して当たらない */
+    if((bd.hitRev.get(e)??-1)>=rev)continue;
+    if(bd.t<(bd.hitCd.get(e)||0))continue;
+    bd.hitRev.set(e,rev);bd.hitCd.set(e,bd.t+minGap);
     /* ノックバックは回転の接線方向+外向きへ吹き飛ばす。
-       常時回転では当たり続けるので少し弱める */
-    const ea=Math.atan2(e.y-bd.y,e.x-bd.x),kb=bd.cont?0.55:1;
+       三回転で繰り返し当たるので少し弱める */
+    const ea=Math.atan2(e.y-bd.y,e.x-bd.x),kb=0.55;
     damageEnemy(e,bd.dmg,
       (-Math.sin(ea)*300+Math.cos(ea)*160)*kb,
       (Math.cos(ea)*300+Math.sin(ea)*160)*kb);
@@ -5706,13 +5721,14 @@ function greatswordSwingHit(bd,t0,t1){
         {fine:true,alpha:0.95});
   }
   if(G.boss&&!G.boss.dead&&inSwing(G.boss.x,G.boss.y,CFG.boss.size*.36)){
-    if(bd.cont){
-      if(bd.t>=(bd.bossHitCdT||0)){bd.bossHitCdT=bd.t+0.60;damageBoss(bd.dmg)}
-    }else if(!bd.swingBossHit){bd.swingBossHit=true;damageBoss(bd.dmg)}
+    if((bd.bossHitRev??-1)<rev&&bd.t>=(bd.bossHitCdT||0)){
+      bd.bossHitRev=rev;bd.bossHitCdT=bd.t+minGap;damageBoss(bd.dmg);
+    }
   }
 }
-/* 大剣の描画: 通常は回転開始の瞬間に棒状の光が現れて一周→
-   振り切り(溜め中は描かない)。進化後は常時回転し続ける。
+/* 大剣の描画: 回転開始の瞬間に棒状の光が現れて三回転→
+   振り切り(溜め中は描かない)。通常・進化とも同じ形で、
+   進化は金の光に発光が付く。
    剣本体の絵はなく、自機から外へ伸びる
    細長い棒の光と、その後ろで霧散する点だけを、全部ドット絵の
    24フレーム(ATK.bladeFrames/bladeEvoFrames)で出す。形は振りの
@@ -5729,16 +5745,16 @@ function drawGreatswordSwing(bd){
   const frames=bd.evo?ATK.bladeEvoFrames:ATK.bladeFrames;
   const meta=ATK.bladeSwing;
   if(!frames||!meta)return;
-  const C=bd.charge,spin=bd.spin||0.38;let u;
-  if(bd.cont)u=0.72; /* 常時回転: 霧散の尾が長い速い振りのフレームで固定 */
-  else if(bd.t<C)u=0.40*clamp(bd.t/Math.max(0.01,C*0.72),0,1);
+  const C=bd.charge,spin=bd.spin||0.90;let u;
+  if(bd.t<C)u=0.40*clamp(bd.t/Math.max(0.01,C*0.72),0,1);
   else if(bd.t<C+spin){
-    /* 速い時ほど振りフレームの後半(霧散の尾が長い)を使う */
-    const k=(bd.t-C)/spin,speed=clamp(6*k*(1-k)/1.5,0,1);
+    /* 速い時ほど振りフレームの後半(霧散の尾が長い)を使う。
+       速度は回転の進み方(greatswordSwingAt)の微分に合わせる */
+    const k=(bd.t-C)/spin,speed=clamp((0.65+2.1*k*(1-k))/1.175,0,1);
     u=0.40+0.38*speed;
   }else u=0.78+0.22*clamp((bd.t-C-spin)/0.30,0,1);
   const fr=Math.min(frames.length-1,Math.floor(u*frames.length));
-  const spr=frames[fr],sc=(bd.swingR||170)/268;
+  const spr=frames[fr],sc=(bd.swingR||255)/402; /* 先端402が判定半径に届く */
   const step=TAU/44,offQ=Math.round(cur.off/step)*step;
   ctx.save();ctx.translate(bd.x,bd.y);
   ctx.rotate(bd.ang+offQ);
@@ -5748,8 +5764,7 @@ function drawGreatswordSwing(bd){
       ctx.globalCompositeOperation="lighter";
       ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
       /* 発光の強弱: 回転が速い時に最も強く、構えと消え際は弱く */
-      const genv=bd.cont?1
-        :bd.t<C?0.35+0.4*clamp(bd.t/Math.max(0.01,C),0,1)
+      const genv=bd.t<C?0.35+0.4*clamp(bd.t/Math.max(0.01,C),0,1)
         :bd.t<C+spin?1:Math.max(0,1-(bd.t-C-spin)/0.25);
       ctx.globalAlpha=0.95*genv*cur.alpha;
       ctx.drawImage(glow,-(meta.ax+BLADE_GLOW_PAD)*sc,
@@ -5776,7 +5791,7 @@ function startGreatswordSpin(bd){
   const shardCols=bd.evo?["#ffffff","#fff2b8","#f5c542","#e8c15a","#fff200","#ffd400"]
     :["#ffffff","#eaf3ff","#d7e6f5","#9db8d8","#3d6fff","#2a52e8"];
   const dustCols=["#c2b28f","#a08a64","#7d6f55"];
-  const n=bd.evo?185:215; /* 点の密度を上げる(上限はspawnPart側) */
+  const n=bd.evo?260:300; /* 半径1.5倍ぶん点も増やす(上限はspawnPart側) */
   for(let i=0;i<n;i++){
     /* 位置・向き・速さ・寿命・大きさ全部にばらつきを持たせて、
        規則的な並びや等間隔の線に見えないようにランダムに飛ばす */
@@ -5825,13 +5840,15 @@ function slashTarget(p,range){
   if(G.boss&&!G.boss.dead)consider(G.boss.x,G.boss.y);
   return bestOn||best;
 }
-/* 大剣の回る半径: 範囲(area)が大きいほど剣が大きくなって
-   回る半径が広がる。レベルアップと進化の伸びはここに表れる */
-function greatswordReach(area){return clamp(135+(area||66)*0.55,155,265)}
+/* 大剣の回る半径: 範囲(area)が大きいほど棒状の光が大きくなって
+   回る半径が広がる。レベルアップと進化の伸びはここに表れる。
+   棒の長さ・太さを1.5倍にしたので、半径も従来の1.5倍
+   (絵の先端と判定が一致する) */
+function greatswordReach(area){return clamp((135+(area||66)*0.55)*1.5,233,398)}
 /* 大剣の対象: 回る半径の少し外側までにいる最も近い敵。
    半径の外の敵しかいない時は対象なしになり、発動せず
    クールタイムも消費しない(呼び出し側で短い間隔で再判定)。
-   基準方向(bd.ang)はこの敵の方向で、構えた角度から一周する */
+   基準方向(bd.ang)はこの敵の方向で、構えた角度から三回転する */
 function greatswordTarget(p,reach){
   const ox=p.x,oy=p.y-10;
   let best=null,bd=reach*reach;
@@ -5938,31 +5955,6 @@ function updateWeapons(dt){
       }
       continue;
     }
-    /* 大剣(進化後): 溜めもクールタイムもなく、棒状の光が自機の
-       周りを止まらず回り続ける。常駐の刃(cont)を1本だけ持ち、
-       威力・回る半径・回転周期を毎フレーム今の数値へ合わせる。
-       1周は約0.62秒(クールタイム短縮ぶん速くなる)。1回あたりの
-       威力は、従来の連発(約1.15秒間隔で1回)と同じ秒間威力になる
-       よう0.55倍にする。判定は刃が通るたびで、同じ敵には0.60秒
-       空ける(greatswordSwingHit) */
-    if(def.behavior==="greatsword"&&w.evo){
-      let bd=G.orbitBlades.find(b=>b.cont&&b.weapon===w);
-      if(!bd){
-        bd={x:p.x,y:p.y-10,ang:0,dmg:0,charge:0,spin:0.62,t:0,
-          dur:Infinity,swingR:greatswordReach(s.area),
-          swingHit:new Set(),hitCd:new Map(),bossHitCdT:0,
-          spun:true,partAcc:0,chargeAcc:0,evo:true,cont:true,
-          weapon:w,off:-2.75,prevOff:-2.75};
-        G.orbitBlades.push(bd);
-        startGreatswordSpin(bd); /* 出現時の輪と破片だけ1回出す */
-      }
-      bd.dmg=s.dmg*0.55;
-      bd.swingR=greatswordReach(s.area);
-      /* s.cdは進化時の発動間隔(初期値約1.15秒)。その短縮率を
-         回転周期へ読み替える */
-      bd.spin=clamp(0.62*s.cd/Math.max(0.01,(def.cd||3.2)*0.36),0.45,0.78);
-      continue;
-    }
     /* 斬撃の連続攻撃: 1回の発動でスウッシュ形の斬撃が間隔を置いて連続して現れる。
        対象は1回ごとに選び直す。終わったらクールタイムに入る */
     if(def.behavior==="slash"&&w.chainLeft>0){
@@ -6017,15 +6009,18 @@ function updateWeapons(dt){
     if(w.cdT>0)continue;
     /* 拳は近距離の敵がいる時だけ出す(進化後は遠距離も可)。
        斬撃は一定距離内に敵がいる時だけ、その敵の位置に直接現れる。
-       大剣(通常)は回る半径の少し外側までに敵がいる時だけ回る
-       (進化後は常時回転で対象不要)。対象がいない間はクールタイムを
-       消費せず、0.12秒ごとに再判定する */
+       大剣は回る半径の少し外側までに敵がいる時だけ回る。
+       対象がいない間はクールタイムを消費せず、0.12秒ごとに
+       再判定する */
     const seekR=def.behavior==="slash"?600*s.areaMul
       :def.behavior==="dark"?740*s.areaMul
       :def.behavior==="fist"&&!w.evo?s.area+90:720;
-    const tgt=def.behavior==="greatsword"?greatswordTarget(p,greatswordReach(s.area)+36)
+    const tgt=def.behavior==="greatsword"?greatswordTarget(p,greatswordReach(s.area)+54)
       :nearestTarget(p.x,p.y,seekR);
     if(!tgt){w.cdT=0.12;continue}
+    /* 大剣は前の三回転が終わるまで次を始めない(クールタイム短縮で
+       発動間隔が回転時間より短くなっても重ならない) */
+    if(def.behavior==="greatsword"&&G.orbitBlades.some(b=>b.weapon===w)){w.cdT=0.08;continue}
     w.cdT=s.cd;
     const baseA=Math.atan2(tgt.y-p.y,tgt.x-p.x);
     if(def.behavior==="slash"){
@@ -6101,19 +6096,24 @@ function updateWeapons(dt){
           segHits:w.evo?new Map():null});
       }
     }else if(def.behavior==="greatsword"){
-      /* 通常の大剣: 短い溜めの間は剣を出さず光の粒子だけが集まり、
-         回転が始まる瞬間に大剣が現れて自機を中心に素早く一周して
-         クールタイムに入る。判定は回転中に刃が通った範囲へ順に
-         出る(greatswordSwingHit)。進化後はここには来ず常時回転に
-         なる。常に1本だけで、レベルアップで剣が大きくなって回る
-         半径が広がる */
-      const charge=0.38,spin=0.38;
+      /* 大剣: 短い溜めの間は剣を出さず光の粒子だけが集まり、
+         回転が始まる瞬間に太く長い棒状の光が現れて自機を中心に
+         素早く三回転してクールタイムに入る。通常・進化とも同じ形で、
+         進化は溜めが短く(0.38→0.18秒)、三回転も速く
+         (0.90→0.66秒)、クールタイムも短い(wStatsで0.36倍)ので
+         連発できる。判定は刃が通るたびに出る(greatswordSwingHit)。
+         1回あたりの威力は、従来(通常1回で全威力/進化は常時回転で
+         0.55倍が約0.62秒ごと)と同じくらいの秒間威力になるよう
+         通常0.40倍・進化0.38倍にする(三回転全部当たれば通常は
+         従来の1.2倍ぶん)。常に1本だけで、レベルアップで光が
+         大きくなって回る半径が広がる */
+      const charge=w.evo?0.18:0.38,spin=w.evo?0.66:0.90;
       sfx("charge",charge+0.06);
-      const bd={x:p.x,y:p.y-10,ang:baseA,dmg:s.dmg,
+      const bd={x:p.x,y:p.y-10,ang:baseA,dmg:s.dmg*(w.evo?0.38:0.40),
         charge,spin,t:0,dur:charge+spin+0.30,
         swingR:greatswordReach(s.area),
-        swingHit:new Set(),swingBossHit:false,
-        spun:false,partAcc:0,chargeAcc:0,evo:w.evo};
+        hitRev:new Map(),hitCd:new Map(),bossHitRev:-1,bossHitCdT:0,
+        spun:false,partAcc:0,chargeAcc:0,evo:w.evo,weapon:w,revSound:0};
       G.orbitBlades.push(bd);
       spawnGreatswordCharge(bd,0.05); /* 溜めの粒子をすぐ出し始める */
     }
@@ -6744,11 +6744,9 @@ function update(dt){
   for(const bd of G.orbitBlades){
     const prevT=bd.t;
     bd.t+=dt;bd.x=p.x;bd.y=p.y-10; /* 回転の中心は自機につながったまま */
-    if(bd.cont){ /* 進化後: 一定速度で回り続ける。1周ごとに短い風切り音 */
-      bd.prevOff=bd.off;
-      bd.off+=dt*TAU/bd.spin;
-      if(Math.floor(bd.off/TAU)!==Math.floor(bd.prevOff/TAU))sfx("swing");
-    }
+    /* 1周進むごとに短い風切り音(三回転で計3回) */
+    if(bd.spun){const rv=greatswordRevAt(bd,bd.t);
+      if(rv>(bd.revSound||0)){bd.revSound=rv;sfx("swing")}}
     greatswordSwingHit(bd,prevT,bd.t); /* 刃が通った範囲の判定 */
     if(!bd.spun&&bd.t>=bd.charge){bd.spun=true;startGreatswordSpin(bd)}
     else if(!bd.spun)spawnGreatswordCharge(bd,dt); /* 溜め中は粒子だけ(剣は出さない) */
@@ -6757,16 +6755,16 @@ function update(dt){
        光(ドットでできたレーザーのような帯)になり、その後
        ランダムに飛んで霧散する。規則正しく見えないよう、
        出る位置・速さ・寿命・大きさ・出る量の全部にばらつきを
-       持たせる。数に上限を付ける: 通常は1回の発動で1150個まで、
-       全体の粒子が多い時も出さない。判定・回転速度は従来通り */
-    if(bd.spun&&(bd.cont||bd.t<bd.charge+bd.spin+0.26)){
-      if(!bd.cont&&bd.trailLeft===undefined)bd.trailLeft=1150;
-      const inSpin=bd.cont||bd.t<bd.charge+bd.spin;
+       持たせる。数に上限を付ける: 1回の発動で2200個まで、
+       全体の粒子が多い時も出さない */
+    if(bd.spun&&bd.t<bd.charge+bd.spin+0.26){
+      if(bd.trailLeft===undefined)bd.trailLeft=2200;
+      const inSpin=bd.t<bd.charge+bd.spin;
       const spinK=clamp((bd.t-bd.charge)/bd.spin,0,1);
       const tailK=clamp((bd.t-bd.charge-bd.spin)/0.26,0,1);
-      /* 常時回転では出し続けになるので、粒子が溜まりすぎないよう
-         毎秒900個程度に抑える(通常の1回ぶんと同程度の密度) */
-      const rate=bd.cont?900:(bd.evo?2650:2250)*(inSpin
+      /* 三回転ぶん長く出るので、半径1.5倍の円周でも密度が
+         落ちない程度に増やす(上限はtrailLeftと全体数で抑える) */
+      const rate=(bd.evo?3000:2600)*(inSpin
         ?0.55+0.65*Math.sin(Math.PI*spinK)
         :Math.max(0,1-tailK)*0.55);
       /* 出る量もフレームごとに揺らして、等間隔の並びにしない */
@@ -6778,8 +6776,8 @@ function update(dt){
       const cols=bd.evo?["#ffffff","#fff2b8","#f5c542","#f5c542","#e8c15a","#fff200","#ffd400","#ffd400"]
         :["#ffffff","#eaf3ff","#d7e6f5","#d7e6f5","#9db8d8","#3d6fff","#2a52e8","#2a52e8"];
       if(cur)while(bd.partAcc>=1){bd.partAcc-=1;
-        if((!bd.cont&&bd.trailLeft<=0)||G.parts.length>=1550)break;
-        if(!bd.cont)bd.trailLeft--;
+        if(bd.trailLeft<=0||G.parts.length>=1550)break;
+        bd.trailLeft--;
         /* 刃のすぐ後ろに点が詰まって帯になるよう、遅れは
            小さめが中心。たまにずっと後ろや刃より先にも出て、
            霧散した点の広がりになる */
@@ -6819,9 +6817,7 @@ function update(dt){
       }
     }
   }
-  /* 常時回転の刃は武器が進化したままある間だけ残す */
-  G.orbitBlades=G.orbitBlades.filter(bd=>bd.cont
-    ?G.weapons.includes(bd.weapon)&&bd.weapon.evo:bd.t<bd.dur);
+  G.orbitBlades=G.orbitBlades.filter(bd=>bd.t<bd.dur);
   for(const sl of G.slashes){
     sl.t+=dt;
     /* 進化後の金色の巨大斬撃だけ、弧に沿って金色の四角いドット粒子を
@@ -7278,8 +7274,8 @@ function render(){
     ctx.restore();
   }
   ctx.globalAlpha=1;
-  // 大剣: 通常は回転開始の瞬間に現れて自機を一周する回転斬り
-  // (溜め中は剣なし)。進化後は金の棒状の光が常時回転する。
+  // 大剣: 回転開始の瞬間に現れて自機を三回転する回転斬り
+  // (溜め中は剣なし)。進化後は金の棒状の光になる。
   // 残像・軌跡はドット絵フレーム、進化時は発光つき
   for(const bd of G.orbitBlades)drawGreatswordSwing(bd);
   ctx.globalAlpha=1;
