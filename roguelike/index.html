@@ -5690,7 +5690,7 @@ function greatswordSwingHit(bd,t0,t1){
       spawnPart(e.x+rand(-8,8),e.y+rand(-8,8),
         -Math.sin(ea)*rand(120,320)+rand(-46,46),
         Math.cos(ea)*rand(120,320)+rand(-46,46),
-        rand(.25,.5),bd.evo?"#f7dc8f":"#d7e6f5",
+        rand(.25,.5),Math.random()<0.3?(Math.random()<0.5?"#3d6fff":"#2a52e8"):(bd.evo?"#f7dc8f":"#d7e6f5"),
         Math.random()<0.5?1.6:2.4,120,0.22,"greatsword",
         {fine:true,alpha:0.95});
   }
@@ -5756,8 +5756,9 @@ function startGreatswordSpin(bd){
     maxR:bd.swingR*0.92,t:0,color:bd.evo?"#f5c542":"#d7e6f5"});
   G.rings.push({x:bd.x,y:bd.y,r:9,fine:true,seed:Math.random()*100,
     maxR:bd.swingR*0.6,t:-0.07,color:"#ffffff"});
-  const shardCols=bd.evo?["#ffffff","#fff2b8","#f5c542","#e8c15a"]
-    :["#ffffff","#eaf3ff","#d7e6f5","#9db8d8"];
+  /* 軌跡と同じく、破片・火花にも深い青を混ぜる(銀+深い青/金+深い青) */
+  const shardCols=bd.evo?["#ffffff","#fff2b8","#f5c542","#e8c15a","#3d6fff","#2a52e8"]
+    :["#ffffff","#eaf3ff","#d7e6f5","#9db8d8","#3d6fff","#2a52e8"];
   const dustCols=["#c2b28f","#a08a64","#7d6f55"];
   const n=bd.evo?76:92;
   for(let i=0;i<n;i++){
@@ -5780,7 +5781,7 @@ function startGreatswordSpin(bd){
     if(roll<0.38) /* 細い線の破片: 向きも崩れる時機も個ごとに違う */
       spawnPart(px,py,vx,vy,
         Math.random()<0.25?rand(.22,.45):rand(.4,1.05),
-        shardCols[randi(0,3)],1.1+1.9*Math.pow(Math.random(),1.7),
+        shardCols[randi(0,shardCols.length-1)],1.1+1.9*Math.pow(Math.random(),1.7),
         0,rand(0.05,0.34),"greatsword",
         {shape:"gsline",len:6+22*Math.pow(Math.random(),1.35),
          ang:a+Math.PI/2+(Math.random()<0.18?rand(-0.85,0.85):rand(-0.4,0.4)),
@@ -5790,7 +5791,7 @@ function startGreatswordSpin(bd){
       spawnPart(px+rand(-6,6),py+rand(-6,6),
         vx*rand(0.5,1.8)+rand(-55,55),vy*rand(0.5,1.8)+rand(-55,55),
         Math.random()<0.25?rand(.18,.4):rand(.3,.9),
-        shardCols[randi(0,3)],0.9+2.1*Math.pow(Math.random(),1.6),
+        shardCols[randi(0,shardCols.length-1)],0.9+2.1*Math.pow(Math.random(),1.6),
         rand(0,110),rand(0.04,0.3),
         "greatsword",{fine:true,alpha:rand(0.45,1),t0:rand(0,0.08)});
     else /* 土煙: 細かい粒でゆっくり広がって沈む */
@@ -6725,8 +6726,11 @@ function update(dt){
       /* 出る量もフレームごとに揺らして、等間隔の線にしない */
       bd.partAcc=(bd.partAcc||0)+dt*rate*(0.4+1.2*Math.random());
       const cur=greatswordSwingAt(bd,bd.t);
-      const cols=bd.evo?["#ffffff","#fff2b8","#f5c542","#f5c542","#e8c15a"]
-        :["#ffffff","#eaf3ff","#d7e6f5","#d7e6f5","#9db8d8"];
+      /* 銀(通常)/金(進化)だけだと寂しいので、細線・霧の粒の
+         約4割に深い青を混ぜる。濃い細線が霧散する形と
+         ランダムさは従来通り */
+      const cols=bd.evo?["#ffffff","#fff2b8","#f5c542","#f5c542","#e8c15a","#3d6fff","#2a52e8","#2a52e8"]
+        :["#ffffff","#eaf3ff","#d7e6f5","#d7e6f5","#9db8d8","#3d6fff","#2a52e8","#2a52e8"];
       if(cur)while(bd.partAcc>=1){bd.partAcc-=1;
         if(bd.trailLeft<=0||G.parts.length>=620)break;
         bd.trailLeft--;
