@@ -97,19 +97,21 @@ input,select,textarea{font-family:inherit}
 #skillSummary b{color:var(--gold)}
 #skillRefundNote{max-width:720px;margin:0 auto 6px;text-align:center;color:var(--gold);font-size:13px;font-weight:700;line-height:1.5}
 #skillRefundNote:empty{display:none}
-#skillWrap{position:relative;width:min(720px,100%);margin:0 auto}
+/* スキルツリーは720px四方の設計座標で組み、表示域へは縦横同倍率で
+   収める(pzLayoutのfit)。画面幅で横だけ縮んで楕円にならない */
+#skillWrap{position:relative;width:720px;aspect-ratio:1/1;margin:0 auto;--nodeIc:44px;--nodeNm:11px}
 #skillSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#skillGrid{position:relative;display:grid;gap:5px 4px;padding:6px 2px}
+#skillGrid{position:relative;display:grid;gap:4px;padding:6px;height:100%;box-sizing:border-box}
 /* スキルツリー拡大縮小・移動(プレイヤー画面/デバッグ共通) */
 .pzViewport{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:12px;
-  background:radial-gradient(620px 420px at 50% 50%,#1d1847 0%,#100d26 78%);
+  background:radial-gradient(circle at 50% 50%,#1d1847 0%,#100d26 78%);
   touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .pzViewport:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .pzViewport.zoomed{touch-action:none}
 .pzViewport.dragging{cursor:grabbing}
 .pzViewport .skillNode{cursor:grab}
 .pzViewport.dragging .skillNode{cursor:grabbing}
-.pzContent{position:absolute;left:0;top:0;width:100%;transform-origin:0 0;will-change:transform}
+.pzContent{position:absolute;left:0;top:0;width:720px;transform-origin:0 0;will-change:transform}
 .pzContent.pzAnim{transition:transform .2s ease}
 @media(prefers-reduced-motion:reduce){.pzContent.pzAnim{transition:none}}
 .pzToolbar{width:min(760px,100%);margin:0 auto 8px;display:flex;align-items:center;gap:6px}
@@ -135,10 +137,11 @@ input,select,textarea{font-family:inherit}
   .pzControls{gap:5px}.pzControls button{min-width:42px;height:42px;padding:0 8px}
   #respecBtn{min-height:42px;padding:6px 8px;font-size:12px}}
 @media(max-height:640px){#skillHint,#skillLegend,#skillSummary{display:none}}
-.skillCell{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.skillCell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:0}
 .skillNode{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;color:var(--text);padding:2px;min-height:44px;max-width:100%}
-.skillNode .ic{width:clamp(30px,8vw,44px);height:clamp(30px,8vw,44px);display:grid;place-items:center;
-  font-size:clamp(15px,4vw,21px);font-weight:900;border-radius:12px;
+.skillNode .ic{width:var(--nodeIc,44px);height:var(--nodeIc,44px);flex:none;box-sizing:border-box;
+  aspect-ratio:1/1;display:grid;place-items:center;
+  font-size:calc(var(--nodeIc,44px)*0.48);font-weight:900;border-radius:12px;
   background:#100d26;border:2px solid var(--line);color:#6f67a3;position:relative}
 .skillNode.branch-up .ic{border-color:#8a2438;color:#ff8fa0}
 .skillNode.branch-down .ic{border-color:#1f5a66;color:#8fe8f5}
@@ -149,13 +152,13 @@ input,select,textarea{font-family:inherit}
 .skillNode.owned .ic{border-color:var(--good);color:#fff;background:#173a26}
 .skillNode.maxed .ic{border-color:var(--gold);color:#1a1405;background:linear-gradient(180deg,#f4d67c,#c99a35)}
 .skillNode.sel .ic{outline:3px solid #fff;outline-offset:2px}
-.skillNode .nm{font-size:11px;font-weight:700;line-height:1.2;text-align:center;overflow-wrap:anywhere}
+.skillNode .nm{font-size:var(--nodeNm,11px);font-weight:700;line-height:1.2;text-align:center;overflow-wrap:anywhere}
 .skillNode .lv{font-size:10px;color:var(--gold);white-space:nowrap}
 /* プレイヤー画面ではコスト/Lvをバッジにして、全体表示でもツリーを大きく見せる */
 #skillGrid .skillNode{position:relative}
 #skillGrid .skillNode .lv{position:absolute;top:-5px;right:-13px;z-index:2;font-size:9px;font-weight:700;
   background:#100d26;border:1px solid var(--line);border-radius:999px;padding:0 4px;line-height:1.5}
-@media(max-width:560px){.skillNode .nm{font-size:9.5px}.skillNode .ic{border-radius:9px}}
+@media(max-width:560px){#skillGrid .skillNode .ic{border-radius:50%}}
 #skillDetail{align-self:center;width:min(680px,100%);margin:8px auto 0;background:#100d26;
   border:2px solid var(--gold2);border-radius:12px;padding:8px 12px;box-shadow:0 -8px 24px rgba(0,0,0,.35)}
 #skillDetail .detailHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -237,13 +240,15 @@ input,select,textarea{font-family:inherit}
 @media(max-width:900px){.dbgSkillLayout{grid-template-columns:1fr}.dbgSkillEditor{position:static!important}}
 .dbgSkillEditor{position:sticky;top:0}
 #dbgSkillViewport{width:100%;height:clamp(480px,72dvh,860px)}
-#dbgSkillWrap{position:relative;width:min(720px,100%);margin:0 auto}
+#dbgSkillWrap{position:relative;width:720px;aspect-ratio:1/1;margin:0 auto;--nodeIc:44px;--nodeNm:11px}
 #dbgSkillSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#dbgSkillGrid{position:relative;display:grid;gap:10px 4px;padding:12px 2px}
-.dbgSkillCell{min-height:82px;display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
-.dbgSkillEmpty{width:clamp(30px,8vw,50px);height:clamp(30px,8vw,50px);border:2px dashed rgba(74,63,125,.25);border-radius:12px;margin-top:2px}
+#dbgSkillGrid{position:relative;display:grid;gap:4px;padding:6px;height:100%;box-sizing:border-box}
+.dbgSkillCell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:0}
+.dbgSkillEmpty{width:var(--nodeIc,44px);height:var(--nodeIc,44px);aspect-ratio:1/1;box-sizing:border-box;border:2px dashed rgba(74,63,125,.25);border-radius:12px}
 .dbgSkillNodeWrap{position:relative;display:flex;justify-content:center;width:100%}
-#dbgSkillGrid .skillNode{width:100%;max-width:108px}
+#dbgSkillGrid .skillNode{position:relative;width:100%;max-width:108px}
+#dbgSkillGrid .skillNode .lv{position:absolute;top:-5px;left:-4px;z-index:2;font-size:9px;font-weight:700;
+  background:#100d26;border:1px solid var(--line);border-radius:999px;padding:0 4px;line-height:1.5}
 #dbgSkillGrid .skillNode .nm{max-width:104px;overflow-wrap:anywhere}
 .dbgSkillPlus{position:absolute;right:-6px;top:-8px;width:28px;height:28px;border-radius:50%;z-index:2;
   border:2px solid var(--gold);background:#3a2c08;color:var(--gold);font-size:20px;font-weight:900;line-height:1;
@@ -513,7 +518,7 @@ input,select,textarea{font-family:inherit}
     radial-gradient(circle at 50% 50%,transparent 0 166px,rgba(212,175,95,.11) 167px 168px,transparent 169px),
     radial-gradient(circle at 50% 50%,transparent 0 222px,rgba(212,175,95,.07) 223px 224px,transparent 225px),
     repeating-conic-gradient(from 0deg at 50% 50%,rgba(212,175,95,.045) 0deg 1deg,transparent 1deg 30deg),
-    radial-gradient(640px 440px at 50% 50%,#101a3d 0%,#060b20 80%)}
+    radial-gradient(circle at 50% 50%,#101a3d 0%,#060b20 80%)}
 #skillToolbar .pzControls button,#respecBtn{border:1px solid var(--golddim);border-radius:3px;
   background:linear-gradient(180deg,#13204a,#0a1128);color:var(--parch);
   box-shadow:inset 0 0 0 1px rgba(5,9,20,.9),inset 0 0 0 2px rgba(212,175,95,.20)}
@@ -798,7 +803,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     <div id="titleHead">
       <h1 id="gameTitle">ローグライクシューティング</h1>
       <div id="gameSub">道中5分 → ボス戦 ／ 武器を育てて生き延びろ</div>
-      <div id="gameVer">ver.1.9</div>
+      <div id="gameVer">ver.1.10</div>
       <div id="coinBar"><span><img class="coinImg" data-ic="coin" alt=""> <span id="coinCount">0</span></span><span id="clearCount"></span></div>
     </div>
     <div id="tabBar">
@@ -956,7 +961,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
    自機は立ち絵5人から選択(初期武器はキャラごとに決まる)、敵は提供画像100体(48x48、白背景だけ透明化し描き足しなし)、弾は32x32ドット絵スプライトを使用
    ================================================================ */
 const $=id=>document.getElementById(id);
-const GAME_VERSION="1.9"; /* 更新のたびに上げる(タイトル画面に表示) */
+const GAME_VERSION="1.10"; /* 更新のたびに上げる(タイトル画面に表示) */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -1179,7 +1184,7 @@ function newWeaponDefs(){return [
   {id:"glory",name:"威光",icon:"威",iconKey:"glory",behavior:"glory",
    desc:"ランダム方向へレーザーを放ち続ける",
    dmg:2,evoDmg:3,cd:0,count:1,speed:0.9,pierce:0,area:440,
-   evoName:"神威",evoDesc:"回転する32wayレーザーになる",
+   evoName:"神威",evoDesc:"ランダムな32wayレーザーになる",
    evoPassive:"goldticket"},
   {id:"vampire",name:"吸血",icon:"血",iconKey:"vampire",behavior:"vampire",
    desc:"近い敵に噛み付き、倒すとHP回復",
@@ -2336,6 +2341,13 @@ function migrateCfg(cfg){
     capstoneSkillDefs().forEach(d=>{
       if(!cfg.skills.some(s=>s.id===d.id))cfg.skills.push(d)});
     cfg.version=69;cfg._migrated=true;
+  }
+  if((cfg.version||0)<70){
+    /* 威光進化: 回転32wayからランダム32wayへ。旧説明文だけ差し替える */
+    (cfg.weapons||[]).forEach(w=>{
+      if(w.behavior==="glory"&&w.evoDesc==="回転する32wayレーザーになる")
+        w.evoDesc="ランダムな32wayレーザーになる"});
+    cfg.version=70;cfg._migrated=true;
   }
   return cfg;
 }
@@ -6032,51 +6044,52 @@ const ATK={};
       ATK.tarotCardsEvo.push(makeCard(m,true));
     }
   }
-  /* 吸血: コウモリ(翼の膜の陰影・赤い目・白い牙のドット絵) */
-  ATK.bat=atkCanvas(96,72,P=>{
-    const WING=["#2a1038","#3d1850","#55206e","#74308c","#9a4aad"];
-    const BODY=["#1c0a28","#2e1240","#45205c","#5e2f78"];
-    for(const dir of[-1,1]){
-      const cx=48,pts=[[cx+dir*6,26],[cx+dir*24,10],[cx+dir*44,6],
-        [cx+dir*40,22],[cx+dir*30,20],[cx+dir*32,34],[cx+dir*20,30],
-        [cx+dir*18,44],[cx+dir*8,38]];
-      P.poly(pts,WING[1]);
-      /* 翼の骨と膜の陰影 */
-      P.line(cx+dir*7,27,cx+dir*42,8,2.4,WING[3]);
-      P.line(cx+dir*8,30,cx+dir*30,21,1.8,WING[2]);
-      P.line(cx+dir*9,34,cx+dir*19,43,1.8,WING[2]);
-      P.line(cx+dir*24,12,cx+dir*29,30,1.4,WING[0]);
-      P.line(cx+dir*35,10,cx+dir*31,33,1.4,WING[0]);
-      for(let i=0;i<26;i++){
-        const x=cx+dir*(10+(i*13)%34),y=12+(i*17)%28;
-        if((i*7)%3===0)P.set(x,y,WING[4]);
-        else if((i*7)%3===1)P.set(x,y,WING[0]);
+  /* 吸血: 開いた歯(上顎・下顎のドット絵)。演出側で上下を離して
+     開いた状態で出し、閉じた瞬間に血が飛び散る */
+  ATK.jawUpper=atkCanvas(128,64,P=>{
+    const GUM=["#4a0816","#7a0f22","#a31630","#c94f6d"];
+    const TOOTH=["#8a93a8","#c3cfdf","#eef3fa","#ffffff"];
+    /* 歯茎: 歯の付け根の弧に沿う赤い帯(3層で立体感) */
+    const gumArc=dy=>{
+      const pts=[];
+      for(let x=6;x<=122;x+=8){
+        const y=28-26*Math.sqrt(Math.max(0,1-Math.pow((x-64)/58,2)));
+        pts.push([x,y+dy]);
       }
-      P.set(cx+dir*43,7,"#e8c15a");P.set(cx+dir*42,8,"#fff3c4");
+      return pts;
+    };
+    P.curve(gumArc(-1),14,GUM[0]);
+    P.curve(gumArc(-3),10,GUM[1]);
+    P.curve(gumArc(-5),6,GUM[2]);
+    P.curve(gumArc(-7),2.6,GUM[3]);
+    for(let i=0;i<30;i++){
+      const x=12+(i*29)%104;
+      const y=Math.round(23-26*Math.sqrt(Math.max(0,1-Math.pow((x-64)/58,2))))+(i*7)%4;
+      P.set(x,y,i%3?GUM[3]:GUM[0]);
     }
-    /* 体・耳・顔 */
-    P.poly([[40,16],[43,4],[47,14]],BODY[2]);
-    P.poly([[56,16],[53,4],[49,14]],BODY[2]);
-    P.poly([[42,13],[43,7],[46,13]],"#c94f6d");
-    P.poly([[54,13],[53,7],[50,13]],"#c94f6d");
-    P.ellipse(48,34,13,19,BODY[1]);
-    P.ellipse(45,30,8,13,BODY[2]);
-    P.ellipse(48,44,8,10,BODY[0]);
-    for(let i=0;i<20;i++)P.set(40+(i*11)%16,24+(i*13)%26,
-      i%2?BODY[3]:BODY[0]);
-    /* 赤い目と牙 */
-    P.ellipse(43,28,3.4,4.2,"#ff2a44");P.ellipse(53,28,3.4,4.2,"#ff2a44");
-    P.set(42,26,"#ffffff");P.set(52,26,"#ffffff");
-    P.poly([[41,40],[45,40],[43,52]],"#ffffff");
-    P.poly([[55,40],[51,40],[53,52]],"#ffffff");
-    P.poly([[42,46],[44,46],[43,52]],"#ff5a6e");
-    P.poly([[54,46],[52,46],[53,52]],"#ff5a6e");
-    P.line(43,40,53,40,2,"#7a0f22");
-    P.set(48,36,"#c94f6d");
-    /* 足の爪 */
-    P.line(42,52,39,60,2,BODY[3]);P.line(54,52,57,60,2,BODY[3]);
-    P.set(38,61,"#e8e2f2");P.set(58,61,"#e8e2f2");
-  },"#12061e");
+    /* 歯: 両側の長い牙と、その間の歯。付け根は歯茎の弧に沿う */
+    const teeth=[[16,16,9],[27,37,11],[38,24,9],[49,27,9],[60,25,9],
+      [71,25,9],[82,27,9],[93,24,9],[104,37,11],[115,16,9]];
+    for(const t of teeth){
+      const cx=t[0],len=t[1],wd=t[2];
+      const base=28-26*Math.sqrt(Math.max(0,1-Math.pow((cx-64)/56,2)));
+      const tip=base+len;
+      P.poly([[cx-wd/2,base],[cx+wd/2,base],[cx+1,tip]],TOOTH[1]);
+      P.poly([[cx-wd/2,base],[cx-0.5,base],[cx+1,tip]],TOOTH[3]);
+      P.poly([[cx+wd/2-2.4,base],[cx+wd/2,base],[cx+1,tip]],TOOTH[0]);
+      P.line(cx-wd/2+1,base+2,cx,tip-3,1.4,TOOTH[2]);
+      if(len>30){ /* 牙の先に血 */
+        P.poly([[cx-2.2,tip-9],[cx+2.6,tip-9],[cx+1,tip]],"#c21835");
+        P.set(cx+1,tip-12,"#e23b4e");P.set(cx,tip-15,"#7a0f22");
+      }
+    }
+  },"#2a0510");
+  ATK.jawLower=(()=>{
+    const c=document.createElement("canvas");c.width=128;c.height=64;
+    const x=c.getContext("2d");
+    x.translate(0,64);x.scale(1,-1);x.drawImage(ATK.jawUpper,0,0);
+    return c;
+  })();
   /* メカニック: 後光+円環の発光+外側の円環+内側の円環を1枚に。
      幅=半径の2.66倍(円環の発光の幅)に対する比率で焼く。
      発動時用と、広がっている間の範囲表示用(暗め)がある */
@@ -6454,17 +6467,19 @@ const ATK={};
     if(evo){lighter(x,0.5);put(x,ATK.haloViolet,48,48,96,96)}
     normal(x);
     x.save();x.globalCompositeOperation="lighter";x.lineCap="square";
-    const n=evo?16:5;
+    const angs=evo?[-2.9,-2.2,-1.7,-0.9,-0.35,0.25,0.8,1.25,1.8,2.35,2.9,-2.55,-1.25,0.55,1.55,2.65]
+      :[-2.6,-1.5,-0.4,0.7,1.9];
+    const n=angs.length;
     for(let i=0;i<n;i++){
-      const a=evo?i/n*TAU:[-2.6,-1.5,-0.4,0.7,1.9][i];
+      const a=angs[i];
       const ex=48+Math.cos(a)*44,ey=48+Math.sin(a)*44;
-      const layers=evo?[[5,"rgba(255,190,60,0.55)"],[2.4,"rgba(255,233,163,0.9)"],[1.2,"rgba(255,255,255,0.95)"]]
-        :[[8,"rgba(150,90,255,0.4)"],[4.6,"rgba(255,201,71,0.9)"],[2,"rgba(255,255,255,0.98)"]];
+      const layers=evo?[[5,"rgba(255,190,60,0.30)"],[2.4,"rgba(255,233,163,0.5)"],[1.2,"rgba(255,255,255,0.6)"]]
+        :[[8,"rgba(150,90,255,0.22)"],[4.6,"rgba(255,201,71,0.5)"],[2,"rgba(255,255,255,0.65)"]];
       for(const L of layers){
         x.strokeStyle=L[1];x.lineWidth=L[0];
         x.beginPath();x.moveTo(48,48);x.lineTo(ex,ey);x.stroke();
       }
-      x.fillStyle="rgba(255,243,196,0.95)";
+      x.fillStyle="rgba(255,243,196,0.55)";
       for(let d=18;d<42;d+=9)
         x.fillRect(48+Math.cos(a)*d-1.5,48+Math.sin(a)*d-1.5,3,3);
     }
@@ -6498,7 +6513,7 @@ const ATK={};
     dots(x,[[12,14,3,"#ffe9a3"],[84,18,2,"#ffffff"],[14,82,2,"#c9b8ff"]]);
     setIconCanvas("goldticket",c);
   }
-  /* --- 吸血: 紫の後光にコウモリ --- */
+  /* --- 吸血: 紫の後光に開いた歯と血のしずく --- */
   const vampireIcon=(evo)=>{
     const[c,x]=mk();
     lighter(x,0.85);put(x,ATK.haloViolet,48,48,106,106);
@@ -6511,11 +6526,13 @@ const ATK={};
         x.fillRect(48+Math.cos(a)*41-sz/2,48+Math.sin(a)*41-sz/2,sz,sz);
       }
       x.restore();
-      crisp(x);x.drawImage(ATK.bat,6,8,34,26);
-      x.drawImage(ATK.bat,58,8,34,26);
     }
-    crisp(x);x.drawImage(ATK.bat,8,20,80,60);
-    dots(x,[[14,82,3,"#e23b4e"],[82,82,3,"#ff5a6e"],[48,88,2,"#ffffff"]]);
+    crisp(x);
+    const wdt=evo?88:80,jawH=wdt/2,gap=evo?7:9;
+    x.drawImage(ATK.jawUpper,48-wdt/2,48-gap-jawH,wdt,jawH);
+    x.drawImage(ATK.jawLower,48-wdt/2,48+gap,wdt,jawH);
+    dots(x,[[48,50,4,"#e23b4e"],[38,56,3,"#c21835"],[59,57,3,"#ff5a6e"],
+      [14,82,3,"#e23b4e"],[82,82,3,"#ff5a6e"]]);
     return c;
   };
   setIconCanvas("vampire",vampireIcon(false));
@@ -7922,7 +7939,15 @@ function renderSkills(){
   if(!CFG.skills.length){$("skillDetail").innerHTML="";pzAttach("skill");pzLayout("skill");return}
   const minX=Math.min(...CFG.skills.map(s=>s.x)),maxX=Math.max(...CFG.skills.map(s=>s.x));
   const minY=Math.min(...CFG.skills.map(s=>s.y)),maxY=Math.max(...CFG.skills.map(s=>s.y));
-  grid.style.gridTemplateColumns="repeat("+(maxX-minX+1)+",1fr)";
+  const cols=maxX-minX+1,rows=maxY-minY+1;
+  grid.style.gridTemplateColumns="repeat("+cols+",1fr)";
+  grid.style.gridTemplateRows="repeat("+rows+",1fr)";
+  /* 縦横比はマス数どおりに。1マスが正方形になるようwrapの比と
+     ノードの大きさを合わせる(円が楕円にならない) */
+  const wrap=$("skillWrap"),cell=720/Math.max(cols,rows);
+  wrap.style.aspectRatio=cols+"/"+rows;
+  wrap.style.setProperty("--nodeIc",Math.min(44,cell*0.68)+"px");
+  wrap.style.setProperty("--nodeNm",Math.min(11,cell*0.17)+"px");
   const cells={};
   CFG.skills.forEach(s=>{const k=s.x+","+s.y;(cells[k]=cells[k]||[]).push(s)});
   for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
@@ -7987,7 +8012,7 @@ const MOVE_OPTS=[["chase","自機を追う"],["sine","蛇行しながら追う"]
 const TRIGGER_OPTS=[["spawn","出現直後から"],["enter","画面に入ったら"],["hp","HPが減ったら"],["death","死んだら(1回)"]];
 const AIM_OPTS=[["aim","自機狙い"],["rotate","回転放射"],["fixed","固定角度"],["random","ランダム"]];
 const BOSS_MOVE_OPTS=[["sway","左右に揺れる"],["teleport","ワープ移動"],["center","自機の上で静止"],["chase","ゆっくり追う"],["orbit","円運動"]];
-const BEHAVIOR_OPTS=[["slash","斬撃(平たいスウッシュ形・敵の位置に出現)"],["dark","黒魔術(炎の弾)"],["fist","拳(小さい衝撃を扇型に0.1秒間隔で5回連続→休止→画面を横切るほど長い龍1匹を約2.8秒間隔)"],["ankh","アンク(周回+爆発)"],["greatsword","大剣(溜めの粒子→太く長い棒状の光が自機を素早く一回転する。進化後は三回転になって判定範囲の敵弾も消し、溜めは短いがクールタイムは長い)"],["light","光魔法(着地点で攻撃+回復エリア、レベルでバウンド増加→進化で天の光・必中8回バウンドを0.07秒間隔で連発し、その後長めのクールタイム)"],["charge","突進(溜め→無敵+速度2倍・オレンジの矢印と放射レーザー光で接触ダメージ、終了直前に点滅、レベルで時間延長→進化で速度2.5倍・薄い虹色レーザー+接触爆発)"],["necro","ネクロマンス(青い炎を纏った白いドクロが敵の攻撃を引きつける。炎が消えてからクールタイム開始・重ね掛けなし→進化で黒いドクロになり、死ぬと爆発・時間切れは敵へ激突して爆発)"],["mechanic","メカニック(広がり続ける範囲が被弾/最大射程で円形に発動→進化で多段ヒット+クールタイムなし、最大で一度防ぐバリア5秒)"],["cat","爆発猫(一匹だけ永続。敵へ走って爆発し、その場で毛繕いしてからまた走る。クールダウン=毛繕い時間→進化で巨大な爆発が連続し、猫が七色に光る)"],["divination","占術(画面内の敵を即死させるが、倒した敵はアイテムを出さず、画面内のアイテムが確率で消える。レベルで消去確率が下がる→進化でアイテムを全て回収し、倒した敵は確定でコインを出す。ボスにはダメージ)"],["glory","威光(ランダム方向へレーザーを放ち続ける。クールタイムなし、レベルでway数アップ→進化で回転する32wayレーザー)"],["vampire","吸血(近い敵一体に噛み付き、この攻撃で倒すとHP回復→進化で範囲攻撃)"]];
+const BEHAVIOR_OPTS=[["slash","斬撃(平たいスウッシュ形・敵の位置に出現)"],["dark","黒魔術(炎の弾)"],["fist","拳(小さい衝撃を扇型に0.1秒間隔で5回連続→休止→画面を横切るほど長い龍1匹を約2.8秒間隔)"],["ankh","アンク(周回+爆発)"],["greatsword","大剣(溜めの粒子→太く長い棒状の光が自機を素早く一回転する。進化後は三回転になって判定範囲の敵弾も消し、溜めは短いがクールタイムは長い)"],["light","光魔法(着地点で攻撃+回復エリア、レベルでバウンド増加→進化で天の光・必中8回バウンドを0.07秒間隔で連発し、その後長めのクールタイム)"],["charge","突進(溜め→無敵+速度2倍・オレンジの矢印と放射レーザー光で接触ダメージ、終了直前に点滅、レベルで時間延長→進化で速度2.5倍・薄い虹色レーザー+接触爆発)"],["necro","ネクロマンス(青い炎を纏った白いドクロが敵の攻撃を引きつける。炎が消えてからクールタイム開始・重ね掛けなし→進化で黒いドクロになり、死ぬと爆発・時間切れは敵へ激突して爆発)"],["mechanic","メカニック(広がり続ける範囲が被弾/最大射程で円形に発動→進化で多段ヒット+クールタイムなし、最大で一度防ぐバリア5秒)"],["cat","爆発猫(一匹だけ永続。敵へ走って爆発し、その場で毛繕いしてからまた走る。クールダウン=毛繕い時間→進化で巨大な爆発が連続し、猫が七色に光る)"],["divination","占術(画面内の敵を即死させる。倒した敵がアイテムを出さない確率と画面内のアイテムが消える確率はレベルで80%→0%に下がる→進化でアイテムを全て回収し、倒した敵は通常ドロップに加えて確定でコインを出す。ボスにはダメージ)"],["glory","威光(ランダム方向へレーザーを放ち続ける。クールタイムなし、レベルでway数アップ→進化でランダムな32wayレーザー。進化前後とも少し半透明)"],["vampire","吸血(近い敵一体に噛み付き、この攻撃で倒すとHP回復→進化で範囲攻撃)"]];
 const STAT_OPTS=[["atk","攻撃力%"],["speed","移動速度%"],["area","攻撃範囲%"],["magnet","吸引範囲%"],["hp","最大HP"],["exp","経験値%"],
   ["cd","クールタイム短縮%"],["coin","コイン%"],["regen","毎秒回復"],["defense","防御力(被ダメージ-% )"],["ult","必殺充填%"],
   ["reroll","リロール+回"],["revive","復活回数"],["hit","当たり判定半径±"],["coinPlus","コイン獲得量+"],["coinChance","コインを出す確率+%"],["expCoin","経験値を得る時コインを得る確率+%"],["killHeal","敵を倒すとHP+4回復する確率+%"],["startBonus","開始時レベルアップボーナス回"],["endure","体力1で耐える回"],["grazeErase","グレイズで弾を消す確率+%"],["instantKill","敵を即死させる確率+%"]];
@@ -8069,7 +8094,7 @@ function dbgSkillTreeHTML(){
     '<div class="pzViewport" id="dbgSkillViewport" tabindex="0" '+
     'aria-label="スキルツリー編集。ピンチ、ホイール、プラス・マイナスボタンで拡大縮小、ドラッグで移動">'+
     '<div class="pzContent" id="dbgSkillPanContent"><div id="dbgSkillWrap"><svg id="dbgSkillSvg"></svg>'+
-    '<div id="dbgSkillGrid" style="grid-template-columns:repeat('+(maxX-minX+1)+',1fr)">'+g+"</div></div></div></div>";
+    '<div id="dbgSkillGrid" style="grid-template-columns:repeat('+(maxX-minX+1)+',1fr);grid-template-rows:repeat('+(maxY-minY+1)+',1fr)">'+g+"</div></div></div></div>";
 }
 function dbgSkillEditorHTML(){
   const s=skillById(dbgSelSkill)||CFG.skills[0];
@@ -8109,9 +8134,19 @@ function dbgSkillEditorHTML(){
     "</div></div>";
 }
 function drawDbgSkillLines(){drawSkillLines("dbgSkillSvg","dbgSkillWrap",true)}
+function sizeDbgSkillWrap(){
+  const wrap=$("dbgSkillWrap");
+  if(!wrap||!CFG.skills.length)return;
+  const cols=Math.max(...CFG.skills.map(s=>s.x))-Math.min(...CFG.skills.map(s=>s.x))+1;
+  const rows=Math.max(...CFG.skills.map(s=>s.y))-Math.min(...CFG.skills.map(s=>s.y))+1;
+  const cell=720/Math.max(cols,rows);
+  wrap.style.aspectRatio=cols+"/"+rows;
+  wrap.style.setProperty("--nodeIc",Math.min(44,cell*0.68)+"px");
+  wrap.style.setProperty("--nodeNm",Math.min(11,cell*0.17)+"px");
+}
 function refreshDbgSkillTree(){
   const box=$("dbgSkillTreeBox");
-  if(box){box.innerHTML=dbgSkillTreeHTML();pzAttach("dbg");pzLayout("dbg");drawDbgSkillLines();}
+  if(box){box.innerHTML=dbgSkillTreeHTML();sizeDbgSkillWrap();pzAttach("dbg");pzLayout("dbg");drawDbgSkillLines();}
   const s=skillById(dbgSelSkill);
   if(s){
     const t=$("dbgSkillEditorTitle"),m=$("dbgSkillMeta");
@@ -8309,8 +8344,8 @@ function renderDebug(){
   }
   if(dbgSection==="weapons"){
     h+='<p class="dbgNote">武器はLv5まで、パッシブはLv3まで。武器Lv5＋対応パッシブ所持で進化が候補に出ます。レベルごとの伸びは自動計算です（斬撃=連続攻撃回数アップ、黒魔術=発射速度アップ（通常1発、進化後はドクロを全方向へ120度ずつ3方向に射出）、大剣=回る半径アップで常に1本、拳=小さい衝撃を0.1秒間隔で5回連続で出してから休み、進化後は画面を横切るほど長い龍1匹を約2.8秒間隔で速く飛ばし、頭から尾まで6区間で多段ヒットする）。「弾数/個数」は拳（進化前）の1回に出る数・アンクの個数と斬撃の連続回数の基礎値で、黒魔術・大剣と進化後の龍（常に1匹）では使いません。拳のクールダウンは5回連続のあとの休止の長さの基礎値で、変えると龍の発射間隔も比例して変わります。'+
-      '光魔法はレベルアップでバウンド数が増え(進化「天の光」は必中8回バウンドぶんの光柱が短い間隔で素早く連続して降り、その後は長めのクールタイムに入ります)、突進は発動前に短く溜め、終わる直前に点滅します。同じ敵への接触ダメージは0.2秒ごとで、矢印と放射するレーザー光は通常オレンジ・進化後は薄い虹色です。レベルアップで無敵・速度アップ（通常2倍・進化2.5倍）の時間が延びてクールタイムは変わりません。ネクロマンスは青い炎を纏った白いドクロ（進化後は黒いドクロ）で、レベルアップで個数が増え、場のドクロがすべて消えてからクールタイムが始まります（重ね掛けなし）。メカニックは被弾か最大射程で円形の専用エフェクトを出して発動します(進化は多段ヒットでクールタイムなし。最大まで溜めると一度だけ攻撃を防ぐバリアを5秒間得て、バリアで防いだ時も発動します)。爆発猫は一匹だけ永続し、敵へ走って爆発したあとその場で毛繕いしてからまた走ります（クールダウン＝毛繕い時間、進化は巨大な爆発が連続5回で猫が七色に光ります）。招き猫はコインを1枚拾うごとに獲得量+1です。占術は画面内の敵を即死させますが、倒した敵は経験値などのアイテムを出さず（エリートの宝箱も出ません）、発動時に画面内のアイテムと経験値ジェムが1つずつ確率で消えます（消去確率はLv1で80%、レベルアップごとに20%ずつ下がってLv5で0%。進化すると消す代わりに画面内のアイテムと経験値ジェムを全て回収し、倒した敵は確定でコインを1枚出します。ボスは即死せず、ダメージ値ぶんのダメージを与えます）。タロットは敵がコインを出す確率+1%です（1Lvあたり）。武器枠・パッシブ枠は5つです。'+
-      '威光はクールタイムなしでランダム方向へレーザーを放ち続け、レベルアップでway数が増えます（判定は0.2秒ごとで、当たったway数ぶんダメージ。進化「神威」は回転する32wayレーザーになり、単体の敵には1回ぶんだけ当たります。「範囲」はレーザーの長さ、「弾速/速度」は進化時の回転速度、「クールダウン」「弾数/個数」「貫通数」は使いません）。金券は経験値を得るたび4%でコインを1枚得ます（1Lvあたり）。吸血は近い敵一体に噛み付き、この攻撃で倒すとHPを回復します（回復量は武器カードで設定。レベルで威力と回復量が上がります。進化「血の饗宴」は範囲攻撃になり、倒した数ぶん回復しますが最大3体ぶんまでです。「範囲」は噛み付く距離で、進化時は攻撃半径になります）。ワイングラスは敵を倒すと3%でHP+4回復します（1Lvあたり。占術で倒した場合も含みます）。'+
+      '光魔法はレベルアップでバウンド数が増え(進化「天の光」は必中8回バウンドぶんの光柱が短い間隔で素早く連続して降り、その後は長めのクールタイムに入ります)、突進は発動前に短く溜め、終わる直前に点滅します。同じ敵への接触ダメージは0.2秒ごとで、矢印と放射するレーザー光は通常オレンジ・進化後は薄い虹色です。レベルアップで無敵・速度アップ（通常2倍・進化2.5倍）の時間が延びてクールタイムは変わりません。ネクロマンスは青い炎を纏った白いドクロ（進化後は黒いドクロ）で、レベルアップで個数が増え、場のドクロがすべて消えてからクールタイムが始まります（重ね掛けなし）。メカニックは被弾か最大射程で円形の専用エフェクトを出して発動します(進化は多段ヒットでクールタイムなし。最大まで溜めると一度だけ攻撃を防ぐバリアを5秒間得て、バリアで防いだ時も発動します)。爆発猫は一匹だけ永続し、敵へ走って爆発したあとその場で毛繕いしてからまた走ります（クールダウン＝毛繕い時間、進化は巨大な爆発が連続5回で猫が七色に光ります）。招き猫はコインを1枚拾うごとに獲得量+1です。占術は画面内の敵を即死させます（倒した敵が経験値などのアイテムを出さない確率と、発動時に画面内のアイテムと経験値ジェムが1つずつ消える確率は、どちらもLv1で80%、レベルアップごとに20%ずつ下がってLv5で0%。出さない側に当たった敵はエリートの宝箱も出しません。進化すると消す代わりに画面内のアイテムと経験値ジェムを全て回収し、倒した敵は通常ドロップに加えて確定でコインを1枚出します。ボスは即死せず、ダメージ値ぶんのダメージを与えます）。タロットは敵がコインを出す確率+1%です（1Lvあたり）。武器枠・パッシブ枠は5つです。'+
+      '威光はクールタイムなしでランダム方向へレーザーを放ち続け、レベルアップでway数が増えます（判定は0.2秒ごとで、当たったway数ぶんダメージ。進化「神威」はランダム方向の32wayレーザーになり、単体の敵には1回ぶんだけ当たります。進化前後とも少し半透明です。「範囲」はレーザーの長さ、「弾速/速度」「クールダウン」「弾数/個数」「貫通数」は使いません）。金券は経験値を得るたび4%でコインを1枚得ます（1Lvあたり）。吸血は近い敵一体に噛み付き、この攻撃で倒すとHPを回復します（回復量は武器カードで設定。レベルで威力と回復量が上がります。進化「血の饗宴」は範囲攻撃になり、倒した数ぶん回復しますが最大3体ぶんまでです。「範囲」は噛み付く距離で、進化時は攻撃半径になります）。ワイングラスは敵を倒すと3%でHP+4回復します（1Lvあたり。占術で倒した場合も含みます）。'+
       '対応は '+CFG.weapons.map(w=>esc(w.name)+'←'+esc((passiveById(w.evoPassive)||{}).name||"")).join("、")+'。'+
       '「進化ダメージ」は進化後の基礎ダメージで、通常の「ダメージ」とは別に武器ごとに設定できます（レベル補正と攻撃力％は従来通り掛かります。拳の進化・龍は6区間合計ぶん、大剣は1回転あたり・アンクの爆発などは従来の割合で計算されます）。'+
       '「範囲」は斬撃=斬撃の半径、黒魔術=進化時の爆発半径、拳=射程、アンク=周回半径、大剣=回る半径(剣の大きさ)、光魔法=着地攻撃と回復エリアの半径、突進=接触判定の半径、ネクロマンス=ドクロのダメージ範囲、メカニック=最大射程、爆発猫=爆発半径で、占術は全画面固定のため範囲・弾速/速度・弾数/個数・貫通数は使いません（ダメージはボスへのダメージです）。「弾速/速度」は光魔法=光弾の速さ、突進=速度倍率（通常の値で、進化はその1.25倍＝初期値2.5倍）、ネクロマンス=ドクロの移動速度、メカニック=範囲の拡大速度の基礎値、爆発猫=猫の走る速さです（実際に広がりきるまでの時間は、進化前後とも最大射程÷基礎速度−0.2秒です）。'+
@@ -8327,7 +8362,7 @@ function renderDebug(){
         (w.behavior==="light"?F("回復エリアの回復量/秒",p+".heal","num"):"")+
         (w.behavior==="charge"?F("突進の持続時間(秒・基礎値)",p+".duration","num"):"")+
         (w.behavior==="necro"?F("ドクロのHP",p+".flameHp","num")+F("ドクロの持続時間(秒)",p+".duration","num"):"")+
-        (w.behavior==="divination"?F("アイテム消去確率(Lv1・%。レベルごとに-20%)",p+".erase","num"):"")+
+        (w.behavior==="divination"?F("アイテム消去・出さない確率(Lv1・%。レベルごとに-20%)",p+".erase","num"):"")+
         (w.behavior==="vampire"?F("倒した時のHP回復量",p+".heal","num"):"")+
         F("進化名",p+".evoName","text")+
         F("進化に必要なパッシブ",p+".evoPassive","select",CFG.passives.map(x=>[x.id,x.name]))+
@@ -9400,7 +9435,8 @@ function damageEnemy(e,dmg,kx,ky){
   if(e.hp<=0)killEnemy(e);
 }
 /* opts.noOtherDrops: 経験値・宝箱・回復・マグネットを出さない(占術)。
-   opts.dropCoin: その枚数だけ確定でコインを出す(占術の進化) */
+   opts.dropCoin: その枚数だけ確定でコインを出す(占術の進化。
+   noOtherDropsでなければ通常ドロップに加えて出す) */
 function killEnemy(e,opts){
   if(e.dead)return;e.dead=true;
   G.kills++;gainUlt(1.1);
@@ -9438,6 +9474,8 @@ function killEnemy(e,opts){
     if(r<0.006)G.items.push({kind:"heal",x:e.x,y:e.y,t:0,vx:0,vy:0});
     else if(r<0.0095)G.items.push({kind:"magnet",x:e.x,y:e.y,t:0,vx:0,vy:0});
   }
+  const extraCoins=Math.max(0,Math.round((opts&&opts.dropCoin)||0));
+  for(let i=0;i<extraCoins;i++)G.items.push({kind:"coin",x:e.x+rand(-16,16),y:e.y+rand(-16,16),t:0,vx:rand(-40,40),vy:rand(-40,40)});
 }
 function dropGem(x,y,val){
   if(G.gems.length>420){ // merge into a random gem to bound count
@@ -9537,7 +9575,7 @@ function wStats(w,stIn,defIn){
   else if(bh==="mechanic")count=1;
   else if(bh==="cat")count=1; /* 爆発猫は常に一匹だけ */
   else if(bh==="divination")count=1; /* 占術は全画面に1回 */
-  else if(bh==="glory")count=evo?32:count+(lv-1); /* 威光はレベルでway数アップ、進化は32way */
+  else if(bh==="glory")count=evo?32:count+(lv-1); /* 威光はレベルでway数アップ、進化はランダム32way */
   else if(bh==="vampire")count=1; /* 吸血は近い敵一体(進化は範囲) */
   const evoArea={slash:2.2,dark:1.45,fist:1.2,ankh:1.25,greatsword:1.75,light:1.25,charge:1.15,necro:1.2,mechanic:1.15,cat:1.8,glory:1.15,vampire:1.55}[bh]||1.3; /* 大剣は進化ではっきり大きく(回る半径も同じ倍率) */
   const dmgPerLv={slash:.12,dark:.10,greatsword:.18,fist:.22,light:.14,charge:.16,necro:.18,mechanic:.16,cat:.18,divination:.15,glory:.12,vampire:.18}[bh];
@@ -9585,9 +9623,12 @@ function wStats(w,stIn,defIn){
       :bh==="necro"?(Number.isFinite(+def.duration)?+def.duration:7)+0.4*(lv-1):0,
     flameHp:(Number.isFinite(+def.flameHp)?+def.flameHp:70)*(1+.25*(lv-1))*(evo?1.3:1),
     hits:bh==="mechanic"&&evo?4:1,
-    /* 占術: アイテム消去確率。Lv1でerase%(初期値80)、レベルごとに
-       20%ずつ下がってLv5で0%。進化後は消さずに回収する */
+    /* 占術: アイテム消去確率と、倒した敵がアイテムを出さない確率。
+       どちらもLv1でerase%(初期値80)、レベルごとに20%ずつ下がって
+       Lv5で0%。進化後は消さずに回収し、ドロップも通常どおり */
     eraseRate:bh==="divination"&&!evo
+      ?clamp((Number.isFinite(+def.erase)?+def.erase:80)-20*(lv-1),0,100)/100:0,
+    noDropRate:bh==="divination"&&!evo
       ?clamp((Number.isFinite(+def.erase)?+def.erase:80)-20*(lv-1),0,100)/100:0};
 }
 /* デバッグ表示用DPM（1分あたり）: 単体の敵に全部当たった場合の理論値。
@@ -9632,7 +9673,7 @@ function weaponDpm(def,lv,evo){
   }else if(bh==="divination"){ /* 通常の敵は即死なので、ボスへのダメージぶんだけ */
     total=s.dmg;cycle=s.cd;
   }else if(bh==="glory"){ /* 0.2秒ごとに判定。通常はway数ぶん全部当たった場合、
-       進化32wayは単体には1回ぶんだけ当たる */
+       進化ランダム32wayは単体には1回ぶんだけ当たる */
     total=s.dmg*(evo?1:s.count);cycle=0.2;
   }else if(bh==="vampire"){ /* 噛み付き1回ぶん(進化も単体には1回) */
     total=s.dmg;cycle=s.cd;
@@ -11046,11 +11087,13 @@ function drawCats(){
   ctx.globalAlpha=1;
 }
 /* ---- 占術 ----
-   画面内の敵を即死させる(エリート含む)。倒した敵は経験値などの
-   アイテムを出さない。発動時に画面内のアイテムと経験値ジェムが
-   1つずつ確率(s.eraseRate。Lv1で80%→Lv5で0%)で消える。
+   画面内の敵を即死させる(エリート含む)。倒した敵が経験値などの
+   アイテムを出さない確率(s.noDropRate)と、発動時に画面内の
+   アイテムと経験値ジェムが1つずつ消える確率(s.eraseRate)は
+   どちらもLv1で80%→レベルごとに-20%→Lv5で0%。
    進化「大アルカナ」は消す代わりに画面内のアイテムと経験値ジェムを
-   全て回収し(自機へ飛んでくる)、倒した敵は確定でコインを1枚出す。
+   全て回収し(自機へ飛んでくる)、倒した敵は通常ドロップに加えて
+   確定でコインを1枚出す。
    ボスは即死せず、ダメージ値ぶんのダメージを与える */
 function onScreenXY(x,y,margin){
   const v=viewSize(),m=margin||0;
@@ -11118,8 +11161,12 @@ function fireDivination(w,s,p){
     evo?"#ffe9a3":"#c9b8ff");
   G.shake=Math.max(G.shake,evo?7:5.5);
   sfx("ult");if(evo)sfx("chest");
-  for(const e of targets)
-    killEnemy(e,{noOtherDrops:true,dropCoin:evo?1:0});
+  for(const e of targets){
+    if(evo)killEnemy(e,{dropCoin:1});
+    else if(Math.random()<(s.noDropRate||0))
+      killEnemy(e,{noOtherDrops:true});
+    else killEnemy(e);
+  }
   if(G.boss&&!G.boss.dead)damageBoss(s.dmg);
   updateHud();
 }
@@ -12214,7 +12261,7 @@ function weaponUpDesc(w,def){
   if(def.behavior==="charge")return "突進時間が長くなる";
   if(def.behavior==="necro")return nxt.count>cur.count?"ドクロの数が増える":"ドクロが強くなる";
   if(def.behavior==="mechanic")return "最大範囲が広がる";
-  if(def.behavior==="divination")return "アイテムが消える確率が下がる";
+  if(def.behavior==="divination")return "アイテム消去・出ない確率が下がる";
   if(def.behavior==="glory")return "レーザーのway数が増える";
   if(def.behavior==="vampire")return "噛み付きが強くなる";
   return "威力が上がる";
@@ -12679,7 +12726,17 @@ function update(dt){
   G.mechPulses=G.mechPulses.filter(mp=>mp.t<mp.dur);
   for(const fx of G.tarotFx||[])fx.t+=dt;
   if(G.tarotFx)G.tarotFx=G.tarotFx.filter(fx=>fx.t<fx.dur);
-  for(const fx of G.vampireFx||[])fx.t+=dt;
+  for(const fx of G.vampireFx||[]){
+    fx.t+=dt;
+    /* 歯が閉じた瞬間に血が飛び散る */
+    if(!fx.blood&&fx.t>=fx.biteT){
+      fx.blood=true;
+      for(const b of fx.bites||[{x:fx.x,y:fx.y}])
+        bloodBurst(b.x,b.y,fx.evo?9:24);
+      if(fx.evo){bloodBurst(fx.x,fx.y,18);G.shake=Math.max(G.shake,2.5)}
+      sfx("hit");
+    }
+  }
   if(G.vampireFx)G.vampireFx=G.vampireFx.filter(fx=>fx.t<fx.dur);
   for(const bd of G.orbitBlades){
     const prevT=bd.t;
@@ -13510,32 +13567,29 @@ function drawLightBall(b){
 }
 
 /* ---- 威光: ランダム方向へレーザーを放ち続ける(クールタイムなし)。
-   レベルでway数が増え、進化すると回転する32wayレーザーになる。
-   判定は0.2秒ごと。通常は当たったway数ぶん、進化は単体に1回ぶん ---- */
+   レベルでway数が増え、進化するとランダム方向の32wayになる
+   (回転させると酔うため、各レーザーがばらばらの間隔で
+   ランダムな方向へ出直す)。判定は0.2秒ごと。通常は当たった
+   way数ぶん、進化は単体に1回ぶん。進化前後とも少し半透明 ---- */
 const GLORY_TICK=0.2;
 function gloryAngles(w,s){
-  if(w.evo){
-    const out=[];
-    for(let i=0;i<32;i++)out.push((w.gloryAng||0)+i/32*TAU);
-    return out;
-  }
   return (w.beams||[]).map(b=>b.ang);
 }
 function updateGlory(w,s,p,dt){
-  if(w.evo){
-    w.gloryAng=(w.gloryAng||0)+dt*(s.speed||0.9);
-    w.beams=null;
-  }else{
-    if(!w.beams||w.beams.length!==s.count)
-      w.beams=Array.from({length:s.count},
-        ()=>({ang:rand(0,TAU),t:rand(0.25,0.65),flash:0.12}));
-    for(const b of w.beams){
-      b.t-=dt;if(b.flash>0)b.flash-=dt;
-      if(b.t<=0){b.ang=rand(0,TAU);b.t=rand(0.35,0.65);b.flash=0.12}
+  if(!w.beams||w.beams.length!==s.count)
+    w.beams=Array.from({length:s.count},()=>{
+      const life=rand(0.35,0.7);
+      return{ang:rand(0,TAU),t:life*rand(0.15,1),life,flash:0};});
+  for(const b of w.beams){
+    b.t-=dt;if(b.flash>0)b.flash-=dt;
+    if(b.t<=0){
+      b.ang=rand(0,TAU);
+      b.life=w.evo?rand(0.28,0.62):rand(0.35,0.65);
+      b.t=b.life;b.flash=0.1;
     }
   }
   /* 光の粒がレーザー沿いにこぼれる */
-  w.gloryPartAcc=(w.gloryPartAcc||0)+dt*(w.evo?46:16*s.count);
+  w.gloryPartAcc=(w.gloryPartAcc||0)+dt*(w.evo?34:12*s.count);
   const angs=gloryAngles(w,s);
   while(w.gloryPartAcc>=1){
     w.gloryPartAcc-=1;
@@ -13544,7 +13598,7 @@ function updateGlory(w,s,p,dt){
     spawnPart(p.x+Math.cos(a)*d,p.y-14+Math.sin(a)*d,
       rand(-26,26),rand(-46,-8),rand(0.3,0.7),
       Math.random()<0.5?"#ffe9a3":Math.random()<0.5?"#ffffff":"#c9b8ff",
-      rand(1.2,2.8),0,0.3,"glory",{fine:true,alpha:0.9});
+      rand(1.2,2.8),0,0.3,"glory",{fine:true,alpha:0.55});
   }
   w.gloryTickT=(w.gloryTickT||0)-dt;
   if(w.gloryTickT>0)return;
@@ -13588,49 +13642,52 @@ function drawGlory(){
     const def=weaponById(w.id);
     if(!def||def.behavior!=="glory")continue;
     const s=wStats(w),angs=gloryAngles(w,s);
-    /* 自機まわりの後光と回る光の輪 */
+    /* 自機まわりの後光と光の輪(半透明で視認性を確保) */
     drawGlowAt(ATK.haloGold,ox,oy,w.evo?210:150,w.evo?210:150,
-      w.evo?0.5:0.42);
-    if(w.evo)drawGlowAt(ATK.haloViolet,ox,oy,170,170,0.34);
+      w.evo?0.30:0.26);
+    if(w.evo)drawGlowAt(ATK.haloViolet,ox,oy,170,170,0.20);
     ctx.save();
     ctx.globalCompositeOperation="lighter";
     ctx.lineCap="square";
     angs.forEach((a,i)=>{
       const ux=Math.cos(a),uy=Math.sin(a);
       const ex=ox+ux*s.area,ey=oy+uy*s.area;
-      const flash=!w.evo&&w.beams&&w.beams[i]&&(w.beams[i].flash||0)>0;
-      const flick=0.86+0.14*Math.sin(G.t*34+i*2.7);
+      const bm=w.beams&&w.beams[i];
+      const flash=bm&&(bm.flash||0)>0;
+      /* 出直しの境目でふっと消えて現れる(急な点滅で酔わない) */
+      const fade=bm?clamp(Math.min(bm.t,(bm.life||0.5)-bm.t)/0.09,0,1):1;
+      const flick=(0.92+0.08*Math.sin(G.t*18+i*2.7))*fade;
       const layers=w.evo
-        ?[[8,i%2?"rgba(150,90,255,":"rgba(255,190,60,",0.30],
-          [4.4,"rgba(255,217,110,",0.75],[1.8,"rgba(255,255,255,",0.95]]
-        :[[14,"rgba(150,90,255,",0.32],[7.5,"rgba(255,201,71,",0.82],
-          [3,"rgba(255,255,255,",0.98]];
+        ?[[7,i%2?"rgba(150,90,255,":"rgba(255,190,60,",0.15],
+          [3.6,"rgba(255,217,110,",0.36],[1.6,"rgba(255,255,255,",0.52]]
+        :[[12,"rgba(150,90,255,",0.16],[6.5,"rgba(255,201,71,",0.42],
+          [2.6,"rgba(255,255,255,",0.62]];
       for(const L of layers){
-        ctx.strokeStyle=L[1]+(L[2]*flick*(flash?1.25:1))+")";
-        ctx.lineWidth=L[0]*(flash?1.35:1);
+        ctx.strokeStyle=L[1]+(L[2]*flick*(flash?1.15:1))+")";
+        ctx.lineWidth=L[0]*(flash?1.15:1);
         ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ex,ey);ctx.stroke();
       }
       /* レーザー沿いのドット状の光の粒 */
       const step=w.evo?46:34;
       const off=(Math.floor(G.t*18)+i*7)%step;
-      ctx.fillStyle="rgba(255,243,196,0.9)";
+      ctx.fillStyle="rgba(255,243,196,"+(0.45*fade)+")";
       for(let d=26+off;d<s.area-8;d+=step){
         const sz=(d%3===0)?3.4:2.2;
         ctx.fillRect(ox+ux*d-sz/2,oy+uy*d-sz/2,sz,sz);
       }
       /* 先端の閃光 */
-      ctx.globalAlpha=0.55*flick;
-      const fs=w.evo?30:52;
+      ctx.globalAlpha=0.28*flick;
+      const fs=w.evo?26:44;
       ctx.drawImage(ATK.haloGold,ex-fs/2,ey-fs/2,fs,fs);
       ctx.globalAlpha=1;
     });
-    /* 回る光の輪(ドットの円) */
+    /* ゆっくり回る光の輪(ドットの円) */
     const ringR=w.evo?54:42,ringN=w.evo?40:24;
     for(let i=0;i<ringN;i++){
-      const a=G.t*(w.evo?1.6:2.2)+i/ringN*TAU;
+      const a=G.t*(w.evo?0.7:1.1)+i/ringN*TAU;
       const sz=i%4===0?4:2.4;
-      ctx.fillStyle=i%4===0?"rgba(255,233,163,0.95)"
-        :"rgba(201,184,255,0.8)";
+      ctx.fillStyle=i%4===0?"rgba(255,233,163,0.55)"
+        :"rgba(201,184,255,0.45)";
       ctx.fillRect(ox+Math.cos(a)*ringR-sz/2,
         oy+Math.sin(a)*ringR*0.82-sz/2,sz,sz);
     }
@@ -13671,80 +13728,71 @@ function fireVampire(w,s,p){
       &&dist2(p.x,p.y,G.boss.x,G.boss.y)
         <Math.pow(s.area+CFG.boss.size*0.36,2);
     if(!targets.length&&!bossIn)return false;
-    G.vampireFx.push({x:p.x,y:p.y,r:s.area,t:0,dur:0.5,evo:true,
-      seed:rand(0,99)});
+    G.vampireFx.push({x:p.x,y:p.y,r:s.area,t:0,dur:0.72,evo:true,
+      seed:rand(0,99),biteT:0.26,blood:false,
+      bites:targets.slice(0,10).map(e=>({x:e.x,y:e.y}))});
     G.rings.push({x:p.x,y:p.y,r:10,maxR:s.area,t:0,color:"#e23b4e",
       fine:true,seed:rand(0,99)});
-    targets.slice(0,10).forEach(e=>bloodBurst(e.x,e.y,7));
     areaDamage(p.x,p.y,s.area,s.dmg,130);
     const kills=targets.filter(e=>e.dead).length;
     healFromVampire(s.healRate*Math.min(kills,3));
-    sfx("hit");G.shake=Math.max(G.shake,2.5);
     return true;
   }
   const t=nearestTarget(p.x,p.y,s.area);
   if(!t)return false;
-  G.vampireFx.push({x:t.x,y:t.y,r:56,t:0,dur:0.42,evo:false,
-    seed:rand(0,99)});
-  bloodBurst(t.x,t.y,16);
+  G.vampireFx.push({x:t.x,y:t.y,r:56,t:0,dur:0.58,evo:false,
+    seed:rand(0,99),biteT:0.22,blood:false,bites:[{x:t.x,y:t.y}]});
   damageTarget(t,s.dmg,0,0);
   if(!t.isBoss&&t.ref.dead)healFromVampire(s.healRate);
-  sfx("hit");
   return true;
+}
+/* 開いた歯の上下を描く。open=1で大きく開き、0で閉じる */
+function drawJawPair(x,y,w,open,alpha){
+  const jawH=w/2,sep=open*w*0.20;
+  ctx.save();ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=false;
+  ctx.save();ctx.translate(x,y-sep+jawH*0.22);ctx.rotate(-open*0.07);
+  ctx.drawImage(ATK.jawUpper,-w/2,-jawH,w,jawH);ctx.restore();
+  ctx.save();ctx.translate(x,y+sep-jawH*0.22);ctx.rotate(open*0.07);
+  ctx.drawImage(ATK.jawLower,-w/2,0,w,jawH);ctx.restore();
+  ctx.restore();
 }
 function drawVampireFx(){
   for(const fx of G.vampireFx||[]){
-    const k=clamp(fx.t/fx.dur,0,1),a=Math.pow(1-k,0.6);
+    const k=clamp(fx.t/fx.dur,0,1);
+    const alpha=clamp(fx.t/0.06,0,1)*Math.pow(1-clamp((k-0.62)/0.38,0,1),0.7);
+    if(alpha<=0)continue;
+    /* 開いた歯→加速して閉じる→噛んだあと少し緩む */
+    const bk=clamp(fx.t/fx.biteT,0,1);
+    let open=1-bk*bk;
+    if(fx.t>fx.biteT)
+      open+=0.10*Math.sin(clamp((fx.t-fx.biteT)/0.18,0,1)*Math.PI);
+    const pop=0.82+0.18*Math.min(1,fx.t/0.09)
+      +(fx.t>fx.biteT?0.07*Math.exp(-(fx.t-fx.biteT)*14):0);
+    const bites=fx.bites||[{x:fx.x,y:fx.y}];
+    /* 閉じたあとの血の跡(粒子は噛んだ瞬間に飛び散る) */
+    if(fx.t>fx.biteT){
+      const sk=clamp((fx.t-fx.biteT)/0.3,0,1);
+      ctx.save();ctx.fillStyle="rgba(122,15,34,"+(0.38*(1-sk)*alpha)+")";
+      for(const b of bites){
+        ctx.beginPath();
+        ctx.ellipse(b.x,b.y,(fx.evo?30:38)*(0.5+sk),
+          (fx.evo?22:28)*(0.5+sk),0.4,0,TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
     if(fx.evo){
-      /* 血の円: 赤い輪+回るコウモリ+牙の弧 */
+      /* 血の円の中で、敵ごとに歯が噛み付き、中央に大きな歯 */
       ctx.save();
-      ctx.globalAlpha=0.20*a;ctx.fillStyle="#7a0f22";
+      ctx.globalAlpha=0.18*alpha;ctx.fillStyle="#7a0f22";
       ctx.beginPath();ctx.ellipse(fx.x,fx.y,fx.r,fx.r*0.86,0,0,TAU);
       ctx.fill();ctx.restore();
-      drawGlowAt(ATK.haloViolet,fx.x,fx.y,fx.r*1.5,fx.r*1.3,0.30*a);
-      for(let i=0;i<8;i++){
-        const ang=fx.seed+i/8*TAU+G.t*2.4;
-        const bx=fx.x+Math.cos(ang)*fx.r*0.78;
-        const by=fx.y+Math.sin(ang)*fx.r*0.66-8;
-        const flap=1+0.18*Math.sin(G.t*26+i*1.7);
-        ctx.save();ctx.globalAlpha=a;
-        ctx.translate(bx,by);ctx.scale(flap,1);
-        ctx.drawImage(ATK.bat,-34,-26,68,51);
-        ctx.restore();
-      }
-      ctx.save();ctx.globalAlpha=a;
-      ctx.translate(fx.x,fx.y-16);
-      const sc=1+0.25*Math.sin(k*Math.PI);
-      ctx.scale(sc,sc);
-      ctx.drawImage(ATK.bat,-52,-39,104,78);
-      ctx.restore();
+      drawGlowAt(ATK.haloViolet,fx.x,fx.y,fx.r*1.5,fx.r*1.3,0.26*alpha);
+      for(const b of bites)drawJawPair(b.x,b.y,92*pop,open,alpha);
+      drawJawPair(fx.x,fx.y-10,Math.min(230,fx.r*0.95)*pop,open,alpha);
     }else{
-      /* 噛み付き: コウモリが飛びかかり、牙の弧と血しぶき */
-      const pop=Math.sin(Math.min(1,k*1.6)*Math.PI*0.5);
-      ctx.save();ctx.globalAlpha=a;
-      ctx.translate(fx.x,fx.y-10-14*(1-pop));
-      const flap=1+0.22*Math.sin(G.t*30+fx.seed);
-      ctx.scale(flap*(0.7+0.45*pop),0.7+0.45*pop);
-      ctx.drawImage(ATK.bat,-48,-36,96,72);
-      ctx.restore();
-      ctx.save();
-      ctx.globalCompositeOperation="lighter";
-      ctx.lineCap="square";
-      for(const dir of[-1,1]){
-        ctx.strokeStyle="rgba(255,90,110,"+(0.85*a)+")";
-        ctx.lineWidth=4;
-        ctx.beginPath();
-        ctx.arc(fx.x,fx.y,30+16*k,dir>0?-0.5:Math.PI-1.1,
-          dir>0?1.1:Math.PI+0.5);
-        ctx.stroke();
-        ctx.strokeStyle="rgba(255,255,255,"+(0.9*a)+")";
-        ctx.lineWidth=2;
-        ctx.beginPath();
-        ctx.arc(fx.x,fx.y,24+16*k,dir>0?-0.4:Math.PI-1.0,
-          dir>0?1.0:Math.PI+0.4);
-        ctx.stroke();
-      }
-      ctx.restore();
+      drawGlowAt(ATK.haloViolet,fx.x,fx.y,150,130,0.30*alpha);
+      drawJawPair(fx.x,fx.y,122*pop,open,alpha);
     }
   }
   ctx.globalAlpha=1;
