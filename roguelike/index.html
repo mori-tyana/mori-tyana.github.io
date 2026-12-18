@@ -3636,28 +3636,34 @@ const ATK={};
   };
   ATK.haloGold=radialGlow([[0,"#fff3c4",0.9],[0.28,"#ffd76a",0.58],
     [0.58,"#e8a91c",0.30],[1,"#e09a12",0]]);
-  /* 進化斬撃のぼんやり光粒子: ドットではなく普通の滑らかな丸い光。
-     グラデーションは画像の縁より内側(半径60/64)で透明にし切り、
-     周りに透明な余白を残すので、縁が途切れず透明へ溶ける。
-     金色系3種(白に近い芯・金・濃い琥珀)を事前に焼いておき、
-     ゲーム中は加算で貼るだけにする */
-  const softOrb=stops=>{
-    const c=document.createElement("canvas");c.width=c.height=128;
-    const x=c.getContext("2d");
-    const g=x.createRadialGradient(64,64,0,64,64,60);
-    stops.forEach(s=>{const rgb=hexRgb(s[1]);
-      g.addColorStop(s[0],"rgba("+rgb[0]+","+rgb[1]+","+rgb[2]+","+s[2]+")")});
-    x.fillStyle=g;x.fillRect(0,0,128,128);
-    return c;
+  /* 進化斬撃の細い光: 薄い七色に光る細い線状の光を、色相の違う
+     7種ぶん事前に焼いておく。長さ方向に淡い虹色のグラデーションが
+     流れ、中心は白に近く明るく、縁と両端は滑らかに透明へ溶ける
+     (丸いぼんやり光でもドットでもない)。前端(u=1)が明るく尖り、
+     後ろへ尾を引いて細く薄れる形で、飛ぶ向きへ回して貼る */
+  const rainbowStreak=baseHue=>{
+    const W=256,H=48,c=document.createElement("canvas");c.width=W;c.height=H;
+    const x=c.getContext("2d"),img=x.createImageData(W,H);
+    const hsl=(h,s,l)=>{h=(((h%360)+360)%360)/360;
+      const f=n=>{const k=(n+h*12)%12;
+        return l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1))};
+      return[f(0)*255,f(8)*255,f(4)*255]};
+    for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+      const u=i/(W-1),v=(j-(H-1)/2)/((H-1)/2);
+      const width=Math.pow(Math.sin(Math.PI*Math.pow(u,0.72)),0.65);
+      const core=Math.exp(-Math.pow(v/(0.07+0.10*width),2));
+      const halo=Math.exp(-Math.pow(v/(0.22+0.26*width),2));
+      let a=(core*0.95+halo*0.45)*Math.pow(u,0.55)*width;
+      a*=1-Math.pow(clamp((u-0.94)/0.06,0,1),2)*0.85; /* 先端も透明へ溶ける */
+      if(a<0.004)continue;
+      const rgb=hsl(baseHue+(u-0.5)*170,0.85,0.68+0.22*core);
+      const o=(j*W+i)*4;
+      img.data[o]=rgb[0];img.data[o+1]=rgb[1];img.data[o+2]=rgb[2];
+      img.data[o+3]=clamp(a,0,1)*255;
+    }
+    x.putImageData(img,0,0);return c;
   };
-  ATK.slashGlowOrbs=[
-    softOrb([[0,"#fffbe8",0.95],[0.25,"#fff2b8",0.72],
-      [0.55,"#f5c542",0.34],[0.82,"#e09a12",0.10],[1,"#e09a12",0]]),
-    softOrb([[0,"#fff2b8",0.90],[0.30,"#f7dc8f",0.62],
-      [0.62,"#e8c15a",0.26],[1,"#c98f1d",0]]),
-    softOrb([[0,"#ffe9a3",0.85],[0.35,"#f5c542",0.50],
-      [0.70,"#dd9420",0.16],[1,"#b97a10",0]]),
-  ];
+  ATK.slashRainbowStreaks=[0,51,103,154,206,257,309].map(h=>rainbowStreak(h));
   /* 拳(通常)の発光: 拳を先頭にした涙型・しずく型の光を、読み込み時に
      位相6段階ぶん焼いておく。先端(進行方向の前側)は細く拳と同じ
      くらいの幅、後ろ側は少し広げて丸みを持たせる。形は半幅の
@@ -3788,7 +3794,7 @@ const ATK={};
   };
 })();
 
-/* ---- 弾スプライト(32x32) ---- */
+/* ---- 弾スプライト(64x64の細かいドット) ---- */
 const BULLET_TYPES={
   komai:{name:"米粒弾",r:5,ds:2.9,dir:1},small:{name:"小玉",r:6,ds:2.6,dir:0},
   orb:{name:"中玉",r:9,ds:2.5,dir:0},bigorb:{name:"大玉",r:14,ds:2.2,dir:0},
@@ -3807,68 +3813,234 @@ const bulletCache=new Map();
 function bulletSprite(type,color){
   const key=type+"|"+color;
   if(bulletCache.has(key))return bulletCache.get(key);
-  const base=hexRgb(color),S=32,c=document.createElement("canvas");c.width=S;c.height=S;
-  const x=c.getContext("2d"),img=x.createImageData(S,S),zone=new Int8Array(S*S);
-  const cols=[null,shade(base,.45),shade(base,.95),mixWhite(base,.45),"#ffffff",shade(base,.25),mixWhite(base,.78)];
-  const rgbCols=cols.map(c2=>{if(!c2)return null;
-    if(c2[0]==="#")return hexRgb(c2);
-    return c2.match(/\d+/g).map(Number)});
+  /* 自機の武器と同じくらい細かいドットで描く。形・向き・大きさの
+     決まりは従来通りで、陰影・模様・質感だけを細かくする。
+     画素ごとに明るさ(tone)と材質(mat: 0=弾色 1=白い紙・金属・芯
+     2=濃い墨色)を決め、弾色から作った多段階の色で塗る。段差には
+     ディザを混ぜ、輪郭は濃い色で2段に縁取って敵弾だと分かる
+     見やすさを保つ */
+  const base=hexRgb(color),S=64,c=document.createElement("canvas");c.width=S;c.height=S;
+  const x=c.getContext("2d"),img=x.createImageData(S,S);
+  const mask=new Uint8Array(S*S),tone=new Float32Array(S*S),mat=new Int8Array(S*S);
+  const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+  const hash=(i,j)=>{let h=(i*374761393+j*668265263)^0x5bf03635;
+    h=(h^(h>>13))*1274126177;return((h^(h>>16))>>>0)/4294967295};
+  const seg=(px,py,ax,ay,bx,by)=>{const dx=bx-ax,dy=by-ay;
+    const tt=clamp(((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy||1),0,1);
+    return Math.hypot(px-(ax+dx*tt),py-(ay+dy*tt))};
+  /* 札の文字の画(縦画・横画・払い) */
+  const glyph=[[0,-.58,0,.58],[-.2,-.5,.2,-.5],[-.17,-.28,.17,-.28],
+    [-.2,-.02,.2,-.02],[0,-.28,-.19,.3],[0,-.28,.19,.3],
+    [-.15,.34,.15,.34],[0,.34,-.13,.58],[0,.34,.13,.58]];
   for(let j=0;j<S;j++)for(let i=0;i<S;i++){
-    const u=(i-15.5)/16,v=(j-15.5)/16,r=Math.hypot(u,v),th=Math.atan2(v,u);
-    let z=0;
-    const orb=(rr,core)=>{if(r<rr)z=r<core?4:r<rr*.62?3:r<rr*.86?2:1};
+    const u=(i-31.5)/32,v=(j-31.5)/32,r=Math.hypot(u,v),th=Math.atan2(v,u);
+    let on=0,t=0.5,m=0;
+    const set=(tt,mm)=>{on=1;t=tt;m=mm||0};
+    /* 球の陰影: 左上からの光、ハイライト、右下のリムライト */
+    const sphereT=rr=>{const q=clamp(r/rr,0,1),nz=Math.sqrt(Math.max(0,1-q*q));
+      const diff=Math.max(0,(u/rr)*-0.48+(v/rr)*-0.58+nz*0.66);
+      const hd=Math.hypot(u+rr*0.34,v+rr*0.40);
+      const spec=Math.pow(clamp(1-hd/(rr*0.52),0,1),3);
+      let tt=0.16+0.58*diff+0.42*spec;
+      if(q>0.84&&u+v>0)tt+=(q-0.84)*1.1;
+      return tt};
     switch(type){
-      case "komai":{const w=.36*(1-Math.pow(Math.abs(v),2.4)*.62);if(Math.abs(v)<.92&&Math.abs(u)<w)
-        z=Math.abs(u)<w*.34&&Math.abs(v)<.55?4:Math.abs(u)<w*.66?3:Math.abs(u)<w*.88?2:1;break}
-      case "small":orb(.54,.2);break;
-      case "orb":orb(.8,.3);break;
-      case "bigorb":case "huge":{const rr=type==="huge"?.97:.92;
-        if(r<rr){z=r<.3?4:r<.55?3:2;if(Math.abs(v)<.3&&r>=.3)z=1;
-          if(type==="huge"&&r>.62&&r<.72)z=6;if(r>rr*.88)z=1;}break}
-      case "scale":{ // 鱗弾: スプライト上側が進行方向。三日月が前側を包み、白いコアの尖りは後ろ向き
+      case "komai":{ /* 米粒: 縦の稜線と粒の質感、先端が明るい */
+        const w=.36*(1-Math.pow(Math.abs(v),2.4)*.62);
+        if(Math.abs(v)<.92&&Math.abs(u)<w){const q=u/w;
+          let tt=0.64-0.40*q*q-v*0.16;
+          tt-=0.15*Math.exp(-Math.pow((Math.abs(q)-0.46)/0.10,2)); /* 縦の溝 */
+          tt+=0.14*Math.exp(-Math.pow((q+0.16)/0.16,2)); /* 稜の光 */
+          tt+=0.05*Math.sin(v*44+q*4); /* 粒の節 */
+          if(v<-0.52&&Math.abs(q)<0.34)tt+=0.22*(1-Math.abs(q)/0.34);
+          set(tt);}break}
+      case "small":{ /* 小玉: 小さい球に渦と光点 */
+        if(r<.54){let tt=sphereT(.54);
+          tt+=0.08*Math.sin(2*th+r*11)*(r>0.18?1:0);
+          if(Math.hypot(u+0.18,v+0.22)<0.09)tt=0.98;
+          set(tt);}break}
+      case "orb":{ /* 中玉: 球に渦巻く帯と内側の輪 */
+        if(r<.8){let tt=sphereT(.8);
+          tt+=0.10*Math.sin(3*th+r*9)*(r>0.3&&r<0.74?1:0.3);
+          if(Math.abs(r-0.46)<0.035)tt-=0.13;
+          if(Math.hypot(u+0.27,v+0.32)<0.10)tt=0.98;
+          set(tt);}break}
+      case "bigorb":case "huge":{ /* 大玉・特大: 赤道の帯、渦、特大は外輪の刻み */
+        const rr=type==="huge"?.97:.92;
+        if(r<rr){let tt=sphereT(rr);
+          tt+=0.09*Math.sin(3*th+r*8)*(r>0.34?1:0.3);
+          if(Math.abs(v)<.3&&r>=.3){tt-=0.20; /* 赤道の帯 */
+            if(Math.sin(th*16)>0.45)tt+=0.13; /* 帯の点模様 */
+            if(Math.abs(Math.abs(v)-.3)<0.03)tt+=0.16;} /* 帯の縁 */
+          if(type==="huge"&&r>.62&&r<.72){tt=0.82; /* 外輪 */
+            if(Math.sin(th*28)>0.55)tt=0.45;} /* 外輪の刻み */
+          if(Math.hypot(u+rr*0.34,v+rr*0.40)<0.11)tt=0.99;
+          set(tt);}break}
+      case "scale":{ /* 鱗弾: スプライト上側が進行方向。三日月が前側を包み、白いコアの尖りは後ろ向き */
         const outer=r<.92,inner=Math.hypot(u,v-.42)<.72;
-        if(outer&&!inner)z=v>.55?3:2;
-        let tw=0; // teardrop core: 前側は丸く、後ろ(v正方向)へ尖る
+        if(outer&&!inner){let tt=0.72-v*0.28-Math.abs(u)*0.18;
+          tt+=0.09*Math.sin(r*34-Math.abs(th)*3); /* 鱗の弧の筋 */
+          tt+=0.07*Math.sin(th*9+r*6);
+          const di=Math.hypot(u,v-.42)-.72;
+          if(di<0.09)tt-=0.20*(1-di/0.09); /* 内側の影 */
+          set(tt);}
+        let tw=0; /* teardrop core: 前側は丸く、後ろ(v正方向)へ尖る */
         if(v>-.58&&v<-.15)tw=.29*Math.sqrt(Math.max(0,1-Math.pow((v+.15)/.43,2)));
         else if(v>=-.15&&v<.68)tw=.29*Math.pow(1-(v+.15)/.83,1.05);
-        if(tw&&Math.abs(u)<tw)z=Math.abs(u)<tw*.45?4:6;
-        if(z&&r>.84)z=1;break}
-      case "arrow":{if(v<-.25&&Math.abs(u)<(.95+v)*.42)z=Math.abs(u)<.1?4:3; // tip
-        else if(Math.abs(u)<.09&&v<.55)z=6; // shaft
-        else if(v>=.3&&v<.92&&Math.abs(u)<(v-.2)*.62&&Math.abs(u)>.08)z=2; // fletching
+        if(tw&&Math.abs(u)<tw){const q=Math.abs(u)/tw;
+          set(0.98-0.30*q*q,1);} /* 白い芯、縁は弾色寄り */
         break}
-      case "butterfly":{const wing=(cx,cy,rx,ry)=>Math.pow((u-cx)/rx,2)+Math.pow((v-cy)/ry,2)<1;
-        if(wing(-.5,-.32,.46,.34)||wing(.5,-.32,.46,.34))z=2;
-        if(wing(-.44,.34,.38,.3)||wing(.44,.34,.38,.3))z=3;
-        if(Math.abs(u)<.09&&Math.abs(v)<.62)z=1;
-        if(r<.3)z=r<.17?4:6;break}
-      case "rose":{const rr=.62+.3*Math.sin(3*th+r*7);
-        if(r<rr){const s=Math.sin(3*th+r*7);z=r<.2?4:s>.35?3:s>-.2?2:1;}break}
-      case "yinyang":{if(r<.92){const top=Math.hypot(u,v+.46),bot=Math.hypot(u,v-.46);
+      case "arrow":{ /* 矢: 鏃の面、軸の巻き、羽の筋 */
+        if(v<-.25&&Math.abs(u)<(.95+v)*.42){
+          let tt=u<0?0.88:0.56; /* 鏃の左右の面 */
+          tt+=( -v-0.25)*0.18;
+          if(Math.abs(u)<.035)tt=0.99; /* 中心の稜 */
+          set(tt,1);}
+        else if(Math.abs(u)<.09&&v<.55){
+          let tt=0.78-Math.abs(u)*2.2;
+          if(Math.sin(v*42)>0.55)tt-=0.30; /* 軸の巻き糸 */
+          set(tt,1);}
+        else if(v>=.3&&v<.92&&Math.abs(u)<(v-.2)*.62&&Math.abs(u)>.08){
+          let tt=0.42+0.16*Math.sin(v*20+Math.abs(u)*26); /* 羽の筋 */
+          if(Math.abs(u)>(v-.2)*.62-0.07)tt-=0.14; /* 羽の縁 */
+          set(tt);}
+        break}
+      case "butterfly":{ /* 蝶: 翅脈と目玉模様、体の節 */
+        const wing=(cx,cy,rx,ry)=>Math.pow((u-cx)/rx,2)+Math.pow((v-cy)/ry,2);
+        const wu=Math.min(wing(-.5,-.32,.46,.34),wing(.5,-.32,.46,.34));
+        const wl=Math.min(wing(-.44,.34,.38,.3),wing(.44,.34,.38,.3));
+        if(wu<1||wl<1){const upper=wu<=wl;
+          let tt=(upper?0.58:0.68)-0.22*Math.min(wu,wl);
+          const va=Math.atan2(v+0.05,Math.abs(u));
+          if(Math.abs(Math.sin(va*6))<0.15)tt-=0.20; /* 翅脈 */
+          const ex=upper?0.58:0.50,ey=upper?-0.38:0.40;
+          const ed=Math.hypot(Math.abs(u)-ex,v-ey);
+          if(ed<0.15)tt=0.88; /* 目玉の輪 */
+          if(ed<0.09)tt=0.30; /* 目玉の芯 */
+          if(ed<0.04)tt=0.97;
+          if(Math.min(wu,wl)>0.82)tt-=0.16; /* 翅の縁 */
+          set(tt);}
+        if(r<.24)set(r<.13?0.98:0.80,1); /* 中心の光 */
+        if(Math.abs(u)<.075&&Math.abs(v)<.62)
+          set(0.35+0.30*(Math.sin(v*30)>0?1:0),2); /* 体の節 */
+        if(Math.hypot(u,v+0.66)<0.11)set(0.55,2); /* 頭 */
+        break}
+      case "rose":{ /* 薔薇: 花弁の層と渦の溝 */
+        const rr=.62+.3*Math.sin(3*th+r*7);
+        if(r<rr){const s=Math.sin(3*th+r*7);
+          let tt=0.52+0.22*s+0.10*Math.sin(r*16-th*3);
+          if(Math.sin(2*th+r*12)>0.90)tt-=0.18; /* 花弁の溝 */
+          if(r<0.2)tt=0.72+0.24*Math.sin(3*th+r*14); /* 中心の渦 */
+          if(r>rr-0.09)tt+=0.12; /* 花弁の縁の光 */
+          set(tt);}break}
+      case "yinyang":{ /* 陰陽: 両半分の陰影と点の輪 */
+        if(r<.92){const top=Math.hypot(u,v+.46),bot=Math.hypot(u,v-.46);
           let dark=v<0?top>.46:bot<.46; if(u>0&&Math.abs(v)<.02)dark=v<0;
-          z=dark?1:4; if(top<.17)z=4; if(bot<.17)z=1; if(r>.82)z=dark?5:6;}break}
-      case "moon":{const inner=Math.hypot(u-.48,v+.12)<.8;
-        if(r<.94&&!inner)z=u<-.55?4:u<-.2?3:2;break}
-      case "star":{const rr=.58+.4*Math.pow(Math.abs(Math.cos(2.5*(th+Math.PI/2))),1.4);
-        if(r<rr)z=r<.26?4:r<rr*.62?3:2;break}
-      case "heart":{const vv=-v+.12;const f=Math.pow(u*u+vv*vv-.55,3)-u*u*Math.pow(vv,3);
-        if(f<0&&r<1.05)z=(u<-.18&&v<-.25)?4:Math.abs(u)<.3&&v<0?3:2;break}
-      case "knife":{if(v<.28&&Math.abs(u)<.3*(1-(v+.95)/1.25)+.02)z=Math.abs(u)<.07?4:6; // blade
-        else if(v>=.28&&v<.42&&Math.abs(u)<.34)z=1; // guard
-        else if(v>=.42&&v<.92&&Math.abs(u)<.13)z=2;break} // handle
-      case "ofuda":{if(Math.abs(u)<.42&&Math.abs(v)<.88){
-          z=4;if(Math.abs(u)>.32||Math.abs(v)>.78)z=2;
-          if(Math.abs(u)<.13&&Math.abs(v)<.62&&((Math.floor((v+.62)*7)%2===0)||Math.abs(u)<.05))z=1;}break}
-      default:orb(.8,.3);
+          const sh=sphereT(.92);
+          let tt=dark?0.10+0.30*sh:0.62+0.36*sh;
+          let mm=dark?2:1;
+          if(top<.17){tt=0.66+0.32*sh;mm=1;}
+          if(bot<.17){tt=0.16+0.26*sh;mm=2;}
+          if(Math.abs(top-.17)<0.025||Math.abs(bot-.17)<0.025)tt-=0.18;
+          if(r>.82)tt=dark?0.30:0.80; /* 縁の帯 */
+          set(tt,mm);}break}
+      case "moon":{ /* 月: クレーターと欠け際の影 */
+        const inner=Math.hypot(u-.48,v+.12)<.8;
+        if(r<.94&&!inner){let tt=0.86+u*0.42-v*0.10;
+          const craters=[[-0.58,-0.34,0.15],[-0.42,0.08,0.11],
+            [-0.62,0.38,0.13],[-0.30,-0.52,0.09],[-0.34,0.52,0.08]];
+          for(const cr of craters){const cd=Math.hypot(u-cr[0],v-cr[1]);
+            if(cd<cr[2])tt-=0.20*(1-cd/cr[2]);
+            if(Math.abs(cd-cr[2])<0.022)tt+=0.13;}
+          const di=Math.hypot(u-.48,v+.12)-.8;
+          if(di<0.12)tt-=0.26*(1-di/0.12); /* 欠け際の影 */
+          if(u<-.72)tt+=0.10; /* 外縁の光 */
+          set(tt);}break}
+      case "star":{ /* 星: 尖りの面と中心の宝石 */
+        const rr=.58+.4*Math.pow(Math.abs(Math.cos(2.5*(th+Math.PI/2))),1.4);
+        if(r<rr){const sec=((th+Math.PI/2)%(TAU/5)+TAU/5)%(TAU/5);
+          let tt=0.40+0.38*Math.cos(sec)+(1-r)*0.22; /* 尖りごとの面 */
+          if(Math.abs(sec-TAU/10)<0.05)tt-=0.16; /* 谷の溝 */
+          if(r<0.20)tt=0.94; /* 中心の宝石 */
+          if(Math.abs(r-0.20)<0.03)tt=0.42; /* 宝石の枠 */
+          if(Math.hypot(u+0.07,v+0.08)<0.05)tt=0.99;
+          set(tt);}break}
+      case "heart":{ /* ハート: つやと下側の影 */
+        const vv=-v+.12;
+        const f=Math.pow(u*u+vv*vv-.55,3)-u*u*Math.pow(vv,3);
+        if(f<0&&r<1.05){let tt=0.66-v*0.30-Math.abs(u)*0.14;
+          const gl=Math.pow((u+0.27)/0.21,2)+Math.pow((v+0.36)/0.15,2);
+          if(gl<1)tt=0.80+0.19*(1-gl); /* つや */
+          if(Math.hypot(u+0.30,v+0.40)<0.055)tt=0.99;
+          if(v>0.42)tt-=0.14*(v-0.42); /* 先端の影 */
+          set(tt);}break}
+      case "knife":{ /* ナイフ: 刃の面と稜、鍔の宝石、柄の巻き */
+        if(v<.28&&Math.abs(u)<.3*(1-(v+.95)/1.25)+.02){
+          let tt=u<0?0.98:0.42; /* 刃の左右の面 */
+          tt+=(-v)*0.08;
+          if(Math.abs(u)<.03)tt=0.99; /* 稜の光 */
+          set(tt,1);}
+        else if(v>=.28&&v<.42&&Math.abs(u)<.34){
+          let tt=0.34+0.20*(1-Math.abs(u)/0.34);
+          if(Math.hypot(u,v-0.35)<0.075)tt=0.92; /* 鍔の宝石 */
+          set(tt);}
+        else if(v>=.42&&v<.92&&Math.abs(u)<.13){
+          let tt=0.44-Math.abs(u)*1.1;
+          if(Math.sin((v+u)*38)>0.35)tt-=0.20; /* 柄の巻き */
+          if(v>0.80)tt=0.72; /* 柄頭 */
+          set(tt);}
+        break}
+      case "ofuda":{ /* 札: 紙の質感、二重の枠、文字の画 */
+        if(Math.abs(u)<.42&&Math.abs(v)<.88){
+          let tt=0.94+(hash(i>>1,j>>1)-0.5)*0.05; /* 紙の繊維 */
+          let mm=1;
+          const au=Math.abs(u),av=Math.abs(v);
+          if(au>.34||av>.80){tt=0.52;mm=0;} /* 外枠 */
+          if((Math.abs(au-.29)<0.018&&av<.76)||(Math.abs(av-.75)<0.018&&au<.29)){
+            tt=0.40;mm=0;} /* 内枠の細線 */
+          for(const g of glyph)
+            if(seg(u,v,g[0],g[1],g[2],g[3])<0.034){tt=0.26;mm=0;} /* 文字 */
+          if(Math.abs(u)<0.09&&v>-0.74&&v<-0.64){tt=0.62;mm=0;} /* 上の印 */
+          set(tt,mm);}break}
+      default:{if(r<.8)set(sphereT(.8));}
     }
-    zone[j*S+i]=z;
+    if(on){mask[j*S+i]=1;tone[j*S+i]=t;mat[j*S+i]=m}
+  }
+  /* 輪郭: 外側1画素は濃い縁取り、その内側1画素は影にして
+     敵弾の輪郭をはっきりさせる */
+  const edge=new Int8Array(S*S);
+  for(let j=0;j<S;j++)for(let i=0;i<S;i++){
+    if(!mask[j*S+i])continue;
+    if(i===0||!mask[j*S+i-1]||i===S-1||!mask[j*S+i+1]||
+       j===0||!mask[(j-1)*S+i]||j===S-1||!mask[(j+1)*S+i])edge[j*S+i]=1;
   }
   for(let j=0;j<S;j++)for(let i=0;i<S;i++){
-    let z=zone[j*S+i];if(!z)continue;
-    const edge=(i===0||zone[j*S+i-1]===0)||(i===S-1||zone[j*S+i+1]===0)||
-               (j===0||zone[(j-1)*S+i]===0)||(j===S-1||zone[(j+1)*S+i]===0);
-    if(edge&&z!==5)z=5;
-    const rgb=rgbCols[z],o=(j*S+i)*4;
+    if(!mask[j*S+i]||edge[j*S+i])continue;
+    if((i>0&&edge[j*S+i-1]===1)||(i<S-1&&edge[j*S+i+1]===1)||
+       (j>0&&edge[(j-1)*S+i]===1)||(j<S-1&&edge[(j+1)*S+i]===1))edge[j*S+i]=2;
+  }
+  const shadeArr=(rgb,f)=>rgb.map(v2=>clamp(Math.round(v2*f),0,255));
+  const mixArr=(a,b,tt)=>a.map((v2,k)=>Math.round(v2+(b[k]-v2)*tt));
+  const stops=[[0,shadeArr(base,.30)],[.22,shadeArr(base,.55)],
+    [.42,shadeArr(base,.84)],[.58,base],
+    [.74,mixArr(base,[255,255,255],.34)],
+    [.88,mixArr(base,[255,255,255],.62)],[1,[255,255,255]]];
+  const ramp=tt=>{tt=clamp(tt,0,1);
+    for(let k=0;k<stops.length-1;k++){const a=stops[k],b=stops[k+1];
+      if(tt<=b[0])return mixArr(a[1],b[1],(tt-a[0])/(b[0]-a[0]));}
+    return stops[stops.length-1][1]};
+  const pale=mixArr(base,[235,240,248],.78); /* 紙・金属・芯の白さ */
+  const outline=shadeArr(base,.20);
+  for(let j=0;j<S;j++)for(let i=0;i<S;i++){
+    const idx=j*S+i;if(!mask[idx])continue;
+    let tt=tone[idx]+(hash(i>>1,j>>1)-0.5)*0.045; /* 細かい粒の質感 */
+    if(edge[idx]===2)tt*=0.60; /* 輪郭の内側の影 */
+    tt=clamp(Math.floor(tt*13+bayer[(j&3)*4+(i&3)]/16)/13,0,1); /* 段差+ディザ */
+    const rgb=edge[idx]===1?outline
+      :mat[idx]===1?shadeArr(pale,0.52+0.55*tt)
+      :mat[idx]===2?shadeArr(base,0.16+0.42*tt)
+      :ramp(tt);
+    const o=idx*4;
     img.data[o]=rgb[0];img.data[o+1]=rgb[1];img.data[o+2]=rgb[2];img.data[o+3]=255;
   }
   x.putImageData(img,0,0);
@@ -6103,7 +6275,7 @@ function updateWeapons(dt){
             ang:sang,
             t:0,dur:0.32,r:s.area,evo:w.evo,
             partAcc:0,partLeft:w.evo?30:0,
-            glowAcc:0,glowLeft:w.evo?10:0}); /* 進化時のみ金色粒子(四角いドット30個+ぼんやり光10個まで) */
+            streakAcc:0,streakLeft:w.evo?18:0}); /* 進化時のみ粒子(金の四角いドット30個+薄い七色の細い光18本まで) */
           particles(t.x,t.y,6,w.evo?"#ffe9a3":"#d7dee8",170,4);
           /* 判定は絵の弧に沿わせる(slashDamage)。敵中心の円形判定では
              弧の内側の空白にいる敵に当たり、弧にかかった敵に当たらない */
@@ -6947,11 +7119,11 @@ function update(dt){
   for(const sl of G.slashes){
     sl.t+=dt;
     /* 進化後の金色の巨大斬撃だけ、弧に沿って金色の四角いドット粒子と、
-       柔らかくぼんやり光る丸い光の粒子を散らす(通常の斬撃には
-       付けない)。斬撃の形・角度・アニメーション・威力・判定・連続
-       回数は従来通り。四角い粒子は1回の斬撃で30個まで、ぼんやり光は
-       10個まで。全体の粒子数が多い時は出さず、重くならないようにする */
-    if(!sl.evo||!(sl.partLeft>0||(sl.glowLeft||0)>0))continue;
+       薄い七色に光る細い線状の光を散らす(通常の斬撃には付けない)。
+       斬撃の形・角度・アニメーション・威力・判定・連続回数は従来通り。
+       四角い粒子は1回の斬撃で30個まで、細い光は18本まで。全体の
+       粒子数が多い時は出さず、重くならないようにする */
+    if(!sl.evo||!(sl.partLeft>0||(sl.streakLeft||0)>0))continue;
     const u=clamp(sl.t/sl.dur,0,1);
     /* 描かれていく先端の位置(スプライトのheadSと同じ進み方) */
     const headKeys=[[0,0.03],[0.14,0.30],[0.30,0.55],[0.46,0.80],
@@ -6971,7 +7143,7 @@ function update(dt){
     const arcY=s=>128+34*Math.sin(Math.PI*Math.pow(clamp(s,0,1),0.8))
       -112*Math.pow(clamp(s,0,1),3);
     /* 先端寄り多めに、描かれた弧の上の位置と接線・散る側を求める
-       (四角いドット粒子とぼんやり光で共通) */
+       (四角いドット粒子と細い光で共通) */
     const arcSpawn=()=>{
       const s=Math.random()<0.55
         ?clamp(headS-rand(0,0.18),0,1):rand(0,headS);
@@ -6996,22 +7168,24 @@ function update(dt){
         Math.random()<0.18?"#ffffff":GOLD_PARTS[randi(0,GOLD_PARTS.length-1)],
         Math.random()<0.3?6:4,170,0.12,"slashEvo");
     }
-    /* ぼんやり光: 弧から飛び散って、少し浮き上がりながら広がって
-       消える。四角い粒子より長く残り、斬撃が消えた後も溶けるように
-       薄れる。発光はドットではなく滑らかな丸い光(ATK.slashGlowOrbs) */
-    sl.glowAcc=(sl.glowAcc||0)+dt*(u<0.75?44:18);
-    while(sl.glowAcc>=1&&(sl.glowLeft||0)>0){
-      sl.glowAcc-=1;sl.glowLeft--;
+    /* 細い七色の光: 弧の接線方向へ速く飛び散る細い線状の光。
+       色は薄い七色(ATK.slashRainbowStreaks)で、斬撃が消えた後も
+       少し残って透明へ溶ける */
+    sl.streakAcc=(sl.streakAcc||0)+dt*(u<0.75?85:34);
+    while(sl.streakAcc>=1&&(sl.streakLeft||0)>0){
+      sl.streakAcc-=1;sl.streakLeft--;
       if(G.parts.length>=540)continue; /* 他の粒子のぶんを残す */
       const a=arcSpawn();
-      const along=rand(-35,95),out=a.side*rand(30,140);
+      const along=rand(70,280),out=a.side*rand(15,150);
       const vx0=a.tx*along-a.ty*out,vy0=a.ty*along+a.tx*out;
       spawnPart(a.px,a.py,
-        vx0*cosT-vy0*sinT,vx0*sinT+vy0*cosT-rand(4,26),
-        rand(0.5,0.95),"#f5c542",
-        (26+46*Math.pow(Math.random(),1.7))*Math.max(0.55,sc),
-        rand(-30,-8),rand(0.16,0.3),"slashEvoGlow",
-        {shape:"glow",glow:randi(0,2),alpha:rand(0.30,0.52)});
+        vx0*cosT-vy0*sinT,vx0*sinT+vy0*cosT-rand(0,18),
+        rand(0.34,0.62),"#ffffff",
+        (4.5+4*Math.random())*Math.max(0.6,sc),
+        0,rand(0.10,0.30),"slashEvoStreak",
+        {shape:"rainbow",glow:randi(0,6),
+         len:(30+44*Math.pow(Math.random(),1.4))*Math.max(0.6,sc),
+         alpha:rand(0.65,1.0)});
     }
   }
   G.slashes=G.slashes.filter(sl=>sl.t<sl.dur);
@@ -7491,26 +7665,74 @@ function render(){
     ctx.restore();
   }
   ctx.globalAlpha=1;
-  // lasers
+  // lasers(多層の光・流れるエネルギー・火花。太さと判定は従来通り)
   for(const l of G.lasers){
     const ex=l.x+Math.cos(l.ang)*l.len,ey=l.y+Math.sin(l.ang)*l.len;
     ctx.save();ctx.lineCap="round";
+    const beam=(wdt,style,alpha,dash,off)=>{
+      ctx.strokeStyle=style;ctx.globalAlpha=alpha;ctx.lineWidth=wdt;
+      ctx.setLineDash(dash||[]);ctx.lineDashOffset=off||0;
+      ctx.beginPath();ctx.moveTo(l.x,l.y);ctx.lineTo(ex,ey);ctx.stroke();};
     if(l.warn>0){
-      ctx.strokeStyle="rgba(255,60,80,"+(0.35+0.3*Math.sin(G.t*30))+")";ctx.lineWidth=2;
-      ctx.setLineDash([10,8]);
-      ctx.beginPath();ctx.moveTo(l.x,l.y);ctx.lineTo(ex,ey);ctx.stroke();
+      beam(6,"rgba(255,60,80,1)",0.10+0.06*Math.sin(G.t*30));
+      beam(2,"rgba(255,60,80,1)",0.35+0.3*Math.sin(G.t*30),[10,8],-G.t*60);
     }else{
-      ctx.strokeStyle=l.color;ctx.globalAlpha=0.32;ctx.lineWidth=l.w*2.1;
-      ctx.beginPath();ctx.moveTo(l.x,l.y);ctx.lineTo(ex,ey);ctx.stroke();
-      ctx.globalAlpha=0.85;ctx.lineWidth=l.w;
-      ctx.beginPath();ctx.moveTo(l.x,l.y);ctx.lineTo(ex,ey);ctx.stroke();
-      ctx.globalAlpha=1;ctx.strokeStyle="#ffffff";ctx.lineWidth=l.w*0.38;
-      ctx.beginPath();ctx.moveTo(l.x,l.y);ctx.lineTo(ex,ey);ctx.stroke();
-      ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(l.x,l.y,l.w*0.7,0,TAU);ctx.fill();
+      beam(l.w*2.7,l.color,0.13); /* 外側のぼんやりした光 */
+      beam(l.w*1.8,l.color,0.16);
+      /* 本体は細かいドットの列で描く。中心は白い芯、外へ行くほど
+         弾色→濃い縁になり、明るさの波が先へ流れる。帯の太さは
+         判定(l.w)と同じ範囲に収める */
+      ctx.save();ctx.translate(l.x,l.y);ctx.rotate(l.ang);
+      const lrgb=hexRgb(l.color);
+      const rows=[[-0.46,0.20,0.50,shade(lrgb,.55)],
+        [-0.30,0.26,0.80,l.color],[-0.15,0.30,0.95,mixWhite(lrgb,.45)],
+        [0,0.34,1,"#ffffff"],[0.15,0.30,0.95,mixWhite(lrgb,.45)],
+        [0.30,0.26,0.80,l.color],[0.46,0.20,0.50,shade(lrgb,.55)]];
+      const step=Math.max(3,l.w*0.22);
+      for(let d=0;d<l.len;d+=step){
+        const taper=Math.min(1,(l.len-d)/36+0.25);
+        for(let ri=0;ri<rows.length;ri++){
+          const row=rows[ri];
+          const wave=0.78+0.22*Math.sin(d*0.045-G.t*26+ri*0.7);
+          const sz=l.w*row[1]*wave*taper;
+          if(sz<0.8)continue;
+          ctx.globalAlpha=row[2]*(0.72+0.28*wave);
+          ctx.fillStyle=row[3];
+          ctx.fillRect(d-sz/2,row[0]*l.w-sz/2,sz,sz);
+        }
+      }
+      ctx.restore();
+      /* 帯に沿って散る細かい火花(位置は時刻で決まるのでちらつかない) */
+      const hs=n=>{const s=Math.sin(n*127.1)*43758.5453;return s-Math.floor(s)};
+      const px2=-Math.sin(l.ang),py2=Math.cos(l.ang),tick=Math.floor(G.t*16);
+      ctx.fillStyle="#ffffff";
+      for(let k=0;k<16;k++){
+        const fr=hs(k*3.7+tick*0.13),off=(hs(k*7.9+tick*0.29)-0.5)*l.w*2.4;
+        const sx2=l.x+(ex-l.x)*fr+px2*off,sy2=l.y+(ey-l.y)*fr+py2*off;
+        const sz=1.4+2.2*hs(k*5.3+tick*0.41);
+        ctx.globalAlpha=0.25+0.55*hs(k*9.1+tick*0.53);
+        ctx.fillRect(sx2-sz/2,sy2-sz/2,sz,sz);
+      }
+      /* 発射口の光: 重なった円と回る細い光線 */
+      ctx.globalAlpha=0.30;ctx.fillStyle=l.color;
+      ctx.beginPath();ctx.arc(l.x,l.y,l.w*1.2,0,TAU);ctx.fill();
+      ctx.globalAlpha=0.55;ctx.strokeStyle=l.color;ctx.lineWidth=2;
+      for(let k=0;k<6;k++){const ra=G.t*7+k*TAU/6;
+        ctx.beginPath();
+        ctx.moveTo(l.x+Math.cos(ra)*l.w*0.55,l.y+Math.sin(ra)*l.w*0.55);
+        ctx.lineTo(l.x+Math.cos(ra)*l.w*1.55,l.y+Math.sin(ra)*l.w*1.55);
+        ctx.stroke();}
+      ctx.globalAlpha=1;ctx.fillStyle="#fff";
+      ctx.beginPath();ctx.arc(l.x,l.y,l.w*0.62,0,TAU);ctx.fill();
+      ctx.globalAlpha=0.5;ctx.fillStyle=l.color;
+      ctx.beginPath();ctx.arc(ex,ey,l.w*0.8,0,TAU);ctx.fill();
+      ctx.globalAlpha=1;ctx.fillStyle="#fff";
+      ctx.beginPath();ctx.arc(ex,ey,l.w*0.36,0,TAU);ctx.fill();
     }
     ctx.restore();
   }
-  // enemy bullets (32x32 pixel sprites)
+  // enemy bullets (64x64の細かいドット絵。表示の大きさ・向き・判定は従来通り)
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
   for(const b of G.ebullets){
     const bt=BULLET_TYPES[b.type]||BULLET_TYPES.komai,s=b.r*bt.ds;
     ctx.save();ctx.translate(b.x,b.y);
@@ -7518,6 +7740,7 @@ function render(){
     ctx.drawImage(bulletSprite(b.type,b.color),-s/2,-s/2,s,s);
     ctx.restore();
   }
+  ctx.imageSmoothingEnabled=false;
   // rings / particles / floats(リングもドットの粒で描く)
   for(const r of G.rings){
     if(r.t<0)continue;
@@ -7558,25 +7781,31 @@ function render(){
     }
   }
   ctx.globalAlpha=1;
-  /* 進化斬撃のぼんやり光: ドットではなく滑らかな丸い光を加算で重ねる。
-     出た直後にふわっと濃くなり、広がりながら透明へ溶けて消える */
+  /* 進化斬撃の細い七色の光: 速度の向きへ伸びる細い線状の光を
+     加算で重ねる。出た直後に濃くなり、飛びながら色相が少し移って
+     細く短くなり、縁から透明へ溶けて消える */
   ctx.globalCompositeOperation="lighter";
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
   for(const pt of G.parts){
-    if(pt.shape!=="glow")continue;
+    if(pt.shape!=="rainbow")continue;
     const pk=clamp(pt.t/pt.life,0,1);
-    const rise=Math.min(1,pk/0.14);
-    ctx.globalAlpha=rise*rise*(3-2*rise)*Math.pow(1-pk,1.35)
-      *(pt.alpha==null?0.5:pt.alpha);
-    const sz=pt.size*(0.72+0.58*pk);
-    const spr=ATK.slashGlowOrbs[pt.glow||0]||ATK.slashGlowOrbs[0];
-    ctx.drawImage(spr,pt.x-sz/2,pt.y-sz/2,sz,sz);
+    const rise=Math.min(1,pk/0.10);
+    ctx.globalAlpha=rise*rise*(3-2*rise)*Math.pow(1-pk,1.25)
+      *(pt.alpha==null?0.75:pt.alpha);
+    const ln=(pt.len||60)*(0.55+0.45*Math.min(1,pk/0.18))*(1-pk*0.35);
+    const th=pt.size*(1-pk*0.45);
+    const spr=ATK.slashRainbowStreaks[((pt.glow||0)+Math.floor(pk*2))%7]
+      ||ATK.slashRainbowStreaks[0];
+    ctx.save();ctx.translate(pt.x,pt.y);
+    ctx.rotate(Math.atan2(pt.vy,pt.vx));
+    ctx.drawImage(spr,-ln/2,-th*1.8,ln,th*3.6);
+    ctx.restore();
   }
   ctx.globalCompositeOperation="source-over";
   ctx.imageSmoothingEnabled=false;
   ctx.globalAlpha=1;
   for(const pt of G.parts){
-    if(pt.shape==="glow")continue; /* ぼんやり光は上で描画済み */
+    if(pt.shape==="rainbow")continue; /* 細い七色の光は上で描画済み */
     const pk=clamp(pt.t/pt.life,0,1);
     /* fade:"in"の粒子(大剣の溜め)は集まるほど濃くなる。
        大剣の点は最初濃く、後半で霧散して薄れる */
