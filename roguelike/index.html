@@ -7280,10 +7280,14 @@ function slashDamage(x,y,ang,r,dmg){
     damageBoss(dmg);
 }
 function explodeDarkFire(b){
-  G.booms.push({x:b.x,y:b.y,maxR:b.area*1.15,t:0,dur:0.62,kind:"dark",
-    flip:Math.random()<0.5,popIdx:0});
-  spawnExplosionFx(b.x,b.y,b.area*1.15,"dark",0.9);
-  G.rings.push({x:b.x,y:b.y,r:10,maxR:b.area*1.25,t:0,color:"#ff4d3d"});
+  /* 眩しいので表示だけ従来の3分の1にし、閃光も弱める(glow)。
+     判定範囲(b.area)と威力(b.dmg)は従来通り。余爆・粒子・衝撃波も
+     表示半径(visR)に連動して小さくなる */
+  const visR=b.area*1.15/3;
+  G.booms.push({x:b.x,y:b.y,maxR:visR,t:0,dur:0.62,kind:"dark",
+    flip:Math.random()<0.5,popIdx:0,glow:0.3});
+  spawnExplosionFx(b.x,b.y,visR,"dark",0.9);
+  G.rings.push({x:b.x,y:b.y,r:4,maxR:b.area*1.25/3,t:0,color:"#ff4d3d"});
   sfx("kill");G.shake=Math.max(G.shake,3);
   areaDamage(b.x,b.y,b.area,b.dmg,240);
 }
@@ -9209,15 +9213,16 @@ function render(){
     ctx.globalCompositeOperation="lighter";
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
     const flash=ATK.flash[bm.kind]||ATK.flash.fire;
+    const glow=bm.glow==null?1:bm.glow; /* 爆発ごとの閃光の強さ(進化黒魔術は弱める) */
     if(k<0.18){
       const fk=k/0.18;
       const fs=bm.maxR*(2.1+2.3*(1-Math.pow(1-fk,2)));
-      ctx.globalAlpha=Math.pow(1-fk,1.6)*0.95;
+      ctx.globalAlpha=Math.pow(1-fk,1.6)*0.95*glow;
       ctx.drawImage(flash,-fs/2,-fs/2,fs,fs);
     }
     if(k<0.55){
       const cs=bm.maxR*(2.2+0.7*(k/0.55));
-      ctx.globalAlpha=0.34*Math.pow(1-k/0.55,1.25);
+      ctx.globalAlpha=0.34*Math.pow(1-k/0.55,1.25)*glow;
       ctx.drawImage(flash,-cs/2,-cs/2,cs,cs);
     }
     ctx.globalCompositeOperation="source-over";
