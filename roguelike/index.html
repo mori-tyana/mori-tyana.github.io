@@ -3044,9 +3044,10 @@ const ATK={};
      刃が後ろへ大きくしなって細く伸び、残像の刃(3枚まで)と
      扇形の軌跡が後ろに広がる。振り切りでは刃が前へ反って戻り、
      縁からディザで崩れて消える。角度もフレームごとに段階で進む。
-     軌跡と残像は滑らかな弧や半透明ではなく、濃い細い線の束で
-     表す。刃に近いほど線は濃くはっきりし、後ろへ行くほど
-     1pxのディザで線が崩れて細かい粒になり、霧散していく。
+     軌跡と残像は滑らかな弧や半透明でも線の束でもなく、
+     ドット(点)が密に集まった帯で表す。刃に近いほど点が
+     ほぼ途切れないほど密でレーザーのような光の帯になり、
+     後ろへ行くほど点が間引かれて霧散していく。
      軸が回転の中心で、軌跡の外縁(軸から268)が回転の判定半径に
      届く。フレームの時刻uは構え0-0.40/振り0.40-0.78/振り切り
      0.78-1で、形(しなり・残像・軌跡・崩れ)の段階を表す。
@@ -3114,6 +3115,7 @@ const ATK={};
       grip1:add("#5a3d22"),grip2:add("#7a5636"),
       guardHi:add(guardHi),guardC:add(guardC),
       ghost:add(evo?"#ffe9a3":"#d7e6f5"),
+      blue:["#3d6fff","#2a52e8"].map(add), /* 深い青(銀/金どちらにも混ぜる) */
       trail:(evo?["#fff6d8","#ffe9a3","#f5c542","#c98f1d"]
         :["#ffffff","#d7e6f5","#9db8d8","#5f7fa8"]).map(add),
       upper:[],lower:[],guard:[]};
@@ -3173,11 +3175,11 @@ const ATK={};
       for(let x=x0;x<=SWING_AX+284;x++){
         const lx=x-SWING_AX;
         let col=0;
-        /* 軌跡: 濃い細い線の束。刃の後ろへ、弧に沿った細線
-           (半径方向に約6px間隔・太さ約1.6px)が密に並ぶ。
-           刃に近いほど線は濃くほぼ途切れず、後ろへ行くほど
-           1pxのディザで線が崩れ、線の間の細かい粒だけが
-           残って霧散していく */
+        /* 軌跡: ドットが密に集まった帯。線は使わず2pxの点の
+           集まりで、刃のすぐ後ろは点が9割超まで詰まって
+           レーザーのような光の帯になり、後ろへ行くほど点が
+           間引かれて霧散する。銀/金の点に深い青を約4割混ぜ、
+           刃に一番近い所だけ白い芯の点が増える */
         if(lx>0&&ly<0&&p.trail>0.03){
           const r=swingRad[row+x];
           if(r>36&&r<266){
@@ -3186,37 +3188,37 @@ const ATK={};
               const af=1-Math.abs(ang)/p.trail; /* 1=刃のすぐ後ろ */
               const rf=Math.min(1,(r-36)/46)*Math.min(1,(266-r)/20);
               const outer=0.45+0.55*Math.min(1,Math.max(0,(r-70)/180));
-              /* 細線の位置。角度でわずかに波打たせて、機械的な
-                 同心円に見えないようにする */
-              const phase=((r+Math.sin(ang*20+r*0.045)*1.1)%6+6)%6;
-              const lineDist=Math.min(phase,6-phase);
               const dens=p.tdens/0.62; /* 振り最中の濃さを1とする */
-              const I=dens*(0.12+0.88*Math.pow(af,1.6))*rf*outer;
-              if(lineDist<0.85){
-                /* 線の上: 刃近くは濃く途切れず、後ろほど崩れる */
-                if(swingHashD[row+x]<Math.min(0.97,I*1.25))
-                  col=SWI.trail[I>0.66?0:I>0.42?1:I>0.20?2:3];
-              }else if(lineDist<1.7){
-                /* 線の縁: 薄い色で細くにじむ */
-                if(swingHashD[row+x]<I*0.55)
-                  col=SWI.trail[I>0.50?1:I>0.26?2:3];
-              }else{
-                /* 線の間: 霧散した細かい粒。刃のすぐ後ろと
-                   遠く後ろでは少なく、中ほどで多い */
-                const mist=dens*0.30*Math.sin(Math.PI*Math.min(1,af*1.15))
-                  *rf*outer;
-                if(swingHashD[row+x]<mist)
-                  col=SWI.trail[af>0.55?2:3];
+              const I=dens*(0.10+0.90*Math.pow(af,1.35))*rf*outer;
+              /* 点の密度: 刃のすぐ後ろだけほぼ途切れない帯にし、
+                 後ろへ行くほど速く間引いて霧散させる(扇全体を
+                 埋めず、回る光の帯として見えるように) */
+              const fillP=Math.min(0.96,
+                dens*(0.03+0.92*Math.pow(af,3.2))*(0.30+0.70*rf)
+                *(0.55+0.45*outer));
+              const h=swingHashT[row+x]; /* 2px格子の点 */
+              if(h<fillP){
+                const h2=swingHashG[row+x];
+                if(af>0.80&&h2>0.62)col=SWI.trail[0]; /* 芯の白い点 */
+                else if(h2<0.32)col=SWI.blue[h2<0.14?0:1]; /* 深い青 */
+                else col=SWI.trail[I>0.55?1:I>0.28?2:3];
+              }else if(af<0.75
+                &&swingHashD[row+x]<dens*0.10*rf*outer){
+                /* 帯の外へ霧散した1pxの粒 */
+                col=swingHashG[row+x]<0.38?SWI.blue[1]:SWI.trail[3];
               }
-              if(r>252&&af>0.4&&lineDist<1.2
-                &&swingHashD[row+x]<dens*af) /* 刃先の通った跡の縁の線 */
-                col=SWI.trail[af>0.75?0:1];
+              if(r>252&&af>0.5
+                &&h<Math.min(0.95,dens*(0.12+0.62*af)))
+                /* 刃先の通った跡: 点が密に詰まった縁 */
+                col=af>0.75?SWI.trail[0]
+                  :(swingHashG[row+x]<0.38?SWI.blue[0]:SWI.trail[1]);
             }
           }
         }
-        /* 残像の刃: 少し前の角度の刃の形を、面ではなく細い線の
-           束で重ねる。刃の縁と中心に沿った数本の細線だけが
-           残り、線の間は細かい粒で霧散する(古いものほど薄い) */
+        /* 残像の刃: 少し前の角度の刃の形を、面でも線でもなく
+           点が密に集まった形で重ねる。中心ほど点が密で、
+           縁へ行くほど間引かれて霧散する(古いものほど薄い)。
+           銀/金の点に深い青も混ぜる */
         if(lx>0&&ly<10&&ghosts.length
           &&(ly>=0||(swingRad[row+x]<270&&swingAng[row+x]>-1.45)))
           for(const [gc,gs,gd] of ghosts){
@@ -3226,10 +3228,8 @@ const ATK={};
           const half=swingHalfTable[Math.min(273,Math.max(0,gx|0))]*0.94;
           if(half<=0||Math.abs(gy)>half)continue;
           const rel=Math.abs(gy)/half; /* 0=中心線 1=刃の縁 */
-          const onLine=rel>0.86||Math.abs(rel-0.45)<0.08||rel<0.09;
-          if(onLine){
-            if(swingHashD[row+x]<Math.min(0.85,gd*2.4))col=SWI.ghost;
-          }else if(swingHashD[row+x]<gd*0.35)col=SWI.ghost;
+          if(swingHashT[row+x]<Math.min(0.82,gd*(1.55-0.75*rel)))
+            col=swingHashG[row+x]<0.32?SWI.blue[1]:SWI.ghost;
         }
         if(col){shape[row+x]=col;filled.push(row+x)}
       }
@@ -3250,14 +3250,21 @@ const ATK={};
       img.data[o+2]=rgb[2];img.data[o+3]=255;
     }
     x.putImageData(img,0,0);
-    const sparkle=(cx,cy,r,col)=>{
-      x.fillStyle=col;
-      x.fillRect(Math.round(cx)-1,Math.round(cy-r),2,Math.round(r*2));
-      x.fillRect(Math.round(cx-r),Math.round(cy)-1,Math.round(r*2),2);
-      x.fillStyle="#ffffff";
-      x.fillRect(Math.round(cx)-1,Math.round(cy)-1,2,2);
-    };
     const trailCols=palette.idx.trail.map(i=>palette.pal[i]);
+    const blueCols=palette.idx.blue.map(i=>palette.pal[i]);
+    const sparkle=(cx,cy,r,col)=>{
+      /* 点の集まりの閃き(線の十字にはしない)。深い青も混ぜる */
+      for(let i=0;i<26;i++){
+        const a=bandHash(i+11,fr*7+3)*TAU,
+          rr=r*Math.sqrt(bandHash(i+101,fr*13+5));
+        x.fillStyle=i%4===0?blueCols[i%2]:col;
+        const ds=i%3?2:3;
+        x.fillRect(Math.round(cx+Math.cos(a)*rr),
+          Math.round(cy+Math.sin(a)*rr),ds,ds);
+      }
+      x.fillStyle="#ffffff";
+      x.fillRect(Math.round(cx)-1,Math.round(cy)-1,3,3);
+    };
     if(p.u<0.40){ /* 構え: 光が刃の上を刃先へ走る */
       const k=p.u/0.40,sx=50+190*k,t=clamp((sx-30)/238,0,1);
       sparkle(SWING_AX+sx,
@@ -3266,23 +3273,28 @@ const ATK={};
     }else if(p.u<0.78){ /* 振り: 刃先の閃きと弧から散るドット */
       const k=(p.u-0.40)/0.38;
       if(k<0.3)sparkle(SWING_AX+258,SWING_AY-flex*27+6,7,trailCols[1]);
-      /* 弧の後ろへ散る細かい粒(1〜2px) */
-      for(let i=0;i<16;i++){
-        const a=-0.08-(i%8)*0.16-0.3*k,rr=150+((i*53+fr*29)%112);
-        x.fillStyle=trailCols[i%3?2:1];
+      /* 弧の後ろへ散る細かい粒(1〜2px)。密度を上げ、
+         位置はランダムに、深い青も混ぜる */
+      for(let i=0;i<56;i++){
+        const a=-0.04-bandHash(i+31,fr*17+7)*1.2-0.2*k,
+          rr=64+bandHash(i+211,fr*23+1)*200;
+        x.fillStyle=bandHash(i+307,fr*29+3)<0.38
+          ?blueCols[i%2]:trailCols[i%3?2:1];
         const ds=i%3?1:2;
         x.fillRect(Math.round(SWING_AX+Math.cos(a)*rr),
           Math.round(SWING_AY+Math.sin(a)*rr),ds,ds);
       }
     }else{ /* 振り切り: 落ちていくドット */
       const k=(p.u-0.78)/0.22;
-      /* 霧散して落ちていく細かい粒(1〜2px) */
-      for(let i=0;i<14;i++){
+      /* 霧散して落ちていく細かい粒(1〜2px)。密度を上げ、
+         位置はランダムに、深い青も混ぜる */
+      for(let i=0;i<40;i++){
         if(bandHash(i+637,fr-273)<=k*0.75)continue;
-        x.fillStyle=trailCols[i%3?2:1];
+        x.fillStyle=bandHash(i+701,fr-311)<0.38
+          ?blueCols[i%2]:trailCols[i%3?2:1];
         const ds=i%3?1:2;
-        x.fillRect(SWING_AX+86+i*13+((i*37)%9),
-          Math.round(SWING_AY+12+k*34+((i*29)%23)),ds,ds);
+        x.fillRect(Math.round(SWING_AX+30+bandHash(i+809,fr-401)*240),
+          Math.round(SWING_AY+8+k*36+bandHash(i+907,fr-503)*46),ds,ds);
       }
     }
     return c;
@@ -4977,7 +4989,9 @@ function particles(x,y,n,color,spd,size){
    grav=重力(下向き加速)、drag=速度の減衰率(小さいほどすぐ止まる) */
 const GOLD_PARTS=["#fff3c4","#f7dc8f","#e8c15a","#e8c15a","#c9973f"];
 function spawnPart(x,y,vx,vy,life,color,size,grav,drag,src,opt){
-  if(G.parts.length>=650)return;
+  /* 大剣は点が密に集まった帯にするので、その点だけ上限を上げる
+     (1個は小さな四角1つなので描画は軽い。他は従来通り) */
+  if(G.parts.length>=(src==="greatsword"?1700:650))return;
   G.parts.push({x,y,vx,vy,t:opt&&opt.t0||0,life,color,size,grav:grav||0,drag:drag,src:src||"",
     grow:opt&&opt.grow||0,alpha:opt&&opt.alpha,fade:opt&&opt.fade||"",
     shape:opt&&opt.shape||"",len:opt&&opt.len||0,
@@ -5604,11 +5618,12 @@ function explodeAnkh(w,s){
 function spawnGreatswordCharge(bd,dt){
   const k=clamp(bd.t/bd.charge,0,1);
   const remain=Math.max(0.05,bd.charge-bd.t);
-  bd.chargeAcc=(bd.chargeAcc||0)+dt*(bd.evo?660:510)*(0.55+0.95*k);
+  bd.chargeAcc=(bd.chargeAcc||0)+dt*(bd.evo?980:760)*(0.55+0.95*k);
   const dx=Math.cos(bd.ang),dy=Math.sin(bd.ang);
   const gx=bd.x+dx*26,gy=bd.y+dy*26; /* 集まる先: 根本の少し前方 */
-  const cols=bd.evo?["#ffffff","#fff2b8","#f5c542","#e8c15a"]
-    :["#ffffff","#eaf3ff","#d7e6f5","#9db8d8"];
+  /* 銀/金に深い青を混ぜる(回転中の帯と同じ色) */
+  const cols=bd.evo?["#ffffff","#fff2b8","#f5c542","#f5c542","#e8c15a","#3d6fff","#2a52e8","#2a52e8"]
+    :["#ffffff","#eaf3ff","#d7e6f5","#d7e6f5","#9db8d8","#3d6fff","#2a52e8","#2a52e8"];
   while(bd.chargeAcc>=1){bd.chargeAcc-=1;
     /* 自機の周りの輪(回る半径の少し外側まで)から吸い寄せられる粒子 */
     const a=rand(0,TAU),r=rand(66,Math.max(120,bd.swingR*0.95))*(1-0.25*k);
@@ -5618,11 +5633,10 @@ function spawnGreatswordCharge(bd,dt){
     const spd=dist/life; /* 溜め終わりに根本へ届く速さ */
     const sw=rand(-0.32,0.32)*spd; /* わずかに渦を巻きながら集まる */
     const vx=tx/dist*spd-ty/dist*sw,vy=ty/dist*spd+tx/dist*sw;
-    const streak=Math.random()<0.55;
-    spawnPart(sx,sy,vx,vy,life,cols[randi(0,3)],
-      streak?2:(Math.random()<0.35?3:2),0,1,"greatsword",
-      streak?{shape:"streak",len:rand(18,44),alpha:0.95,fade:"in"}
-        :{alpha:1,fade:"in",fine:true});
+    /* 線ではなく点で集まる */
+    spawnPart(sx,sy,vx,vy,life,cols[randi(0,cols.length-1)],
+      Math.random()<0.35?3:2,0,1,"greatsword",
+      {alpha:0.95,fade:"in",fine:true});
   }
   /* 根本の芯: 溜めが進むほど白く光る細かい粒が増える */
   if(Math.random()<dt*(22+76*k))
@@ -5760,7 +5774,7 @@ function startGreatswordSpin(bd){
   const shardCols=bd.evo?["#ffffff","#fff2b8","#f5c542","#e8c15a","#3d6fff","#2a52e8"]
     :["#ffffff","#eaf3ff","#d7e6f5","#9db8d8","#3d6fff","#2a52e8"];
   const dustCols=["#c2b28f","#a08a64","#7d6f55"];
-  const n=bd.evo?76:92;
+  const n=bd.evo?185:215; /* 点の密度を上げる(上限はspawnPart側) */
   for(let i=0;i<n;i++){
     /* 位置・向き・速さ・寿命・大きさ全部にばらつきを持たせて、
        規則的な並びや等間隔の線に見えないようにランダムに飛ばす */
@@ -5778,15 +5792,12 @@ function startGreatswordSpin(bd){
     const vx=-Math.sin(a)*tv+Math.cos(a)*ov+rand(-42,42);
     const vy=Math.cos(a)*tv+Math.sin(a)*ov+rand(-42,42)-rand(-12,34);
     const roll=Math.random();
-    if(roll<0.38) /* 細い線の破片: 向きも崩れる時機も個ごとに違う */
+    if(roll<0.38) /* 大きめの点の破片(線にはしない) */
       spawnPart(px,py,vx,vy,
         Math.random()<0.25?rand(.22,.45):rand(.4,1.05),
-        shardCols[randi(0,shardCols.length-1)],1.1+1.9*Math.pow(Math.random(),1.7),
+        shardCols[randi(0,shardCols.length-1)],1.6+2.2*Math.pow(Math.random(),1.7),
         0,rand(0.05,0.34),"greatsword",
-        {shape:"gsline",len:6+22*Math.pow(Math.random(),1.35),
-         ang:a+Math.PI/2+(Math.random()<0.18?rand(-0.85,0.85):rand(-0.4,0.4)),
-         angV:rand(-1.7,1.7)*Math.pow(Math.random(),0.7),
-         alpha:rand(0.55,1),t0:rand(0,0.1),breakAt:rand(0.13,0.52)});
+        {fine:true,alpha:rand(0.6,1),t0:rand(0,0.1)});
     else if(roll<0.86) /* 細かい火花の粒 */
       spawnPart(px+rand(-6,6),py+rand(-6,6),
         vx*rand(0.5,1.8)+rand(-55,55),vy*rand(0.5,1.8)+rand(-55,55),
@@ -6708,73 +6719,67 @@ function update(dt){
     greatswordSwingHit(bd,prevT,bd.t); /* 刃が通った範囲の判定 */
     if(!bd.spun&&bd.t>=bd.charge){bd.spun=true;startGreatswordSpin(bd)}
     else if(!bd.spun)spawnGreatswordCharge(bd,dt); /* 溜め中は粒子だけ(剣は出さない) */
-    /* 回転中〜振り切りは、刃の通り道へ濃い細線を密に残す。
-       細線は少し遅れて細かい粒に崩れて霧散する(描画側のgsline)。
-       細かい霧の粒も混ぜる。規則正しく見えないよう、出る位置・
-       向き・速さ・寿命・大きさ・崩れる時機・出る量の全部に
-       ばらつきを持たせてランダムに飛ばす。
-       数に上限を付ける: 1回の発動で300個まで、全体の粒子が
-       多い時も出さない。判定・回転速度は従来通り */
+    /* 回転中〜振り切りは、刃の通り道へ点を密に残す。線では
+       なく点の集まりで、刃のすぐ後ろに点が詰まって帯状の
+       光(ドットでできたレーザーのような帯)になり、その後
+       ランダムに飛んで霧散する。規則正しく見えないよう、
+       出る位置・速さ・寿命・大きさ・出る量の全部にばらつきを
+       持たせる。数に上限を付ける: 1回の発動で1150個まで、
+       全体の粒子が多い時も出さない。判定・回転速度は従来通り */
     if(bd.spun&&bd.t<bd.charge+bd.spin+0.26){
-      if(bd.trailLeft===undefined)bd.trailLeft=300;
+      if(bd.trailLeft===undefined)bd.trailLeft=1150;
       const inSpin=bd.t<bd.charge+bd.spin;
       const spinK=clamp((bd.t-bd.charge)/bd.spin,0,1);
       const tailK=clamp((bd.t-bd.charge-bd.spin)/0.26,0,1);
-      const rate=(bd.evo?760:600)*(inSpin
+      const rate=(bd.evo?2650:2250)*(inSpin
         ?0.55+0.65*Math.sin(Math.PI*spinK)
         :Math.max(0,1-tailK)*0.55);
-      /* 出る量もフレームごとに揺らして、等間隔の線にしない */
-      bd.partAcc=(bd.partAcc||0)+dt*rate*(0.4+1.2*Math.random());
+      /* 出る量もフレームごとに揺らして、等間隔の並びにしない */
+      bd.partAcc=(bd.partAcc||0)+dt*rate*(0.65+0.7*Math.random());
       const cur=greatswordSwingAt(bd,bd.t);
-      /* 銀(通常)/金(進化)だけだと寂しいので、細線・霧の粒の
-         約4割に深い青を混ぜる。濃い細線が霧散する形と
-         ランダムさは従来通り */
+      /* 銀(通常)/金(進化)だけだと寂しいので、点の約4割に
+         深い青を混ぜる。ランダムに飛んで霧散する感じは従来通り */
       const cols=bd.evo?["#ffffff","#fff2b8","#f5c542","#f5c542","#e8c15a","#3d6fff","#2a52e8","#2a52e8"]
         :["#ffffff","#eaf3ff","#d7e6f5","#d7e6f5","#9db8d8","#3d6fff","#2a52e8","#2a52e8"];
       if(cur)while(bd.partAcc>=1){bd.partAcc-=1;
-        if(bd.trailLeft<=0||G.parts.length>=620)break;
+        if(bd.trailLeft<=0||G.parts.length>=1550)break;
         bd.trailLeft--;
-        /* 刃の少し後ろが中心だが、遅れ具合は個ごとに大きく違う。
-           たまに刃より先や、ずっと後ろにも出る */
-        const lag=Math.random()<0.14?rand(-0.62,0.16)
-          :-Math.pow(Math.random(),1.55)*0.58+rand(-0.045,0.075);
+        /* 刃のすぐ後ろに点が詰まって帯になるよう、遅れは
+           小さめが中心。たまにずっと後ろや刃より先にも出て、
+           霧散した点の広がりになる */
+        const lagRoll=Math.random();
+        const lag=lagRoll<0.78
+          ?-Math.pow(Math.random(),1.7)*0.30+rand(-0.018,0.018)
+          :lagRoll<0.93
+            ?-Math.pow(Math.random(),1.4)*0.72+rand(-0.04,0.04)
+            :rand(-0.9,0.14);
         const a=bd.ang+cur.off+lag;
-        /* 半径は外側ほど密に(刃先の線が濃く)。ただし分布も混ぜて、
-           根元寄りや判定半径の少し外にもまばらに出る */
+        /* 半径は根元から刃先までまんべんなく埋めて、回る
+           帯状の光にする。外側が少し密で、判定半径の少し外や
+           根元寄りにもまばらに出る */
         const rRoll=Math.random();
-        const rr=bd.swingR*(rRoll<0.62?0.30+0.70*Math.pow(Math.random(),0.62)
-          :rRoll<0.85?rand(0.16,1.05):rand(0.10,0.58));
-        const px=bd.x+Math.cos(a)*rr+rand(-8,8);
-        const py=bd.y+Math.sin(a)*rr+rand(-8,8);
+        const rr=bd.swingR*(rRoll<0.82
+          ?0.14+0.88*Math.pow(Math.random(),0.82)
+          :rRoll<0.94?rand(0.08,1.06):rand(0.05,0.5));
+        const px=bd.x+Math.cos(a)*rr+rand(-5,5);
+        const py=bd.y+Math.sin(a)*rr+rand(-5,5);
         /* 霧散: 基本は接線へ流れて外へ広がるが、速いもの・ほぼ
-           止まるもの・逆向きや内向きに飛ぶものも混ぜる。重力なし */
-        let tv=rand(10,155)*(0.4+rr/bd.swingR)
+           止まるもの・逆向きや内向きに飛ぶものも混ぜる。重力なし。
+           帯がすぐ崩れないよう、速さは以前より抑えめ */
+        let tv=rand(6,95)*(0.35+rr/bd.swingR)
           *(Math.random()<0.16?rand(1.5,2.4)
             :Math.random()<0.22?rand(0.08,0.4):1);
         if(Math.random()<0.12)tv*=-rand(0.2,0.9);
-        const ov=rand(-58,88)*(Math.random()<0.18?rand(1.3,2.1):1);
-        const vx=-Math.sin(a)*tv+Math.cos(a)*ov+rand(-40,40);
-        const vy=Math.cos(a)*tv+Math.sin(a)*ov+rand(-40,40)-rand(-14,36);
-        if(Math.random()<0.70) /* 濃い細線: 長さ・太さ・向き・回り方もばらばら */
-          spawnPart(px,py,vx,vy,
-            Math.random()<0.24?rand(.28,.55):rand(.5,1.3),
-            cols[randi(0,cols.length-1)],
-            1.1+1.9*Math.pow(Math.random(),1.8),0,rand(0.05,0.34),
-            "greatsword",
-            {shape:"gsline",
-             len:(7+34*Math.pow(Math.random(),1.3))*(0.5+0.7*rr/bd.swingR),
-             ang:a+Math.PI/2+(Math.random()<0.16?rand(-0.85,0.85):rand(-0.42,0.42)),
-             angV:rand(-1.8,1.8)*Math.pow(Math.random(),0.7),
-             alpha:rand(0.55,1),t0:rand(0,0.13),breakAt:rand(0.13,0.52)});
-        else /* 細かい霧の粒 */
-          spawnPart(px+rand(-10,10),py+rand(-10,10),
-            vx*rand(0.5,1.9)+rand(-58,58),
-            vy*rand(0.5,1.9)+rand(-58,58),
-            Math.random()<0.24?rand(.22,.48):rand(.4,1.2),
-            cols[randi(0,cols.length-1)],
-            0.9+2.1*Math.pow(Math.random(),1.6),0,rand(0.03,0.24),
-            "greatsword",
-            {fine:true,alpha:rand(0.4,0.98),t0:rand(0,0.1)});
+        const ov=rand(-34,54)*(Math.random()<0.18?rand(1.3,2.1):1);
+        const vx=-Math.sin(a)*tv+Math.cos(a)*ov+rand(-26,26);
+        const vy=Math.cos(a)*tv+Math.sin(a)*ov+rand(-26,26)-rand(-10,24);
+        /* 点(ドット)だけ。大きさ・寿命・濃さは個ごとにばらばら */
+        spawnPart(px,py,vx,vy,
+          Math.random()<0.22?rand(.24,.5):rand(.45,1.15),
+          cols[randi(0,cols.length-1)],
+          1.3+2.0*Math.pow(Math.random(),1.6),0,rand(0.04,0.30),
+          "greatsword",
+          {fine:true,alpha:rand(0.6,1),t0:rand(0,0.06)});
       }
     }
   }
@@ -7346,50 +7351,12 @@ function render(){
   for(const pt of G.parts){
     const pk=clamp(pt.t/pt.life,0,1);
     /* fade:"in"の粒子(大剣の溜め)は集まるほど濃くなる。
-       大剣の細線と霧の粒は最初濃く、後半で霧散して薄れる */
-    const gsBreak=pt.breakAt||0.34; /* 細線が崩れ始める時機(個ごとに違う) */
+       大剣の点は最初濃く、後半で霧散して薄れる */
     const baseAlpha=(pt.fade==="in"?clamp(pt.t/(pt.life*0.45),0,1)
-      :pt.shape==="gsline"?(pk<gsBreak*0.85?1
-        :Math.pow(1-(pk-gsBreak*0.85)/Math.max(0.1,1-gsBreak*0.85),1.45))
       :pt.fine?Math.pow(1-pk,1.25)
       :1-pk)*(pt.alpha==null?1:pt.alpha);
     ctx.globalAlpha=baseAlpha;
     ctx.fillStyle=pt.color;
-    if(pt.shape==="gsline"){
-      /* 濃い細い線を振ったら、それが霧散していく形:
-         振った直後は濃い細線(白い芯入り)がはっきり見え、
-         やがて線が細かい粒に崩れ、粒の間隔と横ずれが
-         増えて霧のように散って消える */
-      ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(pt.ang||0);
-      const seedH=((Math.sin(pt.seed*733.7)*24634.6345)%1+1)%1;
-      const ln=(pt.len||22)*(1-pk*(0.18+0.4*seedH));
-      const th=Math.max(0.8,pt.size*(1-pk*(0.25+0.45*seedH)));
-      if(pk<gsBreak){
-        ctx.fillRect(-ln/2,-th/2,ln,th);
-        ctx.globalAlpha=baseAlpha*(0.35+0.45*seedH);ctx.fillStyle="#ffffff";
-        /* 芯の明るい細線: 長さと寄りも個ごとに違う */
-        const core=ln*(0.4+0.5*seedH);
-        ctx.fillRect(-core/2+(seedH-0.5)*ln*0.3,-0.5,core,1);
-      }else{
-        const bk=clamp((pk-gsBreak)/Math.max(0.1,1-gsBreak),0,1); /* 崩れ具合 0→1 */
-        const n=Math.max(3,Math.round(ln/(3.2+2.6*seedH)));
-        for(let i=0;i<n;i++){
-          const h1=((Math.sin(pt.seed*127.1+i*311.7)*43758.5453)%1+1)%1;
-          const h2=((Math.sin(pt.seed*269.5+i*183.3)*28001.8384)%1+1)%1;
-          const h3=((Math.sin(pt.seed*419.2+i*97.3)*12543.1234)%1+1)%1;
-          if(h1<bk*(0.35+0.45*seedH))continue; /* 粒が間引かれて霧散する */
-          const ds=Math.max(0.8,(th+0.7-bk*1.1)*(0.55+1.0*h3));
-          /* 粒の並びは等間隔にせず、縦横とも大きくずらして散らす */
-          const u=(i+h2)/n;
-          const ox=(u-0.5)*ln+(h3-0.5)*(3+15*bk);
-          const oy=(h1-0.5)*(3+19*bk); /* 横へ散っていく */
-          ctx.globalAlpha=baseAlpha*(1-bk*0.45)*(0.3+0.7*h2);
-          ctx.fillRect(ox-ds/2,oy-ds/2,ds,ds);
-        }
-      }
-      ctx.restore();
-      continue;
-    }
     if(pt.shape==="streak"){ /* 光の帯: 速度の向きへ伸びるなめらかな筋 */
       ctx.save();ctx.translate(pt.x,pt.y);
       ctx.rotate(Math.atan2(pt.vy,pt.vx));
