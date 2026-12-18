@@ -803,7 +803,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     <div id="titleHead">
       <h1 id="gameTitle">ローグライクシューティング</h1>
       <div id="gameSub">道中5分 → ボス戦 ／ 武器を育てて生き延びろ</div>
-      <div id="gameVer">ver.1.16</div>
+      <div id="gameVer">ver.1.17</div>
       <div id="coinBar"><span><img class="coinImg" data-ic="coin" alt=""> <span id="coinCount">0</span></span><span id="clearCount"></span></div>
     </div>
     <div id="tabBar">
@@ -961,7 +961,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
    自機は立ち絵5人から選択(初期武器はキャラごとに決まる)、敵は提供画像100体(48x48、白背景だけ透明化し描き足しなし)、弾は32x32ドット絵スプライトを使用
    ================================================================ */
 const $=id=>document.getElementById(id);
-const GAME_VERSION="1.16"; /* 更新のたびに上げる(タイトル画面に表示) */
+const GAME_VERSION="1.17"; /* 更新のたびに上げる(タイトル画面に表示) */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -6288,6 +6288,109 @@ const ATK={};
   },"#191024");
   ATK.jawUpper=makeJaw(false);
   ATK.jawLower=makeJaw(true);
+  /* 吸血: 歯の周りの赤黒い異界。ギザギザに裂けた楕円の裂け目で、
+     中はほぼ黒、渦巻く暗赤の星雲と縁の燃えるような赤い帯、
+     裂け目から外へ走るひびと浮かぶ破片・火の粉で描く。
+     ドット絵として160x106の低解像度で色を段階化して焼き、
+     描画側で補間なしに拡大する(焼く画素数も貼る処理も軽い)。
+     位相4段階を焼いておき、描画側で切り替えて渦を回す */
+  ATK.vampireRift=(()=>{
+    const W=160,H=106,frames=[];
+    const hash=(x,y)=>{const s=Math.sin(x*12.9898+y*78.233)*43758.5453;
+      return s-Math.floor(s);};
+    const RAMP=[[0,8,1,6],[0.30,26,3,12],[0.52,58,5,20],
+      [0.72,109,10,30],[0.88,178,22,44],[1,255,106,74]];
+    const ramp=t=>{t=clamp(t,0,1);
+      for(let i=1;i<RAMP.length;i++)if(t<=RAMP[i][0]){
+        const a=RAMP[i-1],b=RAMP[i],k=(t-a[0])/(b[0]-a[0]);
+        return[a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k,
+          a[3]+(b[3]-a[3])*k];}
+      return RAMP[RAMP.length-1].slice(1);};
+    for(let fr=0;fr<4;fr++){
+      const ph=fr/4*TAU;
+      const c=document.createElement("canvas");c.width=W;c.height=H;
+      const x=c.getContext("2d"),img=x.createImageData(W,H),d=img.data;
+      for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+        const dx=(i-W/2)/(W/2),dy=(j-H/2)/(H/2);
+        const ex=dx,ey=dy/0.78; /* 横長の楕円 */
+        const r=Math.hypot(ex,ey),ang=Math.atan2(ey,ex);
+        /* 裂けた縁: 角度で半径がギザギザに変わる(鋭い棘つき) */
+        const spike=Math.pow(Math.max(0,Math.sin(ang*9+1.7)),6)*0.16
+          +Math.pow(Math.max(0,Math.sin(ang*5-0.6)),4)*0.10;
+        const edge=0.86+0.045*Math.sin(ang*7+ph*0.5)
+          +0.035*Math.sin(ang*13-2.1)+spike;
+        const q=r/edge;
+        if(q>1.35)continue;
+        /* 渦巻く星雲: 角度と半径の縞をねじり、粒状感を混ぜる */
+        const swirl=0.5+0.5*Math.sin(ang*3-q*10+ph
+          +1.6*Math.sin(ang*2+q*5-ph));
+        const swirl2=0.5+0.5*Math.sin(ang*5+q*14-ph*1.4+2.0);
+        const grain=hash(i>>2,j>>2)*0.5+hash(i>>1,j>>1)*0.5;
+        let t=0.10+0.34*Math.pow(swirl,2.2)*(0.35+0.65*q)
+          +0.16*Math.pow(swirl2,3)*q+0.10*(grain-0.5);
+        t+=0.42*Math.exp(-Math.pow((q-0.94)/0.10,2)); /* 縁の燃える帯 */
+        t+=0.20*Math.exp(-Math.pow(q/0.30,2))*swirl; /* 芯の暗い赤 */
+        let a;
+        if(q<=1)a=0.96*(1-0.25*Math.pow(1-q,2));
+        else a=0.55*Math.exp(-Math.pow((q-1)/0.13,2)); /* 外の赤い滲み */
+        if(a<0.01)continue;
+        t=Math.round(t*7)/7; /* 色を8段階に落としてドット絵らしく */
+        a=Math.round(a*5)/5;
+        const rgb=ramp(t),o=(j*W+i)*4;
+        d[o]=rgb[0];d[o+1]=rgb[1];d[o+2]=rgb[2];
+        d[o+3]=clamp(a,0,1)*255;
+      }
+      x.putImageData(img,0,0);
+      /* 中の火の粉と遠い星(暗い赤〜橙) */
+      for(let i=0;i<90;i++){
+        const a=hash(i*1.7,fr)*TAU,rr=Math.sqrt(hash(i*3.1,fr+9))*0.80;
+        const px=W/2+Math.cos(a)*rr*W/2*0.92,
+          py=H/2+Math.sin(a)*rr*H/2*0.72;
+        const tw=0.35+0.65*hash(i*5.3,fr*2+1);
+        x.globalAlpha=tw*(i%7===0?0.95:0.55);
+        x.fillStyle=i%7===0?"#ffb08a":i%3===0?"#ff5a6e":"#c21835";
+        const s=i%7===0?2:1;
+        x.fillRect(px,py,s,s);
+      }
+      /* 裂け目から外へ走るひび: 暗い線に赤い縁取り */
+      x.globalAlpha=1;x.lineCap="round";
+      for(let i=0;i<14;i++){
+        const a=i/14*TAU+hash(i,fr)*0.35;
+        const r0=0.84+hash(i*2,fr)*0.10;
+        let px=W/2+Math.cos(a)*r0*W/2,py=H/2+Math.sin(a)*r0*H/2*0.78;
+        const steps=3+Math.floor(hash(i*7,fr)*3);
+        for(let s2=0;s2<steps;s2++){
+          const na=a+(hash(i*11+s2,fr)-0.5)*0.55;
+          const len=(5+hash(i*13+s2,fr)*10)*(1-s2/steps*0.5);
+          const nx=px+Math.cos(na)*len,ny=py+Math.sin(na)*len*0.78;
+          x.strokeStyle="rgba(255,74,58,"+(0.55-s2*0.12)+")";
+          x.lineWidth=2-s2*0.4;
+          x.beginPath();x.moveTo(px,py+1);x.lineTo(nx,ny+1);x.stroke();
+          x.strokeStyle="rgba(10,1,6,"+(0.9-s2*0.18)+")";
+          x.lineWidth=1.2-s2*0.25;
+          x.beginPath();x.moveTo(px,py);x.lineTo(nx,ny);x.stroke();
+          px=nx;py=ny;
+        }
+      }
+      /* 周りに浮かぶ黒い破片(赤い縁) */
+      for(let i=0;i<16;i++){
+        const a=hash(i*3.7,fr+4)*TAU,rr=0.92+hash(i*6.1,fr)*0.14;
+        const px=W/2+Math.cos(a)*rr*W/2,py=H/2+Math.sin(a)*rr*H/2*0.78;
+        const s=2+hash(i*8.3,fr)*4.5,rot=hash(i*9.7,fr)*TAU
+          +Math.sin(ph+i)*0.15;
+        x.save();x.translate(px,py);x.rotate(rot);
+        x.globalAlpha=0.92;x.fillStyle="#14030c";
+        x.strokeStyle="rgba(255,74,58,0.75)";x.lineWidth=1;
+        x.beginPath();x.moveTo(-s,0);x.lineTo(0,-s*0.45);
+        x.lineTo(s*0.8,s*0.2);x.lineTo(0,s*0.55);x.closePath();
+        x.fill();x.stroke();x.restore();
+      }
+      x.globalAlpha=1;
+      frames.push(c);
+    }
+    return frames;
+  })();
+
   /* メカニック: 後光+円環の発光+外側の円環+内側の円環を1枚に。
      幅=半径の2.66倍(円環の発光の幅)に対する比率で焼く。
      発動時用と、広がっている間の範囲表示用(暗め)がある */
@@ -14116,6 +14219,19 @@ function drawJawPair(x,y,w,open,alpha,tilt){
   ctx.drawImage(ATK.jawUpper,-w/2,-jawH,w,jawH);ctx.restore();
   ctx.restore();
 }
+/* 歯の周りの赤黒い異界を描く。開くほど大きく広がり、
+   渦の位相を切り替えて回す。歯と同じ傾きで裂け目も傾ける */
+function drawVampireRift(fx,w,open,alpha,tilt){
+  const fr=ATK.vampireRift[
+    ((Math.floor(fx.t*13+(fx.seed||0))%4)+4)%4];
+  const rw=w*(0.90+0.16*open),rh=rw*106/160;
+  ctx.save();
+  ctx.translate(fx.x,fx.y);ctx.rotate(tilt||0);
+  ctx.globalAlpha=alpha*0.97;
+  ctx.imageSmoothingEnabled=false; /* ドット絵として補間なしで拡大 */
+  ctx.drawImage(fr,-rw/2,-rh/2,rw,rh);
+  ctx.restore();
+}
 function drawVampireFx(){
   for(const fx of G.vampireFx||[]){
     const k=clamp(fx.t/fx.dur,0,1);
@@ -14144,15 +14260,15 @@ function drawVampireFx(){
     const tilt=(Math.floor(fx.seed||0)%2?-1:1)*0.11; /* 少し斜めに噛む */
     if(fx.evo){
       /* 中心の敵のところに大きな歯だけが噛み付く
-         (範囲表示や敵ごとの歯は出さない)。紫と暗赤の後光を
-         大きく重ね、開くほど強く光る */
+         (範囲表示や敵ごとの歯は出さない)。歯の周りは
+         赤黒い異界の裂け目で、開くほど大きく広がる */
       const jw=clamp(fx.r*1.15,270,400)*pop;
-      drawGlowAt(ATK.haloViolet,fx.x,fx.y,jw*1.7,jw*1.18,
-        (0.32+0.20*open)*alpha);
-      drawGlowAt(ATK.haloDarkRed,fx.x,fx.y,jw*1.28,jw*0.92,0.30*alpha);
+      drawVampireRift(fx,jw*1.62,open,alpha,tilt);
+      drawGlowAt(ATK.haloDarkRed,fx.x,fx.y,jw*1.28,jw*0.92,0.22*alpha);
       drawJawPair(fx.x,fx.y,jw,open,alpha,tilt);
     }else{
-      drawGlowAt(ATK.haloViolet,fx.x,fx.y,150,130,0.30*alpha);
+      drawVampireRift(fx,196*pop,open,alpha,tilt);
+      drawGlowAt(ATK.haloDarkRed,fx.x,fx.y,132,104,0.20*alpha);
       drawJawPair(fx.x,fx.y,122*pop,open,alpha,tilt);
     }
   }
