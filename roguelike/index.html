@@ -803,7 +803,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     <div id="titleHead">
       <h1 id="gameTitle">ローグライクシューティング</h1>
       <div id="gameSub">道中5分 → ボス戦 ／ 武器を育てて生き延びろ</div>
-      <div id="gameVer">ver.1.13</div>
+      <div id="gameVer">ver.1.14</div>
       <div id="coinBar"><span><img class="coinImg" data-ic="coin" alt=""> <span id="coinCount">0</span></span><span id="clearCount"></span></div>
     </div>
     <div id="tabBar">
@@ -961,7 +961,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
    自機は立ち絵5人から選択(初期武器はキャラごとに決まる)、敵は提供画像100体(48x48、白背景だけ透明化し描き足しなし)、弾は32x32ドット絵スプライトを使用
    ================================================================ */
 const $=id=>document.getElementById(id);
-const GAME_VERSION="1.13"; /* 更新のたびに上げる(タイトル画面に表示) */
+const GAME_VERSION="1.14"; /* 更新のたびに上げる(タイトル画面に表示) */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -6137,15 +6137,15 @@ const ATK={};
     const hash=(x,y)=>{const s=Math.sin(x*12.9898+y*78.233)*43758.5453;
       return s-Math.floor(s);};
     /* [中心x,付け根y,歯先y,幅,歯先の寄せ,傾き,種類]
-       種類 0=小臼歯 1=犬歯 2=側切歯 3=中切歯。犬歯は長く太く */
-    const teeth=[[18,21,42,11,0,-1.2,0],[30,15,59,16,3,-0.6,1],
-      [44,13,39,10,0,0.5,2],[54.5,12,37.5,10.5,0,0.2,3],
-      [65,12,38,10.5,0,-0.2,3],[75.5,12,37.5,10.5,0,-0.5,2],
-      [86,13,39,10,0,-0.5,2],[98,15,59,16,-3,0.6,1],
-      [110,21,42,11,0,1.2,0]];
-    const backTeeth=[[24,17,35,9,0,-0.8,0],[37,13,31,8,0,0.4,2],
-      [49,12,29,8,0,0.2,3],[60,12,29,8,0,0,3],[70.5,12,29,8,0,-0.2,3],
-      [81,12,29,8,0,-0.4,2],[92,13,31,8,0,-0.4,2],[104,17,35,9,0,0.8,0]];
+       種類 0=小臼歯 1=犬歯 2=側切歯 3=中切歯。犬歯だけ長く太く、他は短く */
+    const teeth=[[18,21,32,11,0,-1.2,0],[30,15,59,16,3,-0.6,1],
+      [44,13,27.5,10,0,0.5,2],[54.5,12,26.5,10.5,0,0.2,3],
+      [65,12,27,10.5,0,-0.2,3],[75.5,12,26.5,10.5,0,-0.5,2],
+      [86,13,27.5,10,0,-0.5,2],[98,15,59,16,-3,0.6,1],
+      [110,21,32,11,0,1.2,0]];
+    const backTeeth=[[24,17,26,9,0,-0.8,0],[37,13,23.5,8,0,0.4,2],
+      [49,12,22.5,8,0,0.2,3],[60,12,22.5,8,0,0,3],[70.5,12,22.5,8,0,-0.2,3],
+      [81,12,22.5,8,0,-0.4,2],[92,13,23.5,8,0,-0.4,2],[104,17,26,9,0,0.8,0]];
     const put=(x,y,c)=>P.set(x,lower?191-y:y,c);
     /* 歯1本の画素と立体座標(u=横の丸み-1..1, v=付け根0→歯先1) */
     const toothPx=t=>{
@@ -13985,22 +13985,22 @@ function fireVampire(w,s,p){
   return true;
 }
 /* 開いた歯の上下を描く。open=1で大きく開き、0で短い歯の
-   歯先の列がちょうどyで合って閉じる(絵の歯先はy≒38/64)。
-   犬歯は上下で重なって噛み込む。下の歯を先に描く */
+   歯先の列がちょうどyで合って閉じる(絵の歯先はy≒27/64)。
+   長い犬歯は上下で重なって噛み込む。下の歯を先に描く */
 function drawJawPair(x,y,w,open,alpha,tilt){
-  const jawH=w/2,sep=open*w*0.20;
+  const jawH=w/2,sep=open*w*0.30;
   ctx.save();ctx.imageSmoothingEnabled=true;
   ctx.imageSmoothingQuality="high";
   ctx.translate(x,y);ctx.rotate(tilt||0); /* 歯全体を少し斜めに */
   /* 口の中の暗い影 */
   ctx.globalAlpha=alpha*0.72;ctx.fillStyle="#2a0510";
   ctx.beginPath();
-  ctx.ellipse(0,0,w*0.43,w*(0.05+open*0.20),0,0,TAU);
+  ctx.ellipse(0,0,w*0.43,w*(0.05+open*0.28),0,0,TAU);
   ctx.fill();
   ctx.globalAlpha=alpha;
-  ctx.save();ctx.translate(0,sep-w*0.203);ctx.rotate(open*0.06);
+  ctx.save();ctx.translate(0,sep-w*0.289);ctx.rotate(open*0.06);
   ctx.drawImage(ATK.jawLower,-w/2,0,w,jawH);ctx.restore();
-  ctx.save();ctx.translate(0,-sep+w*0.203);ctx.rotate(-open*0.06);
+  ctx.save();ctx.translate(0,-sep+w*0.289);ctx.rotate(-open*0.06);
   ctx.drawImage(ATK.jawUpper,-w/2,-jawH,w,jawH);ctx.restore();
   ctx.restore();
 }
