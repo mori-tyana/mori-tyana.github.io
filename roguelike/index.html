@@ -401,6 +401,24 @@ input,select,textarea{font-family:inherit}
     linear-gradient(180deg,#0d173c,#060b20);
   box-shadow:inset 0 0 0 1px rgba(5,9,20,.95),inset 0 0 0 3px rgba(212,175,95,.30),0 10px 28px rgba(0,0,0,.5)}
 #charImg{filter:drop-shadow(0 10px 14px rgba(0,0,0,.55))}
+#charStage{cursor:zoom-in}
+#charStage:focus-visible{outline:2px solid var(--goldbright);outline-offset:3px}
+#charZoomHint{position:absolute;bottom:80px;right:14px;pointer-events:none;color:var(--parch);
+  font-size:12px;font-weight:900;letter-spacing:.14em;padding:4px 12px 5px;border-radius:999px;
+  background:rgba(10,17,40,.72);border:1px solid var(--goldline)}
+#charZoom{position:fixed;inset:0;z-index:130;display:none;flex-direction:column;align-items:center;
+  justify-content:center;gap:10px;cursor:zoom-out;padding:18px 14px max(18px,var(--bottom-pad,0px));
+  background:radial-gradient(720px 520px at 50% 42%,rgba(29,44,99,.88),transparent 72%),rgba(4,7,18,.94)}
+#charZoom.on{display:flex}
+#charZoomImg{width:min(96vw,calc((100dvh - 128px)*0.8));height:calc(100dvh - 128px);object-fit:contain;pointer-events:none;
+  user-select:none;-webkit-user-select:none;filter:drop-shadow(0 16px 28px rgba(0,0,0,.65));
+  animation:charZoomIn .18s ease-out}
+@keyframes charZoomIn{from{transform:scale(.92);opacity:.4}to{transform:scale(1);opacity:1}}
+#charZoomName{color:var(--goldbright);font-size:21px;font-weight:900;letter-spacing:.12em;line-height:1.25;text-align:center}
+#charZoomWeapon{color:var(--parch);font-size:14px;font-weight:700;line-height:1.35;text-align:center}
+#charZoomWeapon b{color:var(--goldbright)}
+#charZoomClose{color:var(--parchdim);font-size:12.5px;font-weight:700;letter-spacing:.14em}
+@media(prefers-reduced-motion:reduce){#charZoomImg{animation:none}}
 #charInfo{color:var(--parch);background:linear-gradient(180deg,rgba(19,32,74,.94),rgba(10,17,40,.96));
   border:1px solid var(--goldline);border-radius:3px;
   box-shadow:inset 0 0 0 1px rgba(5,9,20,.9),inset 0 0 0 2px rgba(212,175,95,.28),0 8px 20px rgba(0,0,0,.5)}
@@ -751,7 +769,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     <div id="titleHead">
       <h1 id="gameTitle">ローグライクシューティング</h1>
       <div id="gameSub">道中5分 → ボス戦 ／ 武器を育てて生き延びろ</div>
-      <div id="gameVer">ver.1.2</div>
+      <div id="gameVer">ver.1.3</div>
       <div id="coinBar"><span><img class="coinImg" data-ic="coin" alt=""> <span id="coinCount">0</span></span><span id="clearCount"></span></div>
     </div>
     <div id="tabBar">
@@ -762,8 +780,9 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     <div id="tabBody">
       <div class="tabPage on" id="playPage">
         <div id="charSelect">
-          <div id="charStage">
+          <div id="charStage" role="button" tabindex="0" aria-label="立ち絵を拡大表示">
             <img id="charImg" alt="">
+            <div id="charZoomHint">タップで拡大</div>
             <div id="charInfo"><div id="charName"></div><div id="charWeapon"></div></div>
           </div>
           <div id="charSelectLabel">自機を選ぶ</div>
@@ -888,6 +907,12 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     </div>
   </div>
 </div>
+<div id="charZoom" role="dialog" aria-modal="true" aria-label="立ち絵の拡大表示">
+  <img id="charZoomImg" alt="">
+  <div id="charZoomName"></div>
+  <div id="charZoomWeapon"></div>
+  <div id="charZoomClose">タップで戻る</div>
+</div>
 <script>
 "use strict";
 /* ================================================================
@@ -897,7 +922,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
    自機は立ち絵5人から選択(初期武器はキャラごとに決まる)、敵は提供画像100体(48x48、白背景だけ透明化し描き足しなし)、弾は32x32ドット絵スプライトを使用
    ================================================================ */
 const $=id=>document.getElementById(id);
-const GAME_VERSION="1.2"; /* 更新のたびに上げる(タイトル画面に表示) */
+const GAME_VERSION="1.3"; /* 更新のたびに上げる(タイトル画面に表示) */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -6892,6 +6917,26 @@ function renderCharSelect(){
     b.setAttribute("aria-pressed",on?"true":"false");
   });
 }
+/* 立ち絵タップで拡大表示、もう一度タップ(またはEsc)で戻る */
+function openCharZoom(){
+  const ch=selectedChar();
+  const wdef=CFG.weapons.find(w=>w.id===ch.weapon);
+  const im=$("charZoomImg");
+  if(im.getAttribute("src")!==ch.src)im.src=ch.src;
+  im.alt=ch.name+"の立ち絵（拡大）";
+  $("charZoomName").textContent=ch.name;
+  $("charZoomWeapon").innerHTML="初期武器：<b>"+esc(wdef?wdef.name:ch.weaponName)+"</b>　"+esc(ch.weaponDesc);
+  $("charZoom").classList.add("on");
+}
+function closeCharZoom(){$("charZoom").classList.remove("on")}
+$("charStage").addEventListener("click",()=>{audio();sfx("click");openCharZoom()});
+$("charStage").addEventListener("keydown",e=>{
+  if(e.key==="Enter"||e.key===" "){e.preventDefault();audio();sfx("click");openCharZoom()}
+});
+$("charZoom").addEventListener("click",()=>{audio();sfx("click");closeCharZoom()});
+window.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&$("charZoom").classList.contains("on"))closeCharZoom();
+});
 function refreshTitle(){
   $("coinCount").textContent=SAVE.coins;
   $("clearCount").textContent=SAVE.clears?"クリア "+SAVE.clears+"回":"";
