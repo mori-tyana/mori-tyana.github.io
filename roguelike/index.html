@@ -3480,6 +3480,135 @@ const ATK={};
   ATK.boomGold=Array.from({length:BOOM_FRAMES},(_,fr)=>boom(boomPal(
     "#ffffff","#fff2b8","#f2c14e","#dd9420","#a86a12","#6a3fb8","#7a6a94","#463a5e",9.4),fr));
 
+  /* ===== 専用爆発: アンク進化(全画面)と必殺技 =====
+     通常爆発の絵(144px)を全画面に引き伸ばすとドットが荒くなるため、
+     この2つだけ高解像度(アンク進化512px/必殺技448px)の細かいドットで
+     専用に焼く。座標系は通常爆発と同じ144単位(中心0、火球半径48単位)
+     なので、描画側の大きさ・倍率は従来通りで威力・範囲も変わらない。
+     形は放射状の光条(金と紫が交互)+広がる点線の輪+乱流の火球で、
+     アンク進化は中央に大きなアンクの紋章、必殺技は光の柱と星型の芯を
+     持つ。フレームごとに光条が少し回り、輪が広がり、紋章/芯が
+     膨らんで溶けるので、形が変わるアニメーションになる。
+     乱流の模様は先に焼いた場をずらして読むので生成は重くない */
+  const novaFrames=opt=>{
+    const S=opt.size,FR=opt.frames,k=S/144,seed=opt.seed;
+    const pal=opt.pal.map(c=>hexRgb(c));
+    /* pal: [芯,明,金,濃金,紫明,紫,紫濃,煙,煙濃,紋章芯,紋章縁] */
+    const mkField=(ns,extra,sd)=>{
+      const H=S+extra,f=new Float32Array(S*H);
+      for(let j=0;j<H;j++)for(let i=0;i<S;i++)f[j*S+i]=fbm(i*ns,j*ns,sd);
+      return f;
+    };
+    const nF=mkField(0.070/k,Math.ceil(28*k),seed);
+    const n2F=mkField(0.220/k,Math.ceil(44*k),seed+4.4);
+    const hF=new Float32Array(S*S);
+    for(let j=0;j<S;j++)for(let i=0;i<S;i++)hF[j*S+i]=boomHash(i,j,seed+21);
+    /* 画素ごとの座標・角度はフレームで変わらないので先に求める */
+    const dxA=new Float32Array(S*S),dyA=new Float32Array(S*S),
+          thA=new Float32Array(S*S);
+    for(let j=0;j<S;j++)for(let i=0;i<S;i++){
+      const dx=(i-(S-1)/2)/k,dy=(j-(S-1)/2)/k,o=j*S+i;
+      dxA[o]=dx;dyA[o]=dy;thA[o]=Math.atan2(dy,dx);
+    }
+    const frames=[];
+    for(let fr=0;fr<FR;fr++){
+      const u=(fr+0.5)/FR;
+      const Rfr=boomKey(BOOM_KEYS,[0.24,0.30,0.55,0.74,0.86,0.93,0.98,1.0],u);
+      const coreF=boomKey(BOOM_KEYS,[0.95,0.9,0.65,0.45,0.28,0.13,0,0],u);
+      const rise=boomKey(BOOM_KEYS,[0,0,0,1.5,3.5,6,9,10],u);
+      const smokeF=boomKey(BOOM_KEYS,[0,0,0.08,0.2,0.38,0.62,0.9,0.95],u);
+      const off1=Math.floor(u*25*k)*S,off2=Math.floor(u*40*k)*S;
+      const rot=opt.rot*u;
+      /* 紋章/芯: ディザで現れて膨らみ、後半はディザで溶ける */
+      const emScale=opt.emblem*(0.55+0.75*Math.min(1,u/0.45));
+      const emKeep=clamp(u/0.10,0,1)
+        *(u<0.62?1:clamp(1-(u-0.62)/0.35,0,1));
+      const c=document.createElement("canvas");c.width=c.height=S;
+      const x=c.getContext("2d"),img=x.createImageData(S,S),data=img.data;
+      for(let o=0;o<S*S;o++){
+        const dx=dxA[o],dy=dyA[o]+rise;
+        const r=Math.sqrt(dx*dx+dy*dy)/48;
+        if(r>1.34)continue;
+        const th=thA[o],n=nF[o+off1],n2=n2F[o+off2],h=hF[o];
+        /* 光条: 金と紫が交互に並び、少しずつ回る */
+        const rp=th*opt.rays+rot+(n-0.5)*1.5;
+        const ray=Math.pow(0.5+0.5*Math.cos(rp),opt.rayPow);
+        const violetRay=((Math.round(rp/TAU)%2)+2)%2===1;
+        const rayLen=Rfr*(0.72+0.68*ray)*(violetRay?0.94:1.05);
+        let d=(rayLen-r)/Math.max(Rfr,0.01)+(n-0.5)*0.9+(n2-0.5)*0.55;
+        if(dy>0)d-=smokeF*(dy/48)*0.55;
+        /* 広がる点線の輪 */
+        for(let m=0;m<3;m++){
+          const rr=u*1.3-m*0.24;
+          if(rr<=0.05||Math.abs(r-rr)>0.12)continue;
+          const band=Math.exp(-Math.pow((r-rr)/0.04,2));
+          const dash=0.5+0.5*Math.sin(th*(30+m*10)+m*2.1-rot*2);
+          d+=band*(0.35+0.65*dash)*(1-u*0.75)*0.8;
+        }
+        let col=null;
+        if(d>=-0.14){
+          const smokeEdge=0.10+smokeF*0.42;
+          if(d<smokeEdge){ /* 煙: ディザで透けるように薄く散る */
+            const keep=clamp((d+0.14)/0.34,0,1)*(1-smokeF*0.30)*0.78;
+            if(h<=keep)col=n2>0.55?pal[7]:pal[8];
+          }else{
+            let band=d>1.02-coreF*0.5?0:d>0.84-coreF*0.44?1
+              :d>0.62-coreF*0.32?2:d>0.44?3:d>0.3?4:5;
+            if(Math.abs(n-0.5)<0.045&&d>0.28&&band>0)band--;
+            const soot=clamp((u-0.25)/0.35,0,1);
+            if(soot>0&&h>1-0.07*soot&&d<0.62)band=Math.min(5,band+2);
+            if(band===5&&h>0.45)band=4;
+            /* 細かい斑: 隣の色帯をドット単位で混ぜ、平たい面にしない */
+            if(h<0.20&&band>0)band--;
+            else if(h>0.87&&band<5)band++;
+            /* 外側の帯は紫の光条では紫に、金の光条では濃金にする */
+            col=band<=2?pal[band]
+              :band===3?(violetRay?pal[4]:pal[3])
+              :band===4?(violetRay?pal[5]:pal[3])
+              :(violetRay?pal[6]:pal[5]);
+          }
+        }
+        /* 中央の紋章/芯は火球の上に描く */
+        if(emKeep>0&&h<=emKeep){
+          if(opt.kind==="ankh"){
+            const ex=dx/emScale,ey=dy/emScale;
+            const q=Math.hypot(ex/0.30,(ey+0.34)/0.38);
+            const inLoop=Math.abs(q-1)<0.44,outLoop=Math.abs(q-1)<0.72;
+            const inV=Math.abs(ex)<0.085&&ey>-0.05&&ey<0.75;
+            const outV=Math.abs(ex)<0.16&&ey>-0.10&&ey<0.80;
+            const inH=Math.abs(ey-0.12)<0.085&&Math.abs(ex)<0.45;
+            const outH=Math.abs(ey-0.12)<0.16&&Math.abs(ex)<0.54;
+            if(inLoop||inV||inH)col=inLoop?pal[9]:pal[2];
+            else if(outLoop||outV||outH)col=pal[10];
+          }else if(r<0.62||Math.abs(dx)<9){ /* 必殺技: 星型の芯と光の柱 */
+            const star=0.36*(0.72+0.5*Math.pow(
+                0.5+0.5*Math.cos(th*8-rot*2.4),2))
+              *(0.6+0.55*Math.min(1,u/0.4));
+            const pillarW=7.5*(1-u*0.45)*(0.7+0.3*Math.sin(u*9));
+            if(r<star)col=r<star*0.45?pal[0]:pal[9];
+            else if(Math.abs(dx)<pillarW&&Math.abs(dy)<66){
+              const edge=Math.abs(dx)/pillarW;
+              if(h>edge*edge*0.85)col=edge<0.4?pal[9]:pal[4];
+            }
+          }
+        }
+        if(!col)continue;
+        const oo=o*4;
+        data[oo]=col[0];data[oo+1]=col[1];data[oo+2]=col[2];data[oo+3]=255;
+      }
+      x.putImageData(img,0,0);frames.push(c);
+    }
+    return frames;
+  };
+  ATK.boomAnkhEvo=novaFrames({kind:"ankh",size:512,frames:24,seed:13.7,
+    rays:18,rayPow:4.2,rot:1.1,emblem:17,
+    pal:["#ffffff","#fff2b8","#f2c14e","#d98a1c","#b07dff","#7b3fd4",
+      "#3d1e73","#6a5a94","#3a2c5e","#fff7d6","#4a1e8a"]});
+  ATK.boomUlt=novaFrames({kind:"ult",size:448,frames:24,seed:21.3,
+    rays:24,rayPow:5.0,rot:-1.6,emblem:40,
+    pal:["#ffffff","#fff7d6","#ffd23d","#e89a1c","#c99aff","#8a4dff",
+      "#46247f","#7a6ab0","#423064","#ffffff","#5e2ea6"]});
+
   /* ===== 龍拳: 金色の東洋龍 =====
      絵はゲーム内生成ではなく、描き出した画像(龍の画像)を
      そのまま使う。読み込みと発光ブラーの生成は下の makeGlow の後。
@@ -3682,6 +3811,33 @@ const ATK={};
     x.putImageData(img,0,0);return c;
   };
   ATK.slashRainbowStreaks=[0,51,103,154,206,257,309].map(h=>rainbowStreak(h));
+  /* 龍の虹色の玉: 薄い七色に光る丸いぼんやり光を、色相の違う
+     7種ぶん事前に焼いておく。中心は白に近く明るく、外側へ
+     色相が少し移りながら滑らかに透明へ溶ける丸い玉で、
+     線状の光(進化斬撃)とは別の形にする */
+  const rainbowOrb=baseHue=>{
+    const S=128,c=document.createElement("canvas");c.width=c.height=S;
+    const x=c.getContext("2d"),img=x.createImageData(S,S);
+    const hsl=(h,s,l)=>{h=(((h%360)+360)%360)/360;
+      const f=n=>{const k=(n+h*12)%12;
+        return l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1))};
+      return[f(0)*255,f(8)*255,f(4)*255]};
+    for(let j=0;j<S;j++)for(let i=0;i<S;i++){
+      const dx=(i-(S-1)/2)/((S-1)/2),dy=(j-(S-1)/2)/((S-1)/2);
+      const r=Math.hypot(dx,dy);
+      if(r>=1)continue;
+      const core=Math.exp(-Math.pow(r/0.30,2));
+      const a=(core*0.9+Math.exp(-Math.pow(r/0.72,2))*0.42)
+        *Math.pow(1-r*r,0.55);
+      if(a<0.004)continue;
+      const rgb=hsl(baseHue+r*70,0.85,0.64+0.32*core);
+      const o=(j*S+i)*4;
+      img.data[o]=rgb[0];img.data[o+1]=rgb[1];img.data[o+2]=rgb[2];
+      img.data[o+3]=clamp(a,0,1)*255;
+    }
+    x.putImageData(img,0,0);return c;
+  };
+  ATK.dragonRainbowOrbs=[0,51,103,154,206,257,309].map(h=>rainbowOrb(h));
   /* 拳(通常)の発光: 拳を先頭にした涙型・しずく型の光を、読み込み時に
      位相6段階ぶん焼いておく。先端(進行方向の前側)は細く拳と同じ
      くらいの幅、後ろ側は少し広げて丸みを持たせる。形は半幅の
@@ -3809,6 +3965,8 @@ const ATK={};
     fire:radialGlow([[0,"#ffffff",1],[0.22,"#ffd23d",0.85],[0.55,"#ff8a3d",0.38],[1,"#d81f3c",0]]),
     dark:radialGlow([[0,"#ffffff",1],[0.2,"#ffb03d",0.85],[0.52,"#e23b4e",0.4],[1,"#8f1226",0]]),
     gold:radialGlow([[0,"#ffffff",1],[0.24,"#fff2b8",0.88],[0.56,"#e8c15a",0.4],[1,"#9b5de5",0]]),
+    ankhEvo:radialGlow([[0,"#ffffff",1],[0.24,"#fff2b8",0.88],[0.56,"#e8c15a",0.42],[0.82,"#7b3fd4",0.22],[1,"#3d1e73",0]]),
+    ult:radialGlow([[0,"#ffffff",1],[0.2,"#fff7d6",0.92],[0.5,"#ffd23d",0.45],[0.8,"#8a4dff",0.24],[1,"#46247f",0]]),
   };
 })();
 
@@ -5269,7 +5427,7 @@ function spawnPart(x,y,vx,vy,life,color,size,grav,drag,src,opt){
      大剣の回転中で粒子が多い時に上限で出なくならないよう同じ扱いにする。
      爆発と龍の細かい粒子も数が多いぶん上限を上げるが、際限なくは増やさない */
   if(G.parts.length>=(src==="greatsword"||src==="ebullet"?1900
-    :src==="boom"?1300:src==="dragon"?2000:650))return;
+    :src==="boom"||src==="ult"?1300:src==="dragon"?2000:650))return;
   G.parts.push({x,y,vx,vy,t:opt&&opt.t0||0,life,color,size,grav:grav||0,drag:drag,src:src||"",
     grow:opt&&opt.grow||0,alpha:opt&&opt.alpha,fade:opt&&opt.fade||"",
     shape:opt&&opt.shape||"",len:opt&&opt.len||0,
@@ -5332,19 +5490,19 @@ function clearEnemyBullets(){
   G.ebullets=[];
 }
 /* 龍の飛散: 細かい金の粒(1〜4px)と進行方向へ伸びる細い光の帯に、
-   進化斬撃と同じ薄い七色の細い光を混ぜて密に散らす。金の粒は
-   後ろ寄りに、七色の光はランダムな角度へ飛ぶ。寿命は長めで、
+   薄い七色に光る丸い玉を混ぜて密に散らす。金の粒は
+   後ろ寄りに、七色の玉はランダムな角度へ飛ぶ。寿命は長めで、
    龍が通り過ぎた後も光が残留する。angは龍の進行方向。
    powerで勢いを調整する。総数はspawnPart側の上限(全体2000個)で抑える */
 function spawnDragonBurst(x,y,ang,n,power){
   const pw=power||1;
   for(let i=0;i<n;i++){
     const roll=Math.random();
-    if(roll<0.12){ /* 薄い七色の細い光: ランダムな角度へ */
+    if(roll<0.12){ /* 薄い七色の玉: ランダムな角度へ飛び散る丸い光 */
       const a=rand(0,TAU),sp=rand(45,300)*pw;
       spawnPart(x+rand(-10,10),y+rand(-10,10),Math.cos(a)*sp,Math.sin(a)*sp,
-        rand(0.7,1.25),"#ffffff",rand(4,7.5),0,rand(0.10,0.30),"dragon",
-        {shape:"rainbow",glow:randi(0,6),len:rand(34,84),
+        rand(0.7,1.25),"#ffffff",rand(18,34),0,rand(0.10,0.30),"dragon",
+        {shape:"rainbowOrb",glow:randi(0,6),
          alpha:rand(0.55,0.9)});
       continue;
     }
@@ -5372,6 +5530,10 @@ const BOOM_PARTS={
     smoke:["#4a2438","#35202e","#241016"],dust:["#8a7a72","#6b5a52"]},
   gold:{ember:["#ffffff","#fff2b8","#e8c15a","#c9a8ff"],debris:"#8a5a14",
     smoke:["#7a6a94","#5e5178","#463a5e"],dust:["#c2b28f","#a08a64"]},
+  ankhEvo:{ember:["#ffffff","#fff2b8","#f2c14e","#b07dff"],debris:"#5e2ea6",
+    smoke:["#7a6a94","#5e5178","#463a5e"],dust:["#c2b28f","#a08a64"]},
+  ult:{ember:["#ffffff","#fff7d6","#ffd23d","#c99aff"],debris:"#7b3fd4",
+    smoke:["#8a7ab8","#6a5a94","#4a3a6e"],dust:["#d8c9a8","#b8a888"]},
 };
 function spawnExplosionFx(x,y,maxR,kind,scale,mini){
   const pal=BOOM_PARTS[kind]||BOOM_PARTS.fire;
@@ -5429,6 +5591,34 @@ function spawnExplosionFx(x,y,maxR,kind,scale,mini){
       Math.cos(a)*rand(14,64),-rand(34,96),rand(0.6,1.15),
       pal.smoke[randi(0,2)],rand(2.8,4.6),-46,0.14,"boom",
       {fine:true,grow:5.5,alpha:0.38});
+  }
+}
+/* 必殺技専用の粒子: 金と紫の細かい粒が放射状に弾け、細い光の筋と
+   上へ昇る光の粒が残る。爆発の粒子(spawnExplosionFx)と重ねる。
+   効果・威力・範囲は従来通り */
+function spawnUltFx(x,y){
+  const cols=["#ffffff","#fff2b8","#ffd23d","#e8c15a","#c99aff","#8a4dff"];
+  for(let i=0;i<110;i++){ /* 放射状に弾ける細かい粒 */
+    const a=rand(0,TAU),sp=rand(90,560);
+    spawnPart(x+rand(-6,6),y+rand(-6,6),
+      Math.cos(a)*sp,Math.sin(a)*sp-rand(0,70),
+      rand(0.35,0.9),cols[randi(0,cols.length-1)],
+      1.2+2*Math.pow(Math.random(),1.5),140,0.10,"ult",
+      {fine:true,alpha:rand(0.7,1)});
+  }
+  for(let i=0;i<42;i++){ /* 細い光の筋 */
+    const a=rand(0,TAU),sp=rand(260,640);
+    spawnPart(x,y,Math.cos(a)*sp,Math.sin(a)*sp,
+      rand(0.28,0.55),Math.random()<0.6?"#fff2b8":"#c99aff",
+      rand(1.1,2.1),0,0.16,"ult",
+      {shape:"streak",len:rand(26,64),alpha:rand(0.55,0.9),fine:true});
+  }
+  for(let i=0;i<56;i++){ /* 上へ昇る光の粒(浄化の残り) */
+    const a=rand(0,TAU),rr=rand(20,300);
+    spawnPart(x+Math.cos(a)*rr,y+Math.sin(a)*rr*0.8,
+      rand(-24,24),-rand(50,150),
+      rand(0.7,1.3),Math.random()<0.5?"#ffffff":"#c99aff",
+      rand(1.4,3),-30,0.2,"ult",{fine:true,alpha:rand(0.55,0.95)});
   }
 }
 function newGame(){
@@ -5918,9 +6108,11 @@ function explodeAnkh(w,s){
   }
   const dmg=s.dmg*(w.evo?3.2:2.4);
   const visR=w.evo?radius:Math.min(radius,340);
-  G.booms.push({x:p.x,y:p.y,maxR:visR,t:0,dur:w.evo?1.05:0.85,kind:"gold",
-    flip:Math.random()<0.5,popIdx:0});
-  spawnExplosionFx(p.x,p.y,visR,"gold",w.evo?1.5:1.15);
+  /* 進化は専用の全画面爆発絵(ankhEvo)、通常は従来の金の爆発。
+     威力・範囲・持続は従来通り */
+  G.booms.push({x:p.x,y:p.y,maxR:visR,t:0,dur:w.evo?1.05:0.85,
+    kind:w.evo?"ankhEvo":"gold",flip:Math.random()<0.5,popIdx:0});
+  spawnExplosionFx(p.x,p.y,visR,w.evo?"ankhEvo":"gold",w.evo?1.5:1.15);
   G.rings.push({x:p.x,y:p.y,r:16,maxR:w.evo?radius:Math.min(radius,900),t:0,color:"#e8c15a"});
   G.rings.push({x:p.x,y:p.y,r:10,maxR:w.evo?radius*.72:Math.min(radius*.72,660),t:-0.09,color:"#c9a8ff"});
   sfx("ult");G.shake=Math.max(G.shake,w.evo?11:6);
@@ -6499,8 +6691,8 @@ function updatePBullets(dt){
     }
     if(b.kind==="dragon"){
       /* 太い長い体から、細かい金の粒(1〜4px)が体に沿って密に
-         こぼれて尾を引く。鱗の粒・速い火花・細い光の帯に、進化斬撃と
-         同じ薄い七色の細い光(ランダムな角度へ飛ぶ)を混ぜ、頭から尾まで
+         こぼれて尾を引く。鱗の粒・速い火花・細い光の帯に、薄い七色に
+         光る丸い玉(ランダムな角度へ飛ぶ)を混ぜ、頭から尾まで
          まんべんなく散らす。寿命は長めで龍が通り過ぎた後も残留する。
          毎秒2700個出すが、全体の粒子が1850個を超えたら止めて
          重くならないようにする(spawnPart側にも全体2000個の上限がある) */
@@ -6527,11 +6719,11 @@ function updatePBullets(dt){
         if(vs.w>0&&(Math.abs(px-G.cam.x)>vs.w/2+70
           ||Math.abs(py-G.cam.y)>vs.h/2+70))continue;
         const roll=Math.random();
-        if(roll<0.09){ /* 薄い七色の細い光: 体からランダムな角度へ飛び散る */
+        if(roll<0.09){ /* 薄い七色の玉: 体からランダムな角度へ飛び散る丸い光 */
           const a2=rand(0,TAU),sp=rand(45,300);
           spawnPart(px,py,Math.cos(a2)*sp,Math.sin(a2)*sp,
-            rand(0.7,1.25),"#ffffff",rand(4,7.5),0,rand(0.10,0.30),"dragon",
-            {shape:"rainbow",glow:randi(0,6),len:rand(34,84),
+            rand(0.7,1.25),"#ffffff",rand(18,34),0,rand(0.10,0.30),"dragon",
+            {shape:"rainbowOrb",glow:randi(0,6),
              alpha:rand(0.55,0.9)});
         }else if(roll<0.29){ /* 光の帯: 後ろへ速く流れる細い筋 */
           const sp=rand(180,340);
@@ -6660,9 +6852,11 @@ function activateUlt(free){
   p.ult=0;p.invulnT=Math.max(p.invulnT,1.3);
   G.shake=12;sfx("ult");
   banner("必殺技！","弾幕を浄化");
-  G.booms.push({x:p.x,y:p.y,maxR:300,t:0,dur:0.85,kind:"gold",
+  /* 必殺技専用の絵(ult)と粒子。効果・威力・範囲は従来通り */
+  G.booms.push({x:p.x,y:p.y,maxR:300,t:0,dur:0.85,kind:"ult",
     flip:Math.random()<0.5,popIdx:0});
-  spawnExplosionFx(p.x,p.y,300,"gold",1.2);
+  spawnExplosionFx(p.x,p.y,300,"ult",1.2);
+  spawnUltFx(p.x,p.y);
   G.rings.push({x:p.x,y:p.y,r:20,maxR:620,t:0,color:"#e8c15a"});
   G.rings.push({x:p.x,y:p.y,r:10,maxR:460,t:-0.12,color:"#9b5de5"});
   for(const b of G.ebullets)if(Math.random()<.06)dropGem(b.x,b.y,1);
@@ -7712,7 +7906,10 @@ function render(){
   // 段階を付けず連続して変える。閃光と芯の光はなめらかなグラデーション
   for(const bm of G.booms){
     const k=clamp(bm.t/bm.dur,0,1);
-    const frames=bm.kind==="dark"?ATK.boomDark:bm.kind==="gold"?ATK.boomGold:ATK.boom;
+    const frames=bm.kind==="dark"?ATK.boomDark
+      :bm.kind==="ankhEvo"?ATK.boomAnkhEvo
+      :bm.kind==="ult"?ATK.boomUlt
+      :bm.kind==="gold"?ATK.boomGold:ATK.boom;
     const spr=frames[Math.min(frames.length-1,Math.floor(k*frames.length))];
     /* 膨らみ: 最初速く、後はゆっくり広がり続けて煙になる。
        スプライト周りの余白ぶん大きく描き、火球の大きさは従来通り */
@@ -7860,17 +8057,24 @@ function render(){
     }
   }
   ctx.globalAlpha=1;
-  /* 進化斬撃の細い七色の光: 速度の向きへ伸びる細い線状の光を
-     加算で重ねる。出た直後に濃くなり、飛びながら色相が少し移って
-     細く短くなり、縁から透明へ溶けて消える */
+  /* 七色の光: 進化斬撃の細い線状の光と、龍の丸い玉を加算で重ねる。
+     どちらも出た直後に濃くなり、飛びながら色相が少し移って、
+     縁から透明へ溶けて消える */
   ctx.globalCompositeOperation="lighter";
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
   for(const pt of G.parts){
-    if(pt.shape!=="rainbow")continue;
+    if(pt.shape!=="rainbow"&&pt.shape!=="rainbowOrb")continue;
     const pk=clamp(pt.t/pt.life,0,1);
     const rise=Math.min(1,pk/0.10);
     ctx.globalAlpha=rise*rise*(3-2*rise)*Math.pow(1-pk,1.25)
       *(pt.alpha==null?0.75:pt.alpha);
+    if(pt.shape==="rainbowOrb"){ /* 龍の七色の玉: 丸いぼんやり光 */
+      const d=(pt.size||18)*(0.6+0.4*Math.min(1,pk/0.18))*(1-pk*0.25);
+      const orb=ATK.dragonRainbowOrbs[((pt.glow||0)+Math.floor(pk*2))%7]
+        ||ATK.dragonRainbowOrbs[0];
+      ctx.drawImage(orb,pt.x-d/2,pt.y-d/2,d,d);
+      continue;
+    }
     const ln=(pt.len||60)*(0.55+0.45*Math.min(1,pk/0.18))*(1-pk*0.35);
     const th=pt.size*(1-pk*0.45);
     const spr=ATK.slashRainbowStreaks[((pt.glow||0)+Math.floor(pk*2))%7]
@@ -7884,7 +8088,7 @@ function render(){
   ctx.imageSmoothingEnabled=false;
   ctx.globalAlpha=1;
   for(const pt of G.parts){
-    if(pt.shape==="rainbow")continue; /* 細い七色の光は上で描画済み */
+    if(pt.shape==="rainbow"||pt.shape==="rainbowOrb")continue; /* 七色の光と玉は上で描画済み */
     const pk=clamp(pt.t/pt.life,0,1);
     /* fade:"in"の粒子(大剣の溜め)は集まるほど濃くなる。
        大剣の点は最初濃く、後半で霧散して薄れる */
