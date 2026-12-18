@@ -3634,7 +3634,7 @@ const ATK={};
      専用に焼く。座標系は通常爆発と同じ144単位(中心0、火球半径48単位)
      なので、描画側の大きさ・倍率は従来通りで威力・範囲も変わらない。
      形は放射状の光条(金と紫が交互)+広がる点線の輪+乱流の火球で、
-     アンク進化は中央に大きなアンクの紋章、必殺技は光の柱と星型の芯を
+     アンク進化は進化アンクの姿が薄く浮かび上がり、必殺技は光の柱と星型の芯を
      持つ。フレームごとに光条が少し回り、輪が広がり、紋章/芯が
      膨らんで溶けるので、形が変わるアニメーションになる。
      生成は全部で数秒かかるため、読み込み時に一括で焼くと画面が
@@ -3649,28 +3649,28 @@ const ATK={};
     const C=h=>hexRgb(h);
     /* 立体的な爆発: 火球を球として陰影付けし(左上・手前が明るく
        右下の縁が暗い)、乱流で膨らむ塊・前面を流れる煙・球殻の
-       衝撃波・地面の楕円衝撃波で奥行きを出す。アンク進化は紋章を
-       火球の中の浮き彫りとして影と一緒に描き、乱流で溶けさせる。
+       衝撃波・地面の楕円衝撃波で奥行きを出す。アンク進化は
+       進化アンクの姿を火・煙の色へ薄く混ぜて浮かび上がらせる。
        必殺技は中心にブラックホール(暗い球・光子環・重力レンズで
        上下に回り込む降着円盤の光・傾いた降着円盤・極ジェット)を
        置き、爆発の煙と火球はその背後と周囲に回す。
        画素ごとの配列確保を避け、色は使い回しの配列に書く */
-    /* アンク進化は全体を金色に寄せる: 火の色帯は最外周の深紫
-       #5e2ea6から暗い金#8f5f0e→#c98a12→#eda91c→#ffd23d→
-       薄金#fff0a8→白へ。紫の帯は細くし、金の帯を増やして
-       飽和度も上げたので、火球の大半が金色になる。煙も紫灰から
-       金茶(#b89a68〜#8a7355)へ寄せ、紫は影の側(#463a5e)に残す */
+    /* アンク進化は進化前(boomGold)を高解像度化した色合いにする:
+       火の色帯は進化前と同じ並びで、最外周の深紫#4a2a8a→紫の縁
+       #6a3fb8→暗い金#a86a12→#dd9420→#f2c14e→薄金#fff2b8→白。
+       煙も進化前と同じ紫灰(#463a5e〜#a08ab8)に戻し、金の火球を
+       紫の縁と紫灰の煙が包む配分にする */
     const FIRE=isUlt
       ?[C("#241038"),C("#46247f"),C("#7b3fd4"),C("#c98a2d"),C("#f2c14e"),C("#fff2b8"),C("#ffffff")]
-      :[C("#5e2ea6"),C("#8f5f0e"),C("#c98a12"),C("#eda91c"),C("#ffd23d"),C("#fff0a8"),C("#ffffff")];
+      :[C("#4a2a8a"),C("#6a3fb8"),C("#a86a12"),C("#dd9420"),C("#f2c14e"),C("#fff2b8"),C("#ffffff")];
     const SMOKE=isUlt
       ?[C("#241a3e"),C("#3a2c5e"),C("#5e5178"),C("#8a7ab8"),C("#c9b8e8")]
-      :[C("#463a5e"),C("#6e5a63"),C("#8a7355"),C("#b89a68")];
+      :[C("#463a5e"),C("#5e5178"),C("#7a6a94"),C("#a08ab8")];
     const DISK_RAMP=[C("#2c0f4a"),C("#7b3fd4"),C("#dd9420"),C("#ffd23d"),C("#ffffff")];
-    /* 衝撃波の球殻は紫の差し色(#b07dff)を強め、地面の輪は
-       金の土煙(#d8b96a)、地面の影は紫の影(#463a5e)に残す */
+    /* 衝撃波の球殻は紫(#b07dff)、地面の輪は薄紫の土煙
+       (#cbb8d8)、地面の影は紫の影(#463a5e) */
     const SHELL_OUT=isUlt?C("#9b5de5"):C("#b07dff");
-    const RING_DUST=isUlt?C("#c9b8e8"):C("#d8b96a");
+    const RING_DUST=isUlt?C("#c9b8e8"):C("#cbb8d8");
     const RING_DARK=isUlt?C("#3d1e73"):C("#463a5e");
     const GOLD=C("#f2c14e"),PALE=C("#fff7d6"),VIO=C("#9b5de5"),
           DEEPV=C("#3d1e73"),WHITE=C("#ffffff"),DUST=C("#c9b8e8"),
@@ -3735,14 +3735,52 @@ const ATK={};
     /* 生成したフレームを等倍で一度描いて温めるための捨てキャンバス */
     const warm=document.createElement("canvas");warm.width=warm.height=S;
     const warmX=warm.getContext("2d");
-    /* アンク紋章までの距離(輪・縦棒・横棒の骨格から)。
-       距離で滑らかに弱めるので、縁が四角い帯や輪郭にならない */
-    const emblemDist=(sx,sy)=>{
-      const qx=sx/0.30,qy=(sy+0.34)/0.38;
-      let d=Math.abs(Math.sqrt(qx*qx+qy*qy)-1)*0.34;
-      d=Math.min(d,Math.hypot(sx,sy-clamp(sy,-0.05,0.75)));
-      d=Math.min(d,Math.hypot(sx-clamp(sx,-0.45,0.45),sy-0.12));
-      return d;
+    /* 進化アンクの姿までの距離。爆発の中で薄く浮かび上がる
+       進化アンク(冠・彫金アーチ・翼羽・紫宝石つき)を、通常の
+       アンク紋章ではなく進化後の姿そのもので描くための場。
+       金の本体と紫の部分(宝石・翼羽・象嵌)の距離を分けて
+       emD[0]/emD[1]へ書き、距離で滑らかに弱めるので縁が
+       四角い帯や輪郭にならない。座標は交点を原点寄りに置いた
+       正規化座標で、輪の中心(0,-0.34)、横棒y=0.12 */
+    const emD=[0,0];
+    const segD=(px,py,ax,ay,bx,by)=>{
+      const dx=bx-ax,dy=by-ay;
+      const t=clamp(((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy||1),0,1);
+      return Math.hypot(px-(ax+dx*t),py-(ay+dy*t));
+    };
+    const SPIKES=[[-0.30,0.20],[-0.15,0.27],[0,0.32],[0.15,0.27],[0.30,0.20]];
+    const GEMS=[[0,0.12,0.115],[0.40,0.12,0.06],[-0.40,0.12,0.06],
+      [0,-0.665,0.055],[0,0.42,0.065],[0,0.62,0.05]];
+    const ankhField=(sx,sy)=>{
+      const ax=Math.abs(sx);
+      /* 金の本体: 輪・彫金アーチ・冠の棘・横棒・縦棒・雫飾り */
+      let g=Math.abs(Math.sqrt((sx/0.30)*(sx/0.30)
+        +((sy+0.34)/0.38)*((sy+0.34)/0.38))-1)*0.34-0.065;
+      if(sy<0.02)g=Math.min(g,Math.abs(Math.sqrt((sx/0.405)*(sx/0.405)
+        +((sy+0.34)/0.485)*((sy+0.34)/0.485))-1)*0.44-0.034);
+      if(sy<-0.55)for(const sp of SPIKES)
+        g=Math.min(g,segD(sx,sy,sp[0],-0.66,sp[0],-0.66-sp[1])-0.040);
+      g=Math.min(g,segD(sx,sy,-0.47,0.12,0.47,0.12)-0.080);
+      g=Math.min(g,segD(sx,sy,0,0.10,0,0.76)-0.090);
+      g=Math.min(g,(Math.sqrt((sx/0.085)*(sx/0.085)
+        +((sy-0.84)/0.11)*((sy-0.84)/0.11))-1)*0.10);
+      /* 紫の部分: 翼羽3枚ずつ・宝石・横棒と縦棒の象嵌 */
+      let v=9;
+      if(ax>0.14&&sy>-0.05&&sy<0.85)
+      for(const dir of[-1,1])for(let i=0;i<3;i++){
+        const y0=0.10+i*0.17;
+        v=Math.min(v,segD(sx,sy,dir*0.20,y0,dir*0.45,y0-0.04+i*0.02)-0.034);
+        v=Math.min(v,segD(sx,sy,dir*0.45,y0-0.04+i*0.02,
+          dir*0.68,y0+0.20)-0.024);
+      }
+      for(const gm of GEMS)
+        v=Math.min(v,Math.abs(sx-gm[0])+Math.abs(sy-gm[1])-gm[2]);
+      if(sy<-0.55)for(const sp of SPIKES)
+        v=Math.min(v,Math.abs(sx-sp[0])+Math.abs(sy+0.67+sp[1])-0.034);
+      v=Math.min(v,Math.max(Math.abs(sy-0.12)-0.024,
+        Math.max(0.17-ax,ax-0.45)));
+      v=Math.min(v,Math.max(ax-0.02,Math.max(0.26-sy,sy-0.72)));
+      emD[0]=g;emD[1]=v;
     };
     const diskCa=Math.cos(-0.14),diskSa=Math.sin(-0.14); /* 円盤の傾き */
     for(let fr=0;fr<FR;fr++){
@@ -3753,9 +3791,11 @@ const ATK={};
       const rise=boomKey(BOOM_KEYS,[0,0,0,1.5,3.5,6,9,10],u)*(isUlt?0.45:1);
       const smokeF=boomKey(BOOM_KEYS,[0,0,0.08,0.2,0.38,0.62,0.9,0.95],u);
       const off1=Math.floor(u*25*k)*S,off2=Math.floor(u*40*k)*S;
-      const emScale=opt.emblem*(0.55+0.75*Math.min(1,u/0.45));
-      const emKeep=clamp(u/0.10,0,1)
-        *(u<0.62?1:clamp(1-(u-0.62)/0.35,0,1));
+      const emScale=opt.emblem*(0.55+0.75*Math.min(1,u/0.55));
+      /* 進化アンクは序盤の白熱が収まるにつれて薄く浮かび上がり、
+         煙に変わる終盤まで残って一緒に溶ける */
+      const emKeep=clamp((u-0.04)/0.20,0,1)
+        *(u<0.68?1:clamp(1-(u-0.68)/0.30,0,1));
       /* ブラックホール: 潰れて生まれ、回り、最後に蒸発して縮む */
       const bhR=15.5*boomKey([0,0.08,0.22,0.7,0.9,1],
         [0.25,0.75,1,1,0.82,0.45],u);
@@ -3797,7 +3837,7 @@ const ATK={};
         const sr=clamp(r/Math.max(Rexp,0.01),0,1.25);
         const nz=Math.sqrt(Math.max(0,1-Math.min(1,sr*sr)));
         const lam=clamp(0.52+(-dx/48)*0.34+(-dy/48)*0.42+nz*0.55-sr*0.28,0,1.25);
-        let has=false,fireHeat=-1; /* 紋章を火の色へ溶かすため熱さを覚える */
+        let has=false,fireHeat=-1,inBoom=false; /* 進化アンクを火・煙の色へ溶かすため覚える */
         /* 地面の影: 火球の下に薄い楕円の暗がり */
         const gq=(dx/54)*(dx/54)+((dy0-38)/13)*((dy0-38)/13);
         if(gq<1&&u>0.06){
@@ -3815,10 +3855,10 @@ const ATK={};
             if(h<=keep){
               rampInto(col,SMOKE,
                 clamp(0.18+lam*0.55+(n2-0.5)*0.35-smokeF*0.12,0,1));
-              has=true;
+              has=true;inBoom=true;
               if(lam>0.92&&d>smokeEdge-0.10)
-                mixC(isUlt?VIO:(n2>0.72?VIO:GOLD),0.45);
-                /* 煙の縁のリムライト: 金が主で、所々に紫の差し色 */
+                mixC(isUlt?VIO:(n2>0.42?VIO:GOLD),0.45);
+                /* 煙の縁のリムライト: 紫と金が半々ほど混ざる */
             }
           }else{
             let heat=clamp(0.08+d*0.58+coreF*0.36+(lam-0.55)*0.72
@@ -3826,12 +3866,12 @@ const ATK={};
             if(isUlt)heat*=0.72; /* 円盤と暗い球が主役になるよう火球は抑える */
             heat=clamp(Math.floor(heat*14+h*0.9)/14,0,1);
             fireHeat=heat;
-            rampInto(col,FIRE,heat);has=true;
+            rampInto(col,FIRE,heat);has=true;inBoom=true;
             /* 外側の冷えた炎に紫の斑を差す(乱流の模様で混ぜるので
                別物が浮かず、金の火球の中の差し色になる) */
-            if(!isUlt&&heat<0.42&&n2>0.60)
-              mixC(VIO,0.38*clamp((0.42-heat)/0.42,0,1)
-                *clamp((n2-0.60)/0.25,0,1));
+            if(!isUlt&&heat<0.58&&n2>0.50)
+              mixC(VIO,0.52*clamp((0.58-heat)/0.58,0,1)
+                *clamp((n2-0.50)/0.28,0,1));
             if(Math.abs(n-0.5)<0.04&&d>0.3)mixC(PALE,0.5);
             const soot=clamp((u-0.3)/0.35,0,1);
             if(soot>0&&h>1-0.10*soot&&d<0.55)mixC(SMOKE[0],0.65);
@@ -3854,31 +3894,32 @@ const ATK={};
           if(has)mixC(RING_DUST,0.55);
           else{setC(mixT(RING_DARK,RING_DUST,ering));has=true}
         }
-        if(!isUlt&&emKeep>0&&fireHeat>=0){
-          /* アンクの紋章: 影も輪郭も付けず、火球の光の中に含める。
-             別色で上描きせず、その画素の火の色を同じ色帯のまま
-             少し深い側へ寄せるだけなので、乱流の濃淡・陰影・
-             ディザが紋章の中まで連続し、浮いて見えない。
-             外側の帯は弱く寄せて縁をぼかし、強さも乱流で揺らして
-             炎に溶け込ませる。火の無い所(煙・背景)には描かない。
-             中央の交点だけ最も白熱した点として残す */
+        if(!isUlt&&emKeep>0&&inBoom){
+          /* 進化アンクが薄く浮かび上がる: 爆発の中で、冠・彫金
+             アーチ・翼羽・紫宝石まで付けた進化アンクの姿が光の
+             中に薄く現れる。別絵を上から貼らず、その画素の火・煙
+             の色へ金と紫を薄く混ぜるだけなので、乱流の濃淡と
+             ディザが姿の中まで連続し、浮いて見えない。火が白熱
+             する序盤はほとんど見えず、火球が冷えて煙に変わるに
+             つれて浮かび上がり、最後は煙と一緒に溶けて消える。
+             火・煙の無い所(背景・地面の影だけの所)には描かない */
           const ex=dx/emScale,ey=dy/emScale;
-          if(Math.abs(ex)<0.65&&ey>-0.95&&ey<0.95){
-            const ed=emblemDist(ex,ey);
-            if(ed<0.15){
-              let s=clamp((0.15-ed)/0.15,0,1);
-              s=s*s*(3-2*s); /* 骨格に近いほど濃く、縁ほど消える */
-              const turb=0.7+0.3*clamp((n-0.25)/0.5,0,1);
-              rampInto(tmp,FIRE,
-                clamp(fireHeat-0.30*s+(h-0.5)*0.03,0,1));
-              mixC(tmp,0.78*s*emKeep*turb);
-              const gemD=Math.abs(ex)+Math.abs(ey-0.12);
-              if(gemD<0.16){ /* 交点は進化アンクの紫宝石の差し色。
-                 火の色へ薄く混ぜるだけなので浮かない */
-                mixC(VIO,(0.16-gemD)*2.2*emKeep*turb);
-                mixC(PALE,(0.16-gemD)*0.7*emKeep*turb);
-              }
-            }
+          if(Math.abs(ex)<0.78&&ey>-1.12&&ey<1.05){
+            ankhField(ex,ey);
+            const turb=0.62+0.38*clamp((n-0.22)/0.56,0,1);
+            const base=emKeep*turb*(fireHeat>=0?1:0.6);
+            /* 金の本体: 縁の外へ薄い後光をにじませ、内側ほど
+               薄金へ寄せて浮かび上がらせる */
+            let s=clamp(1-emD[0]/0.10,0,1);s=s*s*(3-2*s);
+            if(s>0)mixC(mixT(GOLD,VIO,0.40),0.14*s*base);
+            s=clamp(1-emD[0]/0.035,0,1);s=s*s*(3-2*s);
+            if(s>0){mixC(mixT(GOLD,VIO,0.30),0.48*s*base);
+              mixC(PALE,0.10*s*base)}
+            /* 紫の宝石・翼羽・象嵌: 紫を混ぜ、芯だけ淡く光らせる */
+            s=clamp(1-emD[1]/0.045,0,1);s=s*s*(3-2*s);
+            if(s>0)mixC(VIO,0.44*s*base);
+            s=clamp(1-emD[1]/0.012,0,1);
+            if(s>0)mixC(mixT(VIO,PALE,0.55),0.35*s*base);
           }
         }
         if(isUlt){
@@ -3982,9 +4023,9 @@ const ATK={};
         pal:["#ffffff","#fff7d6","#ffd23d","#e89a1c","#c99aff","#8a4dff",
           "#46247f","#7a6ab0","#423064","#ffffff","#5e2ea6"]},ATK.boomUlt)},
       {key:"ankh",weight:0.45,gen:novaFrames({kind:"ankh",size:512,
-        frames:24,seed:13.7,rays:18,rayPow:4.2,rot:1.1,emblem:21,
-        pal:["#ffffff","#fff0a8","#ffd23d","#eda91c","#c98a12","#8f5f0e",
-          "#5e2ea6","#b89a68","#463a5e"]},ATK.boomAnkhEvo)},
+        frames:24,seed:13.7,rays:18,rayPow:4.2,rot:1.1,emblem:24,
+        pal:["#ffffff","#fff2b8","#f2c14e","#dd9420","#a86a12","#6a3fb8",
+          "#4a2a8a","#7a6a94","#463a5e"]},ATK.boomAnkhEvo)},
     ];
     let jobIdx=0,baseProgress=0;
     const schedule=()=>{
@@ -4371,9 +4412,9 @@ const ATK={};
   /* 爆発の煙の塊(前面を流れて奥行きを出す柔らかい暗紫の煙) */
   ATK.smokePuff=radialGlow([[0,"#6a5a94",0.55],[0.55,"#463a5e",0.32],
     [1,"#2c2145",0]]);
-  /* アンク進化用の煙の塊: 金茶の煙で、縁だけ紫へ消える */
-  ATK.smokePuffAnkh=radialGlow([[0,"#8a6a42",0.5],[0.55,"#5e4a3a",0.3],
-    [1,"#463a5e",0]]);
+  /* アンク進化用の煙の塊: 進化前と同じ紫灰の煙 */
+  ATK.smokePuffAnkh=radialGlow([[0,"#7a6a94",0.52],[0.55,"#55456e",0.32],
+    [1,"#3a2c5e",0]]);
   /* 進化黒魔術ドクロの赤黒いオーラの発光 */
   ATK.haloDarkRed=radialGlow([[0,"#ff5a3c",0.55],[0.3,"#d81f3c",0.38],
     [0.62,"#57101f",0.28],[1,"#2a0d14",0]]);
@@ -4381,7 +4422,7 @@ const ATK={};
     fire:radialGlow([[0,"#ffffff",1],[0.22,"#ffd23d",0.85],[0.55,"#ff8a3d",0.38],[1,"#d81f3c",0]]),
     dark:radialGlow([[0,"#ffffff",1],[0.2,"#ffb03d",0.85],[0.52,"#e23b4e",0.4],[1,"#8f1226",0]]),
     gold:radialGlow([[0,"#ffffff",1],[0.24,"#fff2b8",0.88],[0.56,"#e8c15a",0.4],[1,"#9b5de5",0]]),
-    ankhEvo:radialGlow([[0,"#ffffff",1],[0.22,"#fff0a8",0.9],[0.5,"#ffd23d",0.55],[0.78,"#e8a812",0.28],[1,"#8a4dff",0]]), /* 金が主で最外周だけ紫へ消える閃光 */
+    ankhEvo:radialGlow([[0,"#ffffff",1],[0.22,"#fff2b8",0.9],[0.48,"#f2c14e",0.52],[0.74,"#9b5de5",0.34],[1,"#6a3fb8",0]]), /* 進化前と同じく金から紫へ消える閃光 */
     ult:radialGlow([[0,"#ffffff",1],[0.2,"#fff7d6",0.92],[0.5,"#ffd23d",0.45],[0.8,"#8a4dff",0.24],[1,"#46247f",0]]),
   };
 })();
@@ -5947,9 +5988,9 @@ const BOOM_PARTS={
     smoke:["#4a2438","#35202e","#241016"],dust:["#8a7a72","#6b5a52"]},
   gold:{ember:["#ffffff","#fff2b8","#e8c15a","#c9a8ff"],debris:"#8a5a14",
     smoke:["#7a6a94","#5e5178","#463a5e"],dust:["#c2b28f","#a08a64"]},
-  ankhEvo:{ember:["#ffffff","#fff0a8","#ffd23d","#f2b01e","#e8a812","#b07dff"],
-    debris:"#8a5f0e",smoke:["#8a7355","#6e5a63","#463a5e"],
-    dust:["#d8b96a","#b89a4e"]}, /* 金の火の粉が主で紫は6分の1の差し色 */
+  ankhEvo:{ember:["#ffffff","#fff2b8","#f2c14e","#e8c15a","#c9a8ff","#9b5de5"],
+    debris:"#8a5f0e",smoke:["#7a6a94","#5e5178","#463a5e"],
+    dust:["#c2b28f","#b8a0c8"]}, /* 進化前と同じ金と紫。火の粉の3分の1が紫 */
   ult:{ember:["#ffffff","#fff7d6","#ffd23d","#c99aff"],debris:"#7b3fd4",
     smoke:["#8a7ab8","#6a5a94","#4a3a6e"],dust:["#d8c9a8","#b8a888"]},
 };
@@ -5980,7 +6021,7 @@ function spawnSmokePuffs(x,y,maxR,kind){
       Math.cos(a)*rand(18,80),-rand(26,88),rand(0.9,1.7),
       "#55456e",rand(52,128),-18,0.35,"boom",
       {shape:"smoke",grow:rand(46,86),alpha:rand(0.10,0.22),
-       glow:kind==="ankhEvo"?1:0, /* アンク進化は金茶の煙の塊 */
+       glow:kind==="ankhEvo"?1:0, /* アンク進化は紫灰の煙の塊 */
        seed:Math.random()});
   }
 }
