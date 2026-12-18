@@ -3004,7 +3004,10 @@ const ATK={};
      中が抜け、横棒は左右へ末広がりに張り出し、縦棒は下へ向かって
      少し広がる台形。全体に細身でシャープに描く。
      星型のキラキラは付けない。輝きは描画側の発光ブラーと粒子で出す。
-     フレーム差は金の明るさの明滅だけ */
+     フレーム差は金の明るさの明滅だけ。
+     立体感は描画側で付ける: 揺れに合わせて少し回転するように
+     横幅を縮め、暗い金の側面(厚み)をずらして重ね、回転方向に
+     応じた陰影を重ねる(下のankhSide/ankhShade) */
   const ankh=(fr,evo)=>atkCanvas(30,40,P=>{
     const cx=14.5;
     /* 輪の外側: 上は丸く、下へ向かって涙型に尖る */
@@ -3047,6 +3050,7 @@ const ATK={};
       const band=Math.exp(-Math.pow((x+y*0.55-(fr?16:12))/4.2,2));
       lt+=band*(evo?0.34:0.27);
       if(!inShape(x,y-1))lt+=0.22; /* 上の縁の強い光 */
+      if(!inShape(x,y+1))lt-=0.16; /* 下の縁の影(面取りの立体感) */
       if(!inShape(x+1,y))lt-=0.10; /* 右の縁の影 */
       if(!inShape(x-1,y))lt+=0.13; /* 左の縁の光 */
       if(fr)lt+=0.07;
@@ -3088,6 +3092,32 @@ const ATK={};
   },"#4a3208");
   ATK.ankh=[ankh(0,false),ankh(1,false)];
   ATK.ankhEvo=[ankh(0,true),ankh(1,true)]; /* 進化はさらに豪華 */
+  /* 立体感用の焼き込み: 本体のシルエットを一色のグラデーションに
+     した側面(厚み)用と、回転した時に面へ重ねる陰影用。
+     側面は暗い金で、描画側で少しずつずらして重ねることで厚みになる。
+     陰影は左が明るく右が暗いグラデーションで、回転方向で左右を
+     反転して使う。どちらも通常・進化の両方に用意する */
+  const ankhTint=(spr,stops,diag)=>{
+    const c=document.createElement("canvas");
+    c.width=spr.width;c.height=spr.height;
+    const x=c.getContext("2d");
+    x.drawImage(spr,0,0);
+    x.globalCompositeOperation="source-in";
+    const g=diag?x.createLinearGradient(0,0,spr.width,spr.height)
+      :x.createLinearGradient(0,0,spr.width,0);
+    stops.forEach(s=>g.addColorStop(s[0],s[1]));
+    x.fillStyle=g;x.fillRect(0,0,spr.width,spr.height);
+    return c;
+  };
+  ATK.ankhSide=ankhTint(ATK.ankh[0],
+    [[0,"#96690f"],[0.55,"#6e4a08"],[1,"#453006"]],true);
+  ATK.ankhEvoSide=ankhTint(ATK.ankhEvo[0],
+    [[0,"#a87a16"],[0.55,"#7a520a"],[1,"#4a3208"]],true);
+  const ankhShadeStops=[[0,"rgba(255,246,216,0.38)"],
+    [0.42,"rgba(255,246,216,0)"],[0.72,"rgba(74,50,8,0.18)"],
+    [1,"rgba(74,50,8,0.55)"]];
+  ATK.ankhShade=ankhTint(ATK.ankh[0],ankhShadeStops,false);
+  ATK.ankhEvoShade=ankhTint(ATK.ankhEvo[0],ankhShadeStops,false);
 
   /* 大剣のドット絵(棒状の光のディザ)で使う固定ハッシュ。
      旧・太い帯のスプライト生成は回転斬りへの変更で削除した */
@@ -3419,17 +3449,9 @@ const ATK={};
       P.set(x+BOOM_PAD,y+BOOM_PAD,
         [pal.core,pal.hot,pal.mid,pal.edge,pal.dark,pal.rim][band]);
     }
-    /* 火球の外へ飛び散る破片と火の粉: 外へ動きながら小さくなって消える */
-    const frags=[[6,18],[86,12],[90,64],[10,80],[48,4],[3,48],[92,44],[24,90],[74,88],[16,34]];
-    frags.forEach((f,i)=>{
-      const start=0.06+(i%5)*0.045,life=0.58;
-      const t=(u-start)/life;
-      if(t<0||t>1)return;
-      const spread=0.80+0.42*t; /* 中心から外へ */
-      const fx=47.5+(f[0]-47.5)*spread,fy=47.5-rise*0.6+(f[1]-47.5)*spread;
-      const sz=t<0.45?3:t<0.8?2:1;
-      P.rect(fx-sz/2+BOOM_PAD,fy-sz/2+BOOM_PAD,sz,sz,i%3?pal.mid:pal.dark);
-    });
+    /* 火球の外へ飛び散る破片と火の粉は絵に焼き込まない。焼き込むと
+       全画面爆発のように表示倍率が大きい時に大きな四角になってしまう
+       ため、細かい実粒子(spawnExplosionFx)で散らす */
   },null);
   const boomPal=(core,hot,mid,edge,dark,rim,smoke,smokeD,seed)=>
     ({core,hot,mid,edge,dark,rim,smoke,smokeD,seed});
@@ -3614,6 +3636,28 @@ const ATK={};
   };
   ATK.haloGold=radialGlow([[0,"#fff3c4",0.9],[0.28,"#ffd76a",0.58],
     [0.58,"#e8a91c",0.30],[1,"#e09a12",0]]);
+  /* 進化斬撃のぼんやり光粒子: ドットではなく普通の滑らかな丸い光。
+     グラデーションは画像の縁より内側(半径60/64)で透明にし切り、
+     周りに透明な余白を残すので、縁が途切れず透明へ溶ける。
+     金色系3種(白に近い芯・金・濃い琥珀)を事前に焼いておき、
+     ゲーム中は加算で貼るだけにする */
+  const softOrb=stops=>{
+    const c=document.createElement("canvas");c.width=c.height=128;
+    const x=c.getContext("2d");
+    const g=x.createRadialGradient(64,64,0,64,64,60);
+    stops.forEach(s=>{const rgb=hexRgb(s[1]);
+      g.addColorStop(s[0],"rgba("+rgb[0]+","+rgb[1]+","+rgb[2]+","+s[2]+")")});
+    x.fillStyle=g;x.fillRect(0,0,128,128);
+    return c;
+  };
+  ATK.slashGlowOrbs=[
+    softOrb([[0,"#fffbe8",0.95],[0.25,"#fff2b8",0.72],
+      [0.55,"#f5c542",0.34],[0.82,"#e09a12",0.10],[1,"#e09a12",0]]),
+    softOrb([[0,"#fff2b8",0.90],[0.30,"#f7dc8f",0.62],
+      [0.62,"#e8c15a",0.26],[1,"#c98f1d",0]]),
+    softOrb([[0,"#ffe9a3",0.85],[0.35,"#f5c542",0.50],
+      [0.70,"#dd9420",0.16],[1,"#b97a10",0]]),
+  ];
   /* 拳(通常)の発光: 拳を先頭にした涙型・しずく型の光を、読み込み時に
      位相6段階ぶん焼いておく。先端(進行方向の前側)は細く拳と同じ
      くらいの幅、後ろ側は少し広げて丸みを持たせる。形は半幅の
@@ -5020,11 +5064,14 @@ const GOLD_PARTS=["#fff3c4","#f7dc8f","#e8c15a","#e8c15a","#c9973f"];
 function spawnPart(x,y,vx,vy,life,color,size,grav,drag,src,opt){
   /* 大剣は点が密に集まった帯にするので、その点だけ上限を上げる
      (1個は小さな四角1つなので描画は軽い)。敵弾が消える時の粒子も、
-     大剣の回転中で粒子が多い時に上限で出なくならないよう同じ扱いにする */
-  if(G.parts.length>=(src==="greatsword"||src==="ebullet"?1900:650))return;
+     大剣の回転中で粒子が多い時に上限で出なくならないよう同じ扱いにする。
+     爆発の細かい粒子も数が多いぶん上限を上げるが、際限なくは増やさない */
+  if(G.parts.length>=(src==="greatsword"||src==="ebullet"?1900
+    :src==="boom"?1300:650))return;
   G.parts.push({x,y,vx,vy,t:opt&&opt.t0||0,life,color,size,grav:grav||0,drag:drag,src:src||"",
     grow:opt&&opt.grow||0,alpha:opt&&opt.alpha,fade:opt&&opt.fade||"",
     shape:opt&&opt.shape||"",len:opt&&opt.len||0,
+    glow:opt&&opt.glow||0,
     ang:opt&&opt.ang||0,angV:opt&&opt.angV||0,
     breakAt:opt&&opt.breakAt,
     seed:opt&&opt.seed!==undefined?opt.seed:Math.random(),
@@ -5098,7 +5145,11 @@ function spawnDragonBurst(x,y,ang,n,power){
   }
 }
 /* 爆発の粒子: 速い火の粉、重力で落ちる破片、膨らんで上る煙、地面の土煙を
-   段階的に散らす。kind=dark(赤黒)/gold(金と紫)/fire(炎)。miniは余爆用 */
+   段階的に散らす。kind=dark(赤黒)/gold(金と紫)/fire(炎)。miniは余爆用。
+   粒は他の粒子(大剣の点・拳の火の粉など)と同じくらい細かくし
+   (fine=格子に丸めない1〜4pxの粒)、そのぶん数を増やす。
+   1回の爆発の総数と全体の粒子数に上限を付け、重くならないようにする。
+   爆発の威力・範囲・判定は従来通り */
 const BOOM_PARTS={
   fire:{ember:["#ffffff","#ffd23d","#ff8a3d","#ff8a3d"],debris:"#7a3a1f",
     smoke:["#8a6a52","#6b4f3a","#54402f"],dust:["#c2b28f","#a08a64"]},
@@ -5109,43 +5160,60 @@ const BOOM_PARTS={
 };
 function spawnExplosionFx(x,y,maxR,kind,scale,mini){
   const pal=BOOM_PARTS[kind]||BOOM_PARTS.fire;
-  const sc=scale||1,spd=Math.max(190,maxR*3.1);
-  /* 火の粉: 一部は高速で遠くへ、大半は中速で散って落ちる */
-  const nEmber=Math.round(clamp(maxR*0.5,24,120)*sc*(mini?0.3:1));
-  for(let i=0;i<nEmber;i++){
+  const sc=scale||1;
+  /* 全画面爆発でも細かい粒が一瞬で画面外へ消えないよう、速さに上限を付ける */
+  const spd=clamp(maxR*3.1,190,920);
+  /* 上限: 1回の爆発で出す総数(余爆は少なめ)と、全体の粒子数。
+     全体が多い時は新しい爆発の粒子を減らし、他の粒子のぶんも残す。
+     種類ごとの数は先に決め、合計が上限を超える時は比例して減らす
+     (火の粉だけで上限を使い切って破片・煙が出なくならないように) */
+  let budget=mini?48:340;
+  const room=()=>budget>0&&G.parts.length<1150;
+  let nEmber=Math.round(clamp(maxR*1.0,48,240)*sc*(mini?0.3:1));
+  let nDebris=mini?0:Math.round(clamp(maxR*0.29,13,62)*sc);
+  let nDust=mini?0:Math.round(clamp(maxR*0.37,16,72)*sc);
+  let nSmoke=Math.round(clamp(maxR*0.32,14,64)*sc*(mini?0.45:1));
+  const nTotal=nEmber+nDebris+nDust+nSmoke;
+  if(nTotal>budget){
+    const k=budget/nTotal;
+    nEmber=Math.round(nEmber*k);nDebris=Math.round(nDebris*k);
+    nDust=Math.round(nDust*k);nSmoke=Math.round(nSmoke*k);
+  }
+  /* 火の粉・残り火: 一部は高速で遠くへ、大半は中速で散って落ちる。
+     粒は細かく(高速1〜1.8px/通常1.4〜2.6px)、数は従来の約2倍 */
+  for(let i=0;i<nEmber&&room();i++,budget--){
     const a=rand(0,TAU),fast=Math.random()<0.22;
     const s=spd*(fast?rand(0.95,1.5):rand(0.28,0.95));
     spawnPart(x+rand(-4,4),y+rand(-4,4),Math.cos(a)*s,Math.sin(a)*s-rand(0,60),
-      fast?rand(0.22,0.42):rand(0.35,0.8),
-      pal.ember[randi(0,pal.ember.length-1)],fast?2:(Math.random()<0.3?4:3),
-      fast?260:520,0.22,"boom");
+      fast?rand(0.18,0.36):rand(0.3,0.65),
+      pal.ember[randi(0,pal.ember.length-1)],
+      fast?rand(1,1.8):1.4+1.2*Math.pow(Math.random(),1.4),
+      fast?260:520,0.22,"boom",{fine:true,alpha:0.95});
   }
-  if(!mini){ /* 破片: 大きめで重く、放物線で落ちる */
-    const nDebris=Math.round(clamp(maxR*0.16,7,34)*sc);
-    for(let i=0;i<nDebris;i++){
+  if(!mini){ /* 破片: 細かくして数を増やし、重く放物線で落ちる */
+    for(let i=0;i<nDebris&&room();i++,budget--){
       const a=rand(0,TAU),s=spd*rand(0.4,1.05);
-      spawnPart(x,y,Math.cos(a)*s,Math.sin(a)*s-rand(60,190),rand(0.45,0.95),
-        Math.random()<0.35?pal.ember[2]:pal.debris,Math.random()<0.4?6:4,
-        780,0.55,"boom");
+      spawnPart(x,y,Math.cos(a)*s,Math.sin(a)*s-rand(60,190),rand(0.4,0.8),
+        Math.random()<0.35?pal.ember[2]:pal.debris,
+        Math.random()<0.18?rand(3.2,4):rand(1.8,3.2),
+        780,0.55,"boom",{fine:true,alpha:0.95});
     }
-    /* 地面を這う土煙: 横へ広がって沈む */
-    const nDust=Math.round(clamp(maxR*0.22,9,42)*sc);
-    for(let i=0;i<nDust;i++){
+    /* 地面を這う土煙: 細かい粒が横へ広がって沈む */
+    for(let i=0;i<nDust&&room();i++,budget--){
       const a=rand(0,TAU),s=spd*rand(0.32,0.72);
       spawnPart(x+Math.cos(a)*maxR*0.3,y+Math.sin(a)*maxR*0.3+6,
-        Math.cos(a)*s,Math.sin(a)*s*0.45,rand(0.5,1.0),
-        pal.dust[randi(0,1)],Math.random()<0.4?7:5,120,0.05,"boom",
-        {grow:7,alpha:0.4});
+        Math.cos(a)*s,Math.sin(a)*s*0.45,rand(0.45,0.85),
+        pal.dust[randi(0,1)],rand(2.4,4),120,0.05,"boom",
+        {fine:true,grow:4,alpha:0.35});
     }
   }
-  /* 煙: ゆっくり膨らみながら上へ流れる */
-  const nSmoke=Math.round(clamp(maxR*0.2,8,40)*sc*(mini?0.45:1));
-  for(let i=0;i<nSmoke;i++){
+  /* 煙: 細かい粒がゆっくり膨らみながら上へ流れる */
+  for(let i=0;i<nSmoke&&room();i++,budget--){
     const a=rand(0,TAU),rr=maxR*rand(0.05,0.55);
     spawnPart(x+Math.cos(a)*rr,y+Math.sin(a)*rr*0.8,
-      Math.cos(a)*rand(14,64),-rand(34,96),rand(0.7,1.35),
-      pal.smoke[randi(0,2)],rand(5,8),-46,0.14,"boom",
-      {grow:9,alpha:0.42});
+      Math.cos(a)*rand(14,64),-rand(34,96),rand(0.6,1.15),
+      pal.smoke[randi(0,2)],rand(2.8,4.6),-46,0.14,"boom",
+      {fine:true,grow:5.5,alpha:0.38});
   }
 }
 function newGame(){
@@ -6034,7 +6102,8 @@ function updateWeapons(dt){
           G.slashes.push({x:ctr.x,y:ctr.y,
             ang:sang,
             t:0,dur:0.32,r:s.area,evo:w.evo,
-            partAcc:0,partLeft:w.evo?30:0}); /* 進化時のみ弧に沿う金色粒子(1回30個まで) */
+            partAcc:0,partLeft:w.evo?30:0,
+            glowAcc:0,glowLeft:w.evo?10:0}); /* 進化時のみ金色粒子(四角いドット30個+ぼんやり光10個まで) */
           particles(t.x,t.y,6,w.evo?"#ffe9a3":"#d7dee8",170,4);
           /* 判定は絵の弧に沿わせる(slashDamage)。敵中心の円形判定では
              弧の内側の空白にいる敵に当たり、弧にかかった敵に当たらない */
@@ -6877,11 +6946,12 @@ function update(dt){
   G.orbitBlades=G.orbitBlades.filter(bd=>bd.t<bd.dur);
   for(const sl of G.slashes){
     sl.t+=dt;
-    /* 進化後の金色の巨大斬撃だけ、弧に沿って金色の四角いドット粒子を
-       散らす(通常の斬撃には付けない)。斬撃の形・角度・アニメーション・
-       威力・連続回数は従来通り。粒子は1回の斬撃で30個まで、全体の
-       粒子数が多い時は出さず、重くならないようにする */
-    if(!sl.evo||!(sl.partLeft>0))continue;
+    /* 進化後の金色の巨大斬撃だけ、弧に沿って金色の四角いドット粒子と、
+       柔らかくぼんやり光る丸い光の粒子を散らす(通常の斬撃には
+       付けない)。斬撃の形・角度・アニメーション・威力・判定・連続
+       回数は従来通り。四角い粒子は1回の斬撃で30個まで、ぼんやり光は
+       10個まで。全体の粒子数が多い時は出さず、重くならないようにする */
+    if(!sl.evo||!(sl.partLeft>0||(sl.glowLeft||0)>0))continue;
     const u=clamp(sl.t/sl.dur,0,1);
     /* 描かれていく先端の位置(スプライトのheadSと同じ進み方) */
     const headKeys=[[0,0.03],[0.14,0.30],[0.30,0.55],[0.46,0.80],
@@ -6900,10 +6970,9 @@ function update(dt){
        slashPathYと同じ式) */
     const arcY=s=>128+34*Math.sin(Math.PI*Math.pow(clamp(s,0,1),0.8))
       -112*Math.pow(clamp(s,0,1),3);
-    while(sl.partAcc>=1&&sl.partLeft>0){
-      sl.partAcc-=1;sl.partLeft--;
-      if(G.parts.length>=560)continue; /* 他の粒子のぶんを残す */
-      /* 先端寄り多めに、描かれた弧の上から散らす */
+    /* 先端寄り多めに、描かれた弧の上の位置と接線・散る側を求める
+       (四角いドット粒子とぼんやり光で共通) */
+    const arcSpawn=()=>{
       const s=Math.random()<0.55
         ?clamp(headS-rand(0,0.18),0,1):rand(0,headS);
       const lx=(85-172*s)*sc,ly=(arcY(s)-98)*sc;
@@ -6912,14 +6981,37 @@ function update(dt){
       let tx=-172,ty=dyds;const tl=Math.hypot(tx,ty)||1;tx/=tl;ty/=tl;
       const side=Math.random()<0.5?-1:1;
       const off=side*rand(2,10)*sc+rand(-3,3);
-      const px=sl.x+(lx-ty*off)*cosT-(ly+tx*off)*sinT;
-      const py=sl.y+(lx-ty*off)*sinT+(ly+tx*off)*cosT;
-      const along=rand(-50,110),out=side*rand(25,125);
-      const vx0=tx*along-ty*out,vy0=ty*along+tx*out;
-      spawnPart(px,py,vx0*cosT-vy0*sinT,vx0*sinT+vy0*cosT,
+      return{tx,ty,side,
+        px:sl.x+(lx-ty*off)*cosT-(ly+tx*off)*sinT,
+        py:sl.y+(lx-ty*off)*sinT+(ly+tx*off)*cosT};
+    };
+    while(sl.partAcc>=1&&sl.partLeft>0){
+      sl.partAcc-=1;sl.partLeft--;
+      if(G.parts.length>=560)continue; /* 他の粒子のぶんを残す */
+      const a=arcSpawn();
+      const along=rand(-50,110),out=a.side*rand(25,125);
+      const vx0=a.tx*along-a.ty*out,vy0=a.ty*along+a.tx*out;
+      spawnPart(a.px,a.py,vx0*cosT-vy0*sinT,vx0*sinT+vy0*cosT,
         rand(0.3,0.65),
         Math.random()<0.18?"#ffffff":GOLD_PARTS[randi(0,GOLD_PARTS.length-1)],
         Math.random()<0.3?6:4,170,0.12,"slashEvo");
+    }
+    /* ぼんやり光: 弧から飛び散って、少し浮き上がりながら広がって
+       消える。四角い粒子より長く残り、斬撃が消えた後も溶けるように
+       薄れる。発光はドットではなく滑らかな丸い光(ATK.slashGlowOrbs) */
+    sl.glowAcc=(sl.glowAcc||0)+dt*(u<0.75?44:18);
+    while(sl.glowAcc>=1&&(sl.glowLeft||0)>0){
+      sl.glowAcc-=1;sl.glowLeft--;
+      if(G.parts.length>=540)continue; /* 他の粒子のぶんを残す */
+      const a=arcSpawn();
+      const along=rand(-35,95),out=a.side*rand(30,140);
+      const vx0=a.tx*along-a.ty*out,vy0=a.ty*along+a.tx*out;
+      spawnPart(a.px,a.py,
+        vx0*cosT-vy0*sinT,vx0*sinT+vy0*cosT-rand(4,26),
+        rand(0.5,0.95),"#f5c542",
+        (26+46*Math.pow(Math.random(),1.7))*Math.max(0.55,sc),
+        rand(-30,-8),rand(0.16,0.3),"slashEvoGlow",
+        {shape:"glow",glow:randi(0,2),alpha:rand(0.30,0.52)});
     }
   }
   G.slashes=G.slashes.filter(sl=>sl.t<sl.dur);
@@ -7054,6 +7146,9 @@ function render(){
          同じ揺れに追従する */
       const sway=G.t*1.5+i*2.1;
       const tilt=Math.sin(sway)*0.42;
+      /* 立体感: 揺れ(傾き)と同位相で少し回転する。yawSが±1の時に
+         最も横を向き、正面の横幅が縮んで側面(厚み)が見える */
+      const yawS=Math.sin(sway);
       const fi=Math.floor(G.t*4+i)%2<1?0:1;
       const spr=w.evo?ATK.ankhEvo[fi]:ATK.ankh[fi];
       const sz=o.r*2.7,sh=sz*spr.height/spr.width;
@@ -7108,7 +7203,30 @@ function render(){
       ctx.globalCompositeOperation="source-over";
       ctx.imageSmoothingEnabled=false;
       ctx.globalAlpha=1;
-      ctx.drawImage(spr,-sz/2,-sh/2,sz,sh);
+      /* 側面(厚み): 暗い金のシルエットを回転と反対側へ少しずつ
+         ずらして重ね、正面の後ろに厚みが見えるようにする。
+         正面は回転に合わせて横幅を縮める(遠近の縮み)。
+         判定の中心・軌道・威力・爆発は従来通り */
+      const faceW=sz*(1-0.26*Math.abs(yawS));
+      const thickX=-yawS*sz*0.11,thickY=Math.abs(yawS)*sz*0.03;
+      const side=w.evo?ATK.ankhEvoSide:ATK.ankhSide;
+      const steps=6;
+      for(let k=steps;k>=1;k--)
+        ctx.drawImage(side,-faceW/2+thickX*k/steps,
+          -sh/2+thickY*k/steps,faceW,sh);
+      ctx.drawImage(spr,-faceW/2,-sh/2,faceW,sh);
+      /* 回転の陰影: 向いた側が暗く、反対側が明るくなる。
+         回転方向で左右を反転し、正面を向いた時は消える */
+      if(Math.abs(yawS)>0.03){
+        const shade=w.evo?ATK.ankhEvoShade:ATK.ankhShade;
+        ctx.globalAlpha=0.6*Math.abs(yawS);
+        if(yawS<0){
+          ctx.save();ctx.scale(-1,1);
+          ctx.drawImage(shade,-faceW/2,-sh/2,faceW,sh);
+          ctx.restore();
+        }else ctx.drawImage(shade,-faceW/2,-sh/2,faceW,sh);
+        ctx.globalAlpha=1;
+      }
       ctx.restore();
     }
   }
@@ -7440,7 +7558,25 @@ function render(){
     }
   }
   ctx.globalAlpha=1;
+  /* 進化斬撃のぼんやり光: ドットではなく滑らかな丸い光を加算で重ねる。
+     出た直後にふわっと濃くなり、広がりながら透明へ溶けて消える */
+  ctx.globalCompositeOperation="lighter";
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
   for(const pt of G.parts){
+    if(pt.shape!=="glow")continue;
+    const pk=clamp(pt.t/pt.life,0,1);
+    const rise=Math.min(1,pk/0.14);
+    ctx.globalAlpha=rise*rise*(3-2*rise)*Math.pow(1-pk,1.35)
+      *(pt.alpha==null?0.5:pt.alpha);
+    const sz=pt.size*(0.72+0.58*pk);
+    const spr=ATK.slashGlowOrbs[pt.glow||0]||ATK.slashGlowOrbs[0];
+    ctx.drawImage(spr,pt.x-sz/2,pt.y-sz/2,sz,sz);
+  }
+  ctx.globalCompositeOperation="source-over";
+  ctx.imageSmoothingEnabled=false;
+  ctx.globalAlpha=1;
+  for(const pt of G.parts){
+    if(pt.shape==="glow")continue; /* ぼんやり光は上で描画済み */
     const pk=clamp(pt.t/pt.life,0,1);
     /* fade:"in"の粒子(大剣の溜め)は集まるほど濃くなる。
        大剣の点は最初濃く、後半で霧散して薄れる */
