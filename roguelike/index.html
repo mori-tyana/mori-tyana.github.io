@@ -1079,12 +1079,12 @@ function newWeaponDefs(){return [
   {id:"charge",name:"突進",icon:"突",iconKey:"charge",behavior:"charge",
    desc:"発動前に短く溜めてから、一定期間無敵になって移動速度が2倍になる。その状態で敵に触れるとダメージを与えてノックバックさせる。終わる直前は点滅して知らせる。レベルアップで時間が延び、クールタイムは変わらない",
    dmg:18,evoDmg:30,cd:6,count:1,speed:2,pierce:0,area:48,duration:1.6,
-   evoName:"爆発突進",evoDesc:"突進中に敵に触れるたびに爆発するようになる",
+   evoName:"爆発突進",evoDesc:"突進中に敵に触れるたびに爆発するようになる。薄い七色の虹色の光を散らしながら突進する",
    evoPassive:"armor"},
-  {id:"necro",name:"ネクロマンス",icon:"青炎",iconKey:"necro",behavior:"necro",
-   desc:"小さい青い炎を呼び出す。敵の狙い撃ちを引きつけ、近くの敵にダメージを与えながら、ゆっくり敵に近づいていく。場の炎がすべて消えてからクールタイムが始まり、重ねて発動はできない",
+  {id:"necro",name:"ネクロマンス",icon:"白骸",iconKey:"necro",behavior:"necro",
+   desc:"青い炎を纏った白いドクロを呼び出す。敵の狙い撃ちを引きつけ、近くの敵にダメージを与えながら、ゆっくり敵に近づいていく。場のドクロがすべて消えてからクールタイムが始まり、重ねて発動はできない",
    dmg:4,evoDmg:6.5,cd:7,count:1,speed:46,pierce:0,area:80,flameHp:70,duration:7,
-   evoName:"死爆の青炎",evoDesc:"青い炎が死ぬと爆発するようになる",
+   evoName:"死爆の白ドクロ",evoDesc:"白いドクロが死ぬと爆発するようになる",
    evoPassive:"bone"},
   {id:"mechanic",name:"メカニック",icon:"機",iconKey:"mechanic",behavior:"mechanic",
    desc:"攻撃範囲が広がり続ける。ダメージを受けるとその範囲で発動してリセットし、最大射程まで広がっても自動で発動してリセットする。発動後はクールタイムがある",
@@ -1926,6 +1926,29 @@ function migrateCfg(cfg){
         w.evoDesc=d.evoDesc;
     });
     cfg.version=54;cfg._migrated=true;
+  }
+  if((cfg.version||0)<55){
+    /* 突進の同じ敵への接触間隔0.2秒・進化の虹色の光、ネクロマンスは
+       青い炎を纏った白いドクロ(攻撃範囲も青黒い炎の輪)、
+       メカニックは進化前後とも広がりきるまで0.2秒短い。
+       旧初期値の説明文・アイコンだけ新しくする
+       (デバッグで書き換えた文は残す) */
+    const fresh={};newWeaponDefs().forEach(d=>fresh[d.behavior]=d);
+    (cfg.weapons||[]).forEach(w=>{
+      const d=fresh[w.behavior];if(!d)return;
+      if(w.behavior==="charge"
+        &&w.evoDesc==="突進中に敵に触れるたびに爆発するようになる")
+        w.evoDesc=d.evoDesc;
+      if(w.behavior==="necro"){
+        if(w.icon==="青炎")w.icon=d.icon;
+        if(w.desc==="小さい青い炎を呼び出す。敵の狙い撃ちを引きつけ、近くの敵にダメージを与えながら、ゆっくり敵に近づいていく。場の炎がすべて消えてからクールタイムが始まり、重ねて発動はできない")
+          w.desc=d.desc;
+        if(w.evoName==="死爆の青炎")w.evoName=d.evoName;
+        if(w.evoDesc==="青い炎が死ぬと爆発するようになる")
+          w.evoDesc=d.evoDesc;
+      }
+    });
+    cfg.version=55;cfg._migrated=true;
   }
   return cfg;
 }
@@ -3199,9 +3222,16 @@ const ATK={};
      本体とオーラは別々の位相で動く。着弾時の爆発は従来通り */
   const SKULL_ROT=16;
   ATK.skullRot=SKULL_ROT;
-  const skull=(rot,fr)=>atkCanvas(40,38,P=>{
-    const BONE="#1b121c",BONE_L="#382433",BONE_D="#0d0810",
-      HOLE="#050308",TEETH="#5a3d4c",RIM="#8f2a44";
+  const skull=(rot,fr,white)=>atkCanvas(40,38,P=>{
+    /* white=trueはネクロマンス用: 黒魔術進化とまったく同じ形・
+       同じ16方向回転の白いドクロ。骨は白〜青灰色の陰影、眼窩・
+       鼻・口の中は青黒く、目の光と縁の照りは青い炎の色にする */
+    const BONE=white?"#d7e4f2":"#1b121c",
+      BONE_L=white?"#ffffff":"#382433",
+      BONE_D=white?"#8fa9c6":"#0d0810",
+      HOLE=white?"#06182e":"#050308",
+      TEETH=white?"#f4f9ff":"#5a3d4c",
+      RIM=white?"#38bdf8":"#8f2a44";
     const jaw=[0,1.6,3,1.6][fr]; /* 口の開き具合 */
     const eye=[1.0,1.6,1.15,1.9][fr]; /* 目の光の大きさ */
     /* 回転角: 0=正面、1/4周=横顔(右向き)、1/2周=後頭部、3/4周=横顔(左向き)。
@@ -3317,17 +3347,21 @@ const ATK={};
       const ex=px(X,9.5),erx=(2.7+1.5*Math.abs(cs))*vis;
       P.ellipse(ex,16.5,erx,4.4+0.6*Math.abs(cs),HOLE);
       const e=eye*vis;
-      P.ellipse(ex,16.5,e+1.1,e+1.4,"#8f1226");
-      P.ellipse(ex,16.5,e*0.6,e*0.75,"#ff5a3c");
-      P.set(ex,15.9,"#ffb03d");
+      P.ellipse(ex,16.5,e+1.1,e+1.4,white?"#1d4ed8":"#8f1226");
+      P.ellipse(ex,16.5,e*0.6,e*0.75,white?"#4fc3ff":"#ff5a3c");
+      P.set(ex,15.9,white?"#ffffff":"#ffb03d");
     });
     /* 鼻の穴: 正面では三角、横顔では顔の縁の小さな窪みになる */
     if(cs>-0.25)
       P.poly([[px(0,10.6),20],[px(-2.8,9),25],[px(2.8,9),25]],HOLE);
-  },"#3d0f1c");
+  },white?"#0a2447":"#3d0f1c");
   ATK.skull=[];
   for(let rot=0;rot<SKULL_ROT;rot++)
-    for(let fr=0;fr<4;fr++)ATK.skull.push(skull(rot,fr));
+    for(let fr=0;fr<4;fr++)ATK.skull.push(skull(rot,fr,false));
+  /* ネクロマンスの白いドクロ: 回転16方向×口・目の4位相も同じ */
+  ATK.necroSkull=[];
+  for(let rot=0;rot<SKULL_ROT;rot++)
+    for(let fr=0;fr<4;fr++)ATK.necroSkull.push(skull(rot,fr,true));
 
   /* ===== 拳: 衝撃の拳 2フレーム =====
      細身で薄いオレンジ色の拳に、左側の速度線3本と手首のような付け根を
@@ -4065,7 +4099,44 @@ const ATK={};
     }
   },null);
   ATK.healRing=runeRing(["#14532d","#1f8a4c","#35c46a","#5fe08a","#b8f0c8","#ffffff"],0.4);
-  ATK.necroRing=runeRing(["#0b2447","#1d4ed8","#2563eb","#38bdf8","#bfeaff","#ffffff"],2.1);
+  /* ネクロマンスの攻撃範囲: 刻みや菱形のある魔法陣ではなく、
+     青黒い炎の輪。円周に沿って不規則な炎の舌が立ち、根元は
+     青黒く沈み、舌の先ほど青〜水色に明るくなる。舌は接線方向へ
+     少し倒れて渦を巻くように見え、8フレームで揺らめく。
+     舌の先端がダメージ範囲の外縁に届く大きさで描く */
+  const necroFlameRing=fr=>atkCanvas(192,192,P=>{
+    const cx=95.5,cy=95.5,ph=fr/8*TAU;
+    const FLAME=["#040d1f","#081c3d","#0b2a5e","#123a7a","#1d4ed8",
+      "#2563eb","#38bdf8","#7dd3fc","#d8f4ff"];
+    for(let y=0;y<192;y++)for(let x=0;x<192;x++){
+      const dx=x-cx,dy=y-cy,r=Math.hypot(dx,dy);
+      if(r<52||r>95)continue;
+      const ang=Math.atan2(dy,dx);
+      /* 舌の長さ: 大小のうねりを重ね、位相で流れ回る */
+      const lean=0.16*Math.sin(ang*3+ph*1.7);
+      const a2=ang+lean*(r-70)/26;
+      const tongue=(0.5+0.5*Math.sin(a2*13+ph*2.3
+          +1.6*Math.sin(a2*5-ph*1.4)))*0.62
+        +(0.5+0.5*Math.sin(a2*23-ph*3.1+1.3))*0.38;
+      const outer=78+15*tongue; /* 舌の先端 */
+      const inner=68+4*Math.sin(a2*9-ph*2.0+0.7); /* 根元の内側 */
+      if(r>outer||r<inner)continue;
+      const u=(r-inner)/Math.max(1,outer-inner); /* 0=根元 1=先端 */
+      if(u>0.72&&boomHash(x>>1,y>>1,fr+3.7)>(1-u)*3.2)continue;
+      let t=0.05+u*0.58
+        +0.08*Math.sin(a2*17+ph*2.6+r*0.16)
+        +(boomHash(x,y,fr+8.1)-0.5)*0.12;
+      if(u<0.22)t=0.03+u*0.35; /* 根元は青黒く沈む */
+      P.set(x,y,nwPick(FLAME,t,x,y));
+    }
+    /* 内側に漂う小さい青い火の粉 */
+    for(let i=0;i<26;i++){
+      const a=boomHash(i,fr,4.9)*TAU,rr=34+boomHash(i,fr,6.3)*30;
+      P.set(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr,
+        i%3?"#1d4ed8":"#38bdf8");
+    }
+  },null);
+  ATK.necroRing=Array.from({length:8},(_,fr)=>necroFlameRing(fr));
   /* --- 天の光: 空から降る光の柱(縦の筋・側光・落ちる十字) --- */
   const lightBeam=fr=>atkCanvas(96,288,P=>{
     const GOLD=["#8a5f10","#c98f1d","#e8c15a","#ffe9a3","#fff7d6","#ffffff"];
@@ -4133,7 +4204,8 @@ const ATK={};
     }
   },null);
   ATK.chargeRing=chargeRing;
-  /* --- ネクロマンス: 小さい青い炎の精霊(進化は冠と角付き) --- */
+  /* --- ネクロマンス: 白いドクロの背後に燃える青い炎(顔なし。
+     ドクロ本体はATK.necroSkullで、進化は炎が少し明るく大きい) --- */
   const necroFlame=(fr,evo)=>atkCanvas(48,60,P=>{
     const BLUE=["#0b2447","#123a7a","#1d4ed8","#2563eb","#38bdf8","#bfeaff","#ffffff"];
     const swayAt=v=>Math.sin(fr/8*TAU+v*2.2)*(1-v)*3;
@@ -4154,31 +4226,14 @@ const ATK={};
       }
       if(q>1&&!side)continue;
       let t=side?0.34:0.20+(1-q)*0.62+(1-v)*0.14
-        +0.05*Math.sin(x*1.7+fr*1.4+y*0.22);
+        +0.05*Math.sin(x*1.7+fr*1.4+y*0.22)+(evo?0.06:0);
       if(q>0.84)t=0.10; /* 外縁は濃い青 */
       if(v>0.88&&q<=1)t-=0.10; /* 根元は紫寄りに沈む */
       P.set(x,y,nwPick(BLUE,t,x,y));
     }
-    /* 白い芯 */
+    /* 白に近い青い芯(ドクロが前に重なるので顔は描かない) */
     P.ellipse(23.5+swayAt(0.72),43,6,11,(x,y,nx,ny)=>
       nwPick(BLUE,0.88-Math.abs(nx)*0.18-ny*0.08,x,y));
-    /* 目と口 */
-    const ex=23.5+swayAt(0.66);
-    [-6,6].forEach(off=>{
-      P.ellipse(ex+off,39,2.3,3.5,"#071631");
-      P.set(ex+off+(fr%3-1)*0.7,37.8,"#bfeaff");
-    });
-    P.line(ex-2.6,46.5,ex,48,1.4,"#071631");
-    P.line(ex,48,ex+2.6,46.5,1.4,"#071631");
-    if(evo){ /* 冠・角・額の宝石 */
-      P.poly([[13,15],[8,4],[18,10]],"#4a1e8a");
-      P.poly([[35,15],[40,4],[30,10]],"#4a1e8a");
-      P.poly([[14,14],[10,7],[18,11]],"#8a4dff");
-      P.poly([[34,14],[38,7],[30,11]],"#8a4dff");
-      P.poly([[24,5],[28,13],[24,19],[20,13]],"#e8c15a");
-      P.poly([[24,7.5],[26.4,13],[24,16.8],[21.6,13]],"#38bdf8");
-      P.set(23,10,"#ffffff");
-    }
     for(let i=0;i<7;i++)
       P.set(5+boomHash(i,fr,5.1)*38,6+boomHash(i,fr,8.7)*42,
         i%2?"#4fc3ff":"#bfeaff");
@@ -4987,6 +5042,7 @@ const ATK={};
   ATK.necroGlow=makeGlow(ATK.necroFlame[0],"#2563eb",6.5,24,2);
   ATK.necroGlowInner=makeGlow(ATK.necroFlame[0],"#7dd3fc",3.0,24,2);
   ATK.necroEvoGlow=makeGlow(ATK.necroFlameEvo[0],"#2563eb",7.5,26,2);
+  ATK.necroSkullGlow=makeGlow(ATK.necroSkull[2],"#4fc3ff",5.5,22,2);
   ATK.mechGlow=makeGlow(ATK.mechGear[0],"#c9973f",6.5,26,2);
   ATK.mechEvoGlow=makeGlow(ATK.mechGearEvo[0],"#18a8b8",7,26,2);
   ATK.mechRingGlow=makeGlow(ATK.mechRing,"#c9973f",8,28,1);
@@ -5464,6 +5520,15 @@ const ATK={};
       lighter(x,0.9);put(x,ATK.flash.charge,58,48,104,104);normal(x);
       crisp(x);x.globalAlpha=0.96;put(x,ATK.boomCharge[9],58,48,92,92);
       x.globalAlpha=1;
+      /* 虹色の光: 薄い七色の細い光と玉を周りに散らす */
+      smooth(x);lighter(x,0.85);
+      [[18,22,34,-0.7],[80,18,30,0.5],[84,74,36,2.6],[16,78,28,-2.4]]
+        .forEach((o,i)=>{x.save();x.translate(o[0],o[1]);x.rotate(o[3]);
+          put(x,ATK.slashRainbowStreaks[i%7],0,0,o[2],o[2]*0.36);
+          x.restore()});
+      [[26,12,15],[88,44,13],[64,86,14]].forEach((o,i)=>
+        put(x,ATK.dragonRainbowOrbs[(i+2)%7],o[0],o[1],o[2],o[2]));
+      normal(x);
     }
     smooth(x);lighter(x,evo?0.55:0.8);
     put(x,ATK.chargeRingGlow,48,48,104,104);normal(x);
@@ -5486,14 +5551,17 @@ const ATK={};
     }
     smooth(x);lighter(x,0.7);put(x,ATK.haloBlue,48,52,96,96);normal(x);
     x.save();x.translate(48,82);x.scale(1,0.34);crisp(x);
-    x.globalAlpha=0.95;put(x,ATK.necroRing,0,0,88,88);x.restore();
+    x.globalAlpha=0.95;put(x,ATK.necroRing[2],0,0,92,92);x.restore();
     x.globalAlpha=1;smooth(x);
     lighter(x,0.95);
     put(x,evo?ATK.necroEvoGlow:ATK.necroGlow,48,50,82,96);
     lighter(x,0.7);put(x,ATK.necroGlowInner,48,50,82,96);normal(x);
-    /* 炎はゲーム内と同じく小さめに置く */
+    /* 青い炎を背後に、白いドクロを前に(ゲーム内と同じ重なり) */
     crisp(x);put(x,evo?ATK.necroFlameEvo[2]:ATK.necroFlame[2],
-      48,50,evo?44:40,evo?55:50);
+      48,48,evo?50:46,evo?63:58);
+    smooth(x);lighter(x,0.75);put(x,ATK.necroSkullGlow,48,54,64,60);
+    normal(x);crisp(x);
+    put(x,ATK.necroSkull[2],48,54,evo?44:40,evo?42:38);
     dots(x,[[15,28,3,"#4fc3ff"],[81,22,2,"#bfeaff"],[84,66,3,"#38bdf8"],
       [13,70,2,"#2563eb"]]);
     return c;
@@ -5981,7 +6049,8 @@ const ATK={};
     lighter(x,0.8);put(x,ATK.haloBlue,64,34,76,76);normal(x);
     crisp(x);put(x,boneSpr,46,54,92,92);
     smooth(x);lighter(x,0.9);put(x,ATK.necroGlow,68,32,54,64);normal(x);
-    crisp(x);put(x,ATK.necroFlame[4],68,32,30,38);
+    crisp(x);put(x,ATK.necroFlame[4],68,30,30,38);
+    crisp(x);put(x,ATK.necroSkull[2],68,36,24,23);
     dots(x,[[14,76,3,"#4fc3ff"],[84,78,2,"#bfeaff"],[16,20,2,"#2563eb"]]);
     setIconCanvas("bone",c);
   }
@@ -7081,11 +7150,11 @@ function renderDebug(){
   }
   if(dbgSection==="weapons"){
     h+='<p class="dbgNote">武器はLv5まで、パッシブはLv3まで。武器Lv5＋対応パッシブ所持で進化が候補に出ます。レベルごとの伸びは自動計算です（斬撃=連続攻撃回数アップ、黒魔術=発射速度アップ（通常1発、進化後はドクロを全方向へ120度ずつ3方向に射出）、大剣=回る半径アップで常に1本、拳=小さい衝撃を0.1秒間隔で5回連続で出してから休み、進化後は画面を横切るほど長い龍1匹を約2.8秒間隔で速く飛ばし、頭から尾まで6区間で多段ヒットする）。「弾数/個数」は拳（進化前）の1回に出る数・アンクの個数と斬撃の連続回数の基礎値で、黒魔術・大剣と進化後の龍（常に1匹）では使いません。拳のクールダウンは5回連続のあとの休止の長さの基礎値で、変えると龍の発射間隔も比例して変わります。'+
-      '光魔法はレベルアップでバウンド数が増え(進化「天の光」は必中8回バウンド)、突進は発動前に短く溜め、終わる直前に点滅します。レベルアップで無敵・速度2倍の時間が延びてクールタイムは変わりません。ネクロマンスは小さい青い炎で、レベルアップで個数が増え、場の炎がすべて消えてからクールタイムが始まります（重ね掛けなし）。メカニックは被弾か最大射程で円形の専用エフェクトを出して発動します(進化は多段ヒットでクールタイムなし。最大まで溜めると一度だけ攻撃を防ぐバリアを5秒間得て、バリアで防いだ時も発動します)。武器枠・パッシブ枠は5つです。'+
+      '光魔法はレベルアップでバウンド数が増え(進化「天の光」は必中8回バウンド)、突進は発動前に短く溜め、終わる直前に点滅します。同じ敵への接触ダメージは0.2秒ごとで、進化後は虹色の光を散らします。レベルアップで無敵・速度2倍の時間が延びてクールタイムは変わりません。ネクロマンスは青い炎を纏った白いドクロで、レベルアップで個数が増え、場のドクロがすべて消えてからクールタイムが始まります（重ね掛けなし）。メカニックは被弾か最大射程で円形の専用エフェクトを出して発動します(進化は多段ヒットでクールタイムなし。最大まで溜めると一度だけ攻撃を防ぐバリアを5秒間得て、バリアで防いだ時も発動します)。武器枠・パッシブ枠は5つです。'+
       '対応は '+CFG.weapons.map(w=>esc(w.name)+'←'+esc((passiveById(w.evoPassive)||{}).name||"")).join("、")+'。'+
       '「進化ダメージ」は進化後の基礎ダメージで、通常の「ダメージ」とは別に武器ごとに設定できます（レベル補正と攻撃力％は従来通り掛かります。拳の進化・龍は6区間合計ぶん、大剣は1回転あたり・アンクの爆発などは従来の割合で計算されます）。'+
-      '「範囲」は斬撃=斬撃の半径、黒魔術=進化時の爆発半径、拳=射程、アンク=周回半径、大剣=回る半径(剣の大きさ)、光魔法=着地攻撃と回復エリアの半径、突進=接触判定の半径、ネクロマンス=青い炎のダメージ範囲、メカニック=最大射程です。「弾速/速度」は光魔法=光弾の速さ、突進=速度倍率、ネクロマンス=青い炎の移動速度、メカニック=範囲の拡大速度です。'+
-      '各武器カードの「DPM」は1分間に単体の敵に全部当たった場合の理論値です（通常Lv1／Lv5と進化Lv5。レベル補正・連続回数・発射間隔・クールタイム・爆発や多段ヒットの割合を含み、パッシブ・スキル補正は含みません。アンクは周回に触れ続けた場合の値です。大剣が敵弾を消すのは進化後だけです。光魔法は着地回数ぶん、突進は敵に触れ続けた場合、ネクロマンスは青い炎が最後まで残り、消えてからクールタイムが始まる場合、メカニックは最大射程まで広がって発動した場合の値です）。設定を変えるとその場で変わります。</p>';
+      '「範囲」は斬撃=斬撃の半径、黒魔術=進化時の爆発半径、拳=射程、アンク=周回半径、大剣=回る半径(剣の大きさ)、光魔法=着地攻撃と回復エリアの半径、突進=接触判定の半径、ネクロマンス=白いドクロのダメージ範囲、メカニック=最大射程です。「弾速/速度」は光魔法=光弾の速さ、突進=速度倍率、ネクロマンス=白いドクロの移動速度、メカニック=範囲の拡大速度の基礎値です（実際に広がりきるまでの時間は、進化前後とも最大射程÷基礎速度−0.2秒です）。'+
+      '各武器カードの「DPM」は1分間に単体の敵に全部当たった場合の理論値です（通常Lv1／Lv5と進化Lv5。レベル補正・連続回数・発射間隔・クールタイム・爆発や多段ヒットの割合を含み、パッシブ・スキル補正は含みません。アンクは周回に触れ続けた場合の値です。大剣が敵弾を消すのは進化後だけです。光魔法は着地回数ぶん、突進は敵に触れ続けた場合、ネクロマンスは白いドクロが最後まで残り、消えてからクールタイムが始まる場合、メカニックは最大射程まで広がって発動した場合の値です）。設定を変えるとその場で変わります。</p>';
     CFG.weapons.forEach((w,i)=>{
       const p="weapons."+i;
       h+='<div class="dbgCard"><h3><img class="wicon" alt="" title="通常" src="'+esc(iconSrc(w.iconKey))+'">'+(iconSrc(w.iconKey+"_evo")?'<img class="wicon" alt="" title="進化" src="'+esc(iconSrc(w.iconKey+"_evo"))+'">':"")+esc(w.name)+'</h3><div class="dbgGrid">'+
@@ -7097,7 +7166,7 @@ function renderDebug(){
         F("貫通数",p+".pierce","num")+F("範囲(半径/射程/幅)",p+".area","num")+
         (w.behavior==="light"?F("回復エリアの回復量/秒",p+".heal","num"):"")+
         (w.behavior==="charge"?F("突進の持続時間(秒・基礎値)",p+".duration","num"):"")+
-        (w.behavior==="necro"?F("青い炎のHP",p+".flameHp","num")+F("青い炎の持続時間(秒)",p+".duration","num"):"")+
+        (w.behavior==="necro"?F("白いドクロのHP",p+".flameHp","num")+F("白いドクロの持続時間(秒)",p+".duration","num"):"")+
         F("進化名",p+".evoName","text")+
         F("進化に必要なパッシブ",p+".evoPassive","select",CFG.passives.map(x=>[x.id,x.name]))+
         '</div><p class="dbgDpm" id="weaponDpm'+i+'">'+weaponDpmHtml(w)+'</p>'+
@@ -8216,13 +8285,21 @@ function wStats(w,stIn,defIn){
   else if(bh==="mechanic")cd=evo?0:Math.max(.12,(def.cd||2.5)*st.cd); /* 進化はクールタイムなし */
   else if(bh==="light"||bh==="necro")cd=Math.max(.35,(def.cd||1)*(1-.05*(lv-1))*st.cd);
   else cd=Math.max(.12,(def.cd||1)*(1-.06*(lv-1))*(evo?0.82:1)*st.cd);
+  const areaVal=(def.area||80)*(1+(areaPerLv!==undefined?areaPerLv:.14)*(lv-1))*st.area*(evo?evoArea:1);
+  /* メカニック: 進化前後とも、攻撃範囲が最大射程まで広がりきる
+     までの時間を0.2秒短くする。拡大速度へ一律に足すのではなく、
+     「最大射程÷基礎速度−0.2秒」で広がりきる速度に換算するので、
+     レベル・進化・範囲補正で最大射程が変わっても0.2秒短いまま */
+  const speedVal=bh==="mechanic"
+    ?areaVal/Math.max(0.05,areaVal/Math.max(1,def.speed||95)-0.2)
+    :(def.speed||0)*(bh==="dark"?(1+.06*(lv-1)):1);
   return{def,
     dmg:(evo?evoBase:def.dmg)*(1+(dmgPerLv!==undefined?dmgPerLv:.35)*(lv-1))*st.atk,
     count,cd,
-    area:(def.area||80)*(1+(areaPerLv!==undefined?areaPerLv:.14)*(lv-1))*st.area*(evo?evoArea:1),
+    area:areaVal,
     areaMul:st.area,
     pierce:(def.pierce||0)+(lv>=4?1:0)+((evo&&(bh==="slash"||bh==="fist"))?99:0),
-    speed:(def.speed||0)*(bh==="dark"?(1+.06*(lv-1)):1),
+    speed:speedVal,
     /* 追加武器の固有値: 光魔法=回復量/秒、突進=持続時間(レベルで延長)、
        ネクロマンス=青い炎のHPと持続、メカニック=多段ヒット回数 */
     healRate:(Number.isFinite(+def.heal)?+def.heal:2.4)*(1+.18*(lv-1))*(evo?1.5:1),
@@ -8256,14 +8333,15 @@ function weaponDpm(def,lv,evo){
     cycle=Math.max(s.cd,(evo?0.18+0.75:0.38+(1.40/3-0.15))+0.30);
   }else if(bh==="light"){ /* 着地はバウンド数+1回(最初の着地+跳ねた先) */
     total=s.dmg*(s.count+1);cycle=s.cd;
-  }else if(bh==="charge"){ /* 触れ続けて0.45秒ごとに接触ダメージ。進化は爆発ぶんも加算。
+  }else if(bh==="charge"){ /* 触れ続けて0.2秒ごとに接触ダメージ。進化は爆発ぶんも加算。
        発動前の溜め0.55秒も周期に含める */
-    total=s.dmg*(s.duration/0.45)*(evo?1.8:1);
+    total=s.dmg*(s.duration/0.2)*(evo?1.8:1);
     cycle=0.55+s.duration+s.cd;
-  }else if(bh==="necro"){ /* 青い炎が最後まで残り、0.5秒ごとに範囲ダメージ。
+  }else if(bh==="necro"){ /* 白いドクロが最後まで残り、0.5秒ごとに範囲ダメージ。
        クールタイムは炎がすべて消えてから始まる */
     total=s.dmg*s.count*(s.duration/0.5);cycle=s.duration+s.cd;
-  }else if(bh==="mechanic"){ /* 最大射程まで広がって発動。進化は0.45倍を4回・クールタイムなし */
+  }else if(bh==="mechanic"){ /* 最大射程まで広がって発動(広がりきるまで-0.2秒は
+       s.speed換算済み)。進化は0.45倍を4回・クールタイムなし */
     total=s.dmg*(evo?0.45*s.hits:1);
     cycle=s.area/Math.max(1,s.speed)+(evo?0.14*(s.hits-1):s.cd);
   }else{total=s.dmg*s.count;cycle=s.cd;}
@@ -8413,6 +8491,18 @@ function explodeChargeAt(x,y,dmg,areaMul){
   spawnExplosionFx(x,y,radius*0.62,"charge",0.75,true);
   spawnFineBurst(x,y,["#ffffff","#ffe9a3","#ffb03d","#f2761a"],
     34,330,0.55,3.2,220,"charge",0.34);
+  /* 虹色の光: 薄い七色の細い光と玉を爆発から散らす */
+  for(let i=0;i<16;i++){
+    const a=rand(0,TAU),orb=Math.random()<0.32;
+    const spd=orb?rand(45,190):rand(110,360);
+    spawnPart(x+rand(-8,8),y+rand(-8,8),
+      Math.cos(a)*spd,Math.sin(a)*spd-rand(0,40),
+      orb?rand(0.55,0.95):rand(0.34,0.62),"#ffffff",
+      orb?rand(15,30):rand(4.5,8.5),0,rand(0.10,0.28),"charge",
+      orb?{shape:"rainbowOrb",glow:randi(0,6),alpha:rand(0.55,0.9)}
+        :{shape:"rainbow",glow:randi(0,6),
+          len:rand(36,84),alpha:rand(0.65,1)});
+  }
   G.rings.push({x,y,r:5,maxR:radius,t:0,color:"#ffb03d",
     fine:true,seed:rand(0,99)});
   areaDamage(x,y,radius,dmg,300);
@@ -8481,20 +8571,25 @@ function updateFlames(dt){
       spawnPart(f.x+Math.cos(a)*rr,f.y+Math.sin(a)*rr*0.7+6,
         rand(-16,16)-mx*22,-rand(34,88),
         rand(0.35,0.8),
-        Math.random()<0.45?"#4fc3ff":Math.random()<0.5?"#bfeaff":"#2563eb",
+        Math.random()<0.30?"#123a7a":Math.random()<0.55?"#2563eb"
+          :Math.random()<0.6?"#4fc3ff":"#bfeaff",
         rand(1.2,2.8),-46,0.28,"necro",{fine:true,alpha:0.9});
     }
     f.tickT-=dt;
     if(f.tickT<=0){
       f.tickT+=0.5;
       areaDamage(f.x,f.y,f.area,f.dmg,46);
-      /* ダメージ範囲の縁に小さい青い粒を置いて、範囲の広さを見せる */
-      for(let i=0;i<10;i++){
-        const a=i/10*TAU+f.seed+G.t*0.7;
-        spawnPart(f.x+Math.cos(a)*f.area,f.y+Math.sin(a)*f.area*0.82,
-          -Math.sin(a)*36,Math.cos(a)*30-24,rand(0.3,0.55),
-          i%2?"#4fc3ff":"#bfeaff",rand(1.4,2.6),0,0.2,"necro",
-          {fine:true,alpha:0.8});
+      /* ダメージ範囲の縁から青黒い炎の舌が立ち上がる粒を置いて、
+         炎の輪と合わせて範囲の広さを見せる */
+      for(let i=0;i<14;i++){
+        const a=i/14*TAU+f.seed+G.t*0.7+rand(-0.08,0.08);
+        spawnPart(f.x+Math.cos(a)*f.area*rand(0.88,1.0),
+          f.y+Math.sin(a)*f.area*0.82*rand(0.88,1.0),
+          -Math.sin(a)*rand(14,44)+rand(-10,10),-rand(46,105),
+          rand(0.32,0.6),
+          ["#0b2a5e","#123a7a","#1d4ed8","#38bdf8"][randi(0,3)],
+          rand(1.1,2.1),-40,0.22,"necro",
+          {shape:"streak",len:rand(16,34),fine:true,alpha:0.85});
       }
     }
     if(f.hp<=0||f.life<=0){
@@ -9033,10 +9128,29 @@ function updateWeapons(dt){
             streak?{shape:"streak",len:rand(22,48),fine:true,alpha:0.9}
               :{fine:true,alpha:0.95});
         }
+        if(w.evo){ /* 進化: 薄い七色の細い光と玉を後ろへ散らす */
+          w.chargeRainbowAcc=(w.chargeRainbowAcc||0)+dt*46;
+          while(w.chargeRainbowAcc>=1){w.chargeRainbowAcc-=1;
+            if(G.parts.length>=1150)break;
+            const back=rand(6,40),lat=rand(-26,26);
+            const orb=Math.random()<0.30;
+            const va=Math.atan2(uy,ux)+Math.PI+rand(-0.85,0.85);
+            const spd=orb?rand(35,150):rand(90,300);
+            spawnPart(p.x-ux*back-uy*lat,
+              p.y-uy*back+ux*lat+rand(-6,8),
+              Math.cos(va)*spd,Math.sin(va)*spd-rand(0,35),
+              orb?rand(0.55,0.95):rand(0.32,0.60),"#ffffff",
+              orb?rand(14,28):rand(4.5,8.5),0,rand(0.10,0.28),"charge",
+              orb?{shape:"rainbowOrb",glow:randi(0,6),
+                    alpha:rand(0.55,0.9)}
+                :{shape:"rainbow",glow:randi(0,6),
+                    len:rand(34,78),alpha:rand(0.65,1)});
+          }
+        }
         for(const e of[...G.enemies]){
           if(e.dead||(e.chargeCd||0)>G.t)continue;
           if(dist2(p.x,p.y,e.x,e.y)<Math.pow(s.area+e.size*0.34,2)){
-            e.chargeCd=G.t+0.45;
+            e.chargeCd=G.t+0.2; /* 同じ敵への接触は0.2秒ごと */
             const a=Math.atan2(e.y-p.y,e.x-p.x);
             damageEnemy(e,s.dmg,Math.cos(a)*460,Math.sin(a)*460);
             sfx("hit");
@@ -9047,7 +9161,7 @@ function updateWeapons(dt){
         }
         if(G.boss&&!G.boss.dead&&(G.boss.chargeCd||0)<=G.t
            &&dist2(p.x,p.y,G.boss.x,G.boss.y)<Math.pow(s.area+CFG.boss.size*0.36,2)){
-          G.boss.chargeCd=G.t+0.45;
+          G.boss.chargeCd=G.t+0.2; /* ボスも0.2秒ごと */
           damageBoss(s.dmg);sfx("hit");
           spawnFineBurst(G.boss.x,G.boss.y,["#ffffff","#ffe9a3","#ffb03d"],
             16,240,0.45,3,120,"charge",0.25);
@@ -10942,13 +11056,19 @@ function drawMechBarrier(){
 function drawFlames(){
   for(const f of G.flames){
     const flick=1+0.07*Math.sin(G.t*13+f.seed)+0.04*Math.sin(G.t*29+f.seed*2);
-    /* ダメージ範囲の魔法陣(本体より広く、範囲が読めるように) */
-    drawGlowAt(ATK.haloBlue,f.x,f.y+4,f.area*2.25,f.area*1.85,0.20);
-    ctx.save();ctx.translate(f.x,f.y+4);ctx.scale(1,0.82);
-    ctx.rotate(G.t*0.32+f.seed);
-    ctx.globalAlpha=0.58;ctx.imageSmoothingEnabled=false;
+    /* ダメージ範囲の青黒い炎の輪(本体より広く、範囲が読めるように。
+       魔法陣の刻みではなく、揺らめく炎の舌で縁を示す) */
+    drawGlowAt(ATK.haloBlue,f.x,f.y+4,f.area*2.25,f.area*1.85,0.16);
     const rw=f.area*2.06;
-    ctx.drawImage(ATK.necroRing,-rw/2,-rw/2,rw,rw);
+    const ringSpr=ATK.necroRing[
+      Math.floor(G.t*12+f.seed*2)%ATK.necroRing.length];
+    ctx.save();ctx.translate(f.x,f.y+4);ctx.scale(1,0.82);
+    ctx.rotate(G.t*0.18+f.seed);
+    ctx.globalAlpha=0.88;ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(ringSpr,-rw/2,-rw/2,rw,rw);
+    ctx.rotate(-G.t*0.42-f.seed*2);
+    ctx.globalAlpha=0.26;
+    ctx.drawImage(ringSpr,-rw*0.39,-rw*0.39,rw*0.78,rw*0.78);
     ctx.restore();
     /* 本体は小さく: 通常34x43ほど。出現時に膨らみ、消える前に縮む */
     const born=clamp((f.bornT||0)/0.28,0,1);
@@ -10966,10 +11086,23 @@ function drawFlames(){
       f.x+sway,f.y,bw*2.55,bh*2.25,0.98*fade);
     drawGlowAt(ATK.necroGlowInner,f.x+sway,f.y,bw*2.55,bh*2.25,0.72*fade);
     drawGlowAt(ATK.haloBlue,f.x+sway,f.y,bw*2.7,bw*2.7,0.48*fade);
-    const frames=f.evo?ATK.necroFlameEvo:ATK.necroFlame;
-    const spr=frames[Math.floor(G.t*14+f.seed*3)%frames.length];
+    /* 青い炎を背後に、白いドクロを前に。ドクロは黒魔術進化と
+       同じ回転(16方向を約1.07秒で1周)+口・目の4位相で回る */
+    const flameSpr=(f.evo?ATK.necroFlameEvo:ATK.necroFlame)
+      [Math.floor(G.t*14+f.seed*3)%8];
     ctx.save();ctx.globalAlpha=fade;ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(spr,f.x+sway-bw/2,f.y-bh/2,bw,bh);
+    ctx.drawImage(flameSpr,f.x+sway-bw*0.68,f.y-bh*0.62,
+      bw*1.36,bh*1.24);
+    ctx.restore();
+    drawGlowAt(ATK.necroSkullGlow,f.x+sway,f.y+bw*0.06,
+      bw*1.9,bw*1.8,0.72*fade);
+    const skullSpr=ATK.necroSkull[
+      (Math.floor((f.t||0)*15+f.seed)%ATK.skullRot)*4
+      +Math.floor((f.t||0)*9+f.seed)%4];
+    const sw=bw*1.08,sh=sw*38/40;
+    ctx.save();ctx.globalAlpha=fade;ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(skullSpr,f.x+sway-sw/2,
+      f.y+bw*0.06-sh/2+Math.sin(G.t*5+f.seed)*1.6,sw,sh);
     ctx.restore();
     if(f.hp<f.maxHp){ /* 削られたぶんだけHPの点の弧を出す */
       ctx.save();ctx.fillStyle="#bfeaff";
@@ -11006,6 +11139,18 @@ function drawChargeAura(){
     ctx.drawImage(ATK.chargeRing,-ringR*pulse,-ringR*pulse,
       ringR*2*pulse,ringR*2*pulse);
     ctx.restore();
+    if(w.evo){ /* 進化の溜め: 虹色の玉が輪の周りを回りながら集まる */
+      ctx.save();ctx.globalCompositeOperation="lighter";
+      ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+      for(let i=0;i<7;i++){
+        const a=i/7*TAU-G.t*(3.2+4.5*k);
+        const rr=ringR*(1.18-0.30*k),ds=15+13*k;
+        ctx.globalAlpha=0.35+0.60*k;
+        ctx.drawImage(ATK.dragonRainbowOrbs[i%7],
+          p.x+Math.cos(a)*rr-ds/2,p.y+Math.sin(a)*rr*0.88-ds/2,ds,ds);
+      }
+      ctx.restore();
+    }
     /* 集まる粒の円周 */
     ctx.save();ctx.fillStyle="#ffe9a3";
     for(let i=0;i<28;i++){
@@ -11039,6 +11184,29 @@ function drawChargeAura(){
   ctx.globalAlpha=0.94*alpha;ctx.imageSmoothingEnabled=false;
   ctx.drawImage(ATK.chargeRing,-59*pulse,-59*pulse,118*pulse,118*pulse);
   ctx.restore();
+  if(active.evo){ /* 進化: 虹色の玉が輪を回り、細い七色の光が接線へ流れる */
+    ctx.save();ctx.globalCompositeOperation="lighter";
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+    for(let i=0;i<7;i++){
+      const a=i/7*TAU+G.t*4.6,rr=63*pulse,ds=24+5*Math.sin(G.t*9+i*1.7);
+      ctx.globalAlpha=0.82*alpha;
+      ctx.drawImage(ATK.dragonRainbowOrbs[
+        (i+Math.floor(G.t*3))%7],
+        p.x+Math.cos(a)*rr-ds/2,p.y+Math.sin(a)*rr-ds/2,ds,ds);
+    }
+    for(let i=0;i<5;i++){
+      const a=i/5*TAU-G.t*3.1+0.6,rr=52*pulse;
+      ctx.save();
+      ctx.translate(p.x+Math.cos(a)*rr,p.y+Math.sin(a)*rr);
+      ctx.rotate(a+Math.PI/2+0.35*Math.sin(G.t*7+i*2.1));
+      ctx.globalAlpha=0.72*alpha;
+      const ln=54+16*Math.sin(G.t*11+i*1.3);
+      ctx.drawImage(ATK.slashRainbowStreaks[
+        (i*2+Math.floor(G.t*4))%7],-ln/2,-ln*0.18,ln,ln*0.36);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   /* 進行方向の山形と、後ろに残る小さい山形 */
   const spr=(w.evo?ATK.chargeChevronEvo:ATK.chargeChevron)
     [Math.floor(G.t*16)%2];
