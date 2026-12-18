@@ -2773,7 +2773,7 @@ const ATK={};
      少し広がる台形。全体に細身でシャープに描く。
      星型のキラキラは付けない。輝きは描画側の発光ブラーと粒子で出す。
      フレーム差は金の明るさの明滅だけ */
-  const ankh=fr=>atkCanvas(30,40,P=>{
+  const ankh=(fr,evo)=>atkCanvas(30,40,P=>{
     const cx=14.5;
     /* 輪の外側: 上は丸く、下へ向かって涙型に尖る */
     const loopHw=y=>{
@@ -2801,21 +2801,61 @@ const ATK={};
       }
       return false;
     };
-    /* 金の陰影: 左寄りに照り、右端と下端が暗い。フレームで明滅 */
-    const RAMP=["#6e4a08","#9a6d14","#c9973f","#e8c15a","#f7df9c","#fff6d8"];
+    /* 豪華な金の陰影: 左寄りの強い照りに斜めの鏡面ハイライト帯を
+       重ね、縁のリムライトを強くする。細く鋭い形はそのまま。
+       進化はさらに明るく、装飾も増える。フレームで明滅 */
+    const RAMP=evo
+      ?["#7a520a","#b07f18","#e0aa34","#f5c542","#ffe9a3","#ffffff"]
+      :["#6e4a08","#9a6d14","#d9a83f","#f0cd6a","#fbeec0","#ffffff"];
     for(let y=0;y<40;y++)for(let x=0;x<30;x++){
       if(!inShape(x,y))continue;
       const dx=x-cx;
-      let lt=0.66-Math.abs(dx+2.2)*0.035-(y-1)*0.004;
-      if(!inShape(x,y-1))lt+=0.15; /* 上の縁の光 */
-      if(!inShape(x+1,y))lt-=0.13; /* 右の縁の影 */
-      if(!inShape(x-1,y))lt+=0.07; /* 左の縁の光 */
+      let lt=0.72-Math.abs(dx+2.2)*0.032-(y-1)*0.003;
+      /* 斜めに走る鏡面の帯(左上から右下へ光が流れる) */
+      const band=Math.exp(-Math.pow((x+y*0.55-(fr?16:12))/4.2,2));
+      lt+=band*(evo?0.34:0.27);
+      if(!inShape(x,y-1))lt+=0.22; /* 上の縁の強い光 */
+      if(!inShape(x+1,y))lt-=0.10; /* 右の縁の影 */
+      if(!inShape(x-1,y))lt+=0.13; /* 左の縁の光 */
       if(fr)lt+=0.07;
       const v=clamp(Math.round(lt*(RAMP.length-1)),0,RAMP.length-1);
       P.set(x,y,RAMP[v]);
     }
+    /* 装飾の彫り込み: 輪の内縁に沿う明るい線 */
+    for(let y=0;y<40;y++)for(let x=0;x<30;x++){
+      if(!inShape(x,y))continue;
+      const dx=Math.abs(x-cx);
+      if(y>=2&&y<=17&&dx>holeHw(y)&&dx<=holeHw(y)+1.1)
+        P.set(x,y,evo?"#ffffff":"#fff6d8");
+    }
+    /* 横棒の両端と柄の鋲(金の粒)。進化は粒が大きく明るい */
+    const stud=(sx,sy)=>{
+      P.set(sx,sy,evo?"#ffffff":"#fff6d8");
+      P.set(sx-1,sy,"#f5c542");P.set(sx+1,sy,"#c9973f");
+      P.set(sx,sy-1,"#ffe9a3");P.set(sx,sy+1,"#9a6d14");
+      if(evo){P.set(sx-1,sy-1,"#ffe9a3");P.set(sx+1,sy+1,"#7a520a")}
+    };
+    stud(5.5,20.5);stud(23.5,20.5);
+    if(evo){stud(9.5,21.5);stud(19.5,21.5)}
+    stud(cx,29);stud(cx,35);
+    /* 柄の山形の彫刻 */
+    for(const gy of[25.5,32]){
+      P.line(cx-1.6,gy+1.2,cx,gy,1,evo?"#fff6d8":"#ffe9a3");
+      P.line(cx,gy,cx+1.6,gy+1.2,1,"#9a6d14");
+    }
+    /* 中央の宝石: 紫の菱形(進化は大きく明るく、周りに金の台座) */
+    const gr=evo?3.1:2.3;
+    if(evo)P.poly([[cx,20.5-gr-1.1],[cx+gr+1.1,20.5],
+      [cx,20.5+gr+1.1],[cx-gr-1.1,20.5]],"#ffe9a3");
+    P.poly([[cx,20.5-gr],[cx+gr,20.5],[cx,20.5+gr],[cx-gr,20.5]],
+      evo?"#9b5de5":"#8a4dff");
+    P.poly([[cx,20.5-gr],[cx+gr*0.55,20.5],[cx,20.5],
+      [cx-gr*0.55,20.5]],evo?"#d9b8ff":"#c9a8ff");
+    P.set(cx-0.7,20.5-gr*0.45,"#ffffff");
+    if(fr)P.set(cx+0.8,20.5+gr*0.3,"#e9dcff");
   },"#4a3208");
-  ATK.ankh=[ankh(0),ankh(1)];
+  ATK.ankh=[ankh(0,false),ankh(1,false)];
+  ATK.ankhEvo=[ankh(0,true),ankh(1,true)]; /* 進化はさらに豪華 */
 
   /* ===== 大剣: 太い斬撃の帯(銀/金)24フレーム =====
      根本(左)は自機につながる一点へ収束して尖り、先へ行くほど太くなる。
@@ -3143,9 +3183,13 @@ const ATK={};
   dragonImg.src=DRAGON_IMG;
   /* アンク: 金色の2層に、宝石の紫を外側へ薄く重ねる。
      小さいスプライトなので3倍の解像度で作る */
-  ATK.ankhGlowViolet=ATK.ankh.map(spr=>makeGlow(spr,"#8a4dff",2,ANKH_GLOW_PAD,3));
-  ATK.ankhGlowOuter=ATK.ankh.map(spr=>makeGlow(spr,"#e09a12",2,ANKH_GLOW_PAD,3));
-  ATK.ankhGlowInner=ATK.ankh.map(spr=>makeGlow(spr,"#fff2b8",1,ANKH_GLOW_PAD,3));
+  ATK.ankhGlowViolet=ATK.ankh.map(spr=>makeGlow(spr,"#8a4dff",2.4,ANKH_GLOW_PAD,3));
+  ATK.ankhGlowOuter=ATK.ankh.map(spr=>makeGlow(spr,"#e09a12",2.4,ANKH_GLOW_PAD,3));
+  ATK.ankhGlowInner=ATK.ankh.map(spr=>makeGlow(spr,"#fff2b8",1.2,ANKH_GLOW_PAD,3));
+  /* 進化アンクは発光もさらに強く(紫を太く) */
+  ATK.ankhEvoGlowViolet=ATK.ankhEvo.map(spr=>makeGlow(spr,"#8a4dff",3.2,ANKH_GLOW_PAD,3));
+  ATK.ankhEvoGlowOuter=ATK.ankhEvo.map(spr=>makeGlow(spr,"#e09a12",2.8,ANKH_GLOW_PAD,3));
+  ATK.ankhEvoGlowInner=ATK.ankhEvo.map(spr=>makeGlow(spr,"#fff2b8",1.4,ANKH_GLOW_PAD,3));
   /* 進化大剣: 龍と同じ金色3層(外側の深い金色を2回・中間・内側の
      明るい金色)の発光ブラーを1枚に重ねて用意する。通常の大剣には
      付けない。帯は表示時に太さぶん大きく引き伸ばされるので、
@@ -4985,6 +5029,54 @@ function areaDamage(x,y,radius,dmg,knock){
   if(G.boss&&!G.boss.dead&&dist2(x,y,G.boss.x,G.boss.y)<Math.pow(radius+CFG.boss.size*.36,2))
     damageBoss(dmg);
 }
+
+/* 斬撃の判定: 描かれているスウッシュ形の弧そのものに沿わせる。
+   絵は敵の位置を中心に、放射状の角度-90度で回して描かれ、弧は
+   スプライト座標で s=0(右端で低く沈む)から s=1(左端で跳ね上がる)へ
+   slashPathY と同じ式で深くカーブする(横反転済み)。その軌跡を
+   64区間に分け、各区間から敵の中心までの距離が、帯の半分の厚み
+   (最大約9.2、両端で細く尖る。slashThickと同じ分布)+敵の半径
+   以内なら当たる。円形判定ではないので、弧の内側の空白や絵の外に
+   いる敵には当たらず、弧にかかった敵だけが当たる。通常・進化とも
+   同じ形で、進化は表示サイズ(r)ぶんだけ大きくなる */
+function slashDamage(x,y,ang,r,dmg){
+  const wdt=Math.max(16,Math.round(r*5/4)*4),sc=wdt/200;
+  const th=(ang||0)-Math.PI/2,cosT=Math.cos(th),sinT=Math.sin(th);
+  const arcY=s=>128+34*Math.sin(Math.PI*Math.pow(clamp(s,0,1),0.8))
+    -112*Math.pow(clamp(s,0,1),3);
+  const thick=s=>Math.pow(Math.max(0,
+    Math.sin(Math.PI*Math.pow(clamp(s,0,1),1.6))),0.75);
+  const N=64,pts=[];
+  for(let i=0;i<=N;i++){
+    const s=i/N,lx=(85-172*s)*sc,ly=(arcY(s)-98)*sc;
+    pts.push({x:x+lx*cosT-ly*sinT,y:y+lx*sinT+ly*cosT,
+      half:(2.5+9.2*thick(s))*sc});
+  }
+  const reach=125*sc; /* 弧の最も遠い点までの距離(スプライト座標で約120) */
+  const hit=(ex,ey,er)=>{
+    if(dist2(x,y,ex,ey)>Math.pow(reach+er,2))return null;
+    let best=null,bd=Infinity;
+    for(let i=0;i<N;i++){
+      const a=pts[i],b=pts[i+1];
+      const vx=b.x-a.x,vy=b.y-a.y,len2=vx*vx+vy*vy||1;
+      const u=clamp(((ex-a.x)*vx+(ey-a.y)*vy)/len2,0,1);
+      const px=a.x+vx*u,py=a.y+vy*u;
+      const d=Math.hypot(ex-px,ey-py)-((a.half+b.half)/2+er);
+      if(d<bd){bd=d;best={x:px,y:py}}
+    }
+    return bd<=0?best:null;
+  };
+  for(const e of[...G.enemies]){
+    if(e.dead)continue;
+    const hp=hit(e.x,e.y,e.size*.34);
+    if(hp){
+      const a=Math.atan2(e.y-hp.y,e.x-hp.x);
+      damageEnemy(e,dmg,Math.cos(a)*200,Math.sin(a)*200);
+    }
+  }
+  if(G.boss&&!G.boss.dead&&hit(G.boss.x,G.boss.y,CFG.boss.size*.36))
+    damageBoss(dmg);
+}
 function explodeDarkFire(b){
   G.booms.push({x:b.x,y:b.y,maxR:b.area*1.15,t:0,dur:0.62,kind:"dark",
     flip:Math.random()<0.5,popIdx:0});
@@ -5167,8 +5259,13 @@ function updateWeapons(dt){
     if(def.behavior==="ankh"){
       if(w.activeT>0){
         w.activeT-=dt;
-        w.angle+=dt*(def.speed||2.8)*(w.evo?1.25:1);
-        const R=s.area,orbR=(w.evo?25:20)*s.areaMul;
+        /* 周回速度は従来の1.5倍(通常2.8→4.2rad/秒、進化はさらに1.25倍)。
+           爆発の威力・範囲・持続・発光・粒子は従来通り */
+        w.angle+=dt*(def.speed||2.8)*1.5*(w.evo?1.25:1);
+        /* 本体を小さく: 判定半径 通常20→14・進化25→18。表示サイズも
+           o.rに比例する(sz=o.r*2.7)ので見た目と判定が一緒に小さくなる。
+           周回半径(R=s.area)は変えない */
+        const R=s.area,orbR=(w.evo?18:14)*s.areaMul;
         w.orbs=[];
         for(let i=0;i<s.count;i++){
           const a=w.angle+i/s.count*TAU;
@@ -5246,12 +5343,15 @@ function updateWeapons(dt){
              位置は敵のまま)。
              (進化後の金色も同じ形・同じ速さ・同じ向きの決め方。威力・
              連続回数・クールタイムは従来通り) */
+          const sang=Math.atan2(t.y-p.y,t.x-p.x);
           G.slashes.push({x:t.x,y:t.y,
-            ang:Math.atan2(t.y-p.y,t.x-p.x),
+            ang:sang,
             t:0,dur:0.32,r:s.area,evo:w.evo,
             partAcc:0,partLeft:w.evo?30:0}); /* 進化時のみ弧に沿う金色粒子(1回30個まで) */
           particles(t.x,t.y,6,w.evo?"#ffe9a3":"#d7dee8",170,4);
-          areaDamage(t.x,t.y,s.area,s.dmg,200);
+          /* 判定は絵の弧に沿わせる(slashDamage)。敵中心の円形判定では
+             弧の内側の空白にいる敵に当たり、弧にかかった敵に当たらない */
+          slashDamage(t.x,t.y,sang,s.area,s.dmg);
           w.chainLeft--;w.chainT=w.evo?0.10:0.13;
           if(w.chainLeft<=0)w.cdT=s.cd;
         }
@@ -6182,27 +6282,51 @@ function render(){
     const charge=w.activeT>0?clamp(1-w.activeT/0.9,0,1):0;
     for(const o of w.orbs){
       const fi=Math.floor(G.t*8+o.x*0.01)%2<1?0:1;
-      const spr=ATK.ankh[fi];
+      const spr=w.evo?ATK.ankhEvo[fi]:ATK.ankh[fi];
       const sz=o.r*2.7,sh=sz*spr.height/spr.width;
       const pulse=0.92+0.08*Math.sin(G.t*7+o.x*0.05)
         +charge*0.14*Math.sin(G.t*34+o.y*0.1);
+      /* 進化アンクだけ: 周回の後ろへ紫の光の尾を引く。軌道に沿って
+         少しずつ後ろの位置へ、細く薄くなる滑らかな発光を重ねる
+         (通常アンクには付けない) */
+      if(w.evo){
+        const oa=Math.atan2(o.y-p.y,o.x-p.x),orbR2=Math.hypot(o.x-p.x,o.y-p.y);
+        ctx.save();
+        ctx.globalCompositeOperation="lighter";
+        ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+        const tailN=16,tailSpan=0.95+charge*0.25;
+        for(let k=tailN;k>=1;k--){
+          const u=k/tailN,a2=oa-tailSpan*u;
+          const tx=p.x+Math.cos(a2)*orbR2,ty=p.y+Math.sin(a2)*orbR2;
+          const ts=sz*(2.1-1.35*u)*(1+charge*0.25)*pulse;
+          ctx.globalAlpha=0.34*Math.pow(1-u,1.4)*pulse;
+          ctx.drawImage(ATK.haloViolet,tx-ts/2,ty-ts/2,ts,ts);
+          ctx.globalAlpha=0.20*Math.pow(1-u,1.8)*pulse;
+          ctx.drawImage(ATK.haloGold,tx-ts*0.3,ty-ts*0.3,ts*0.6,ts*0.6);
+        }
+        ctx.restore();
+      }
       ctx.save();ctx.translate(o.x,o.y);
       ctx.rotate(Math.round(Math.sin(G.t*5+o.y*0.02)*3)/3*0.14);
-      /* なめらかな後光(紫→金)とシルエットの発光ブラーを加算で重ねる */
+      /* なめらかな後光(紫→金)とシルエットの発光ブラーを加算で重ねる。
+         豪華化のため後光と発光を強め、進化はさらに強くする */
       ctx.globalCompositeOperation="lighter";
       ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
-      const halo=sz*(3.3+charge*1.5)*pulse;
-      ctx.globalAlpha=(0.5+charge*0.3)*pulse;
+      const halo=sz*((w.evo?4.1:3.7)+charge*1.5)*pulse;
+      ctx.globalAlpha=((w.evo?0.62:0.55)+charge*0.3)*pulse;
       ctx.drawImage(ATK.haloViolet,-halo/2,-halo/2,halo,halo);
-      ctx.globalAlpha=(0.72+charge*0.28)*pulse;
+      ctx.globalAlpha=(0.80+charge*0.28)*pulse;
       ctx.drawImage(ATK.haloGold,-halo*0.36,-halo*0.36,halo*0.72,halo*0.72);
       const gw=sz*(spr.width+ANKH_GLOW_PAD*2)/spr.width;
       const gh=sh*(spr.height+ANKH_GLOW_PAD*2)/spr.height;
-      ctx.globalAlpha=Math.min(1,(0.85+charge*0.3)*pulse);
-      ctx.drawImage(ATK.ankhGlowViolet[fi],-gw/2,-gh/2,gw,gh);
-      ctx.drawImage(ATK.ankhGlowOuter[fi],-gw/2,-gh/2,gw,gh);
-      ctx.globalAlpha=Math.min(1,(0.9+charge*0.25)*pulse);
-      ctx.drawImage(ATK.ankhGlowInner[fi],-gw/2,-gh/2,gw,gh);
+      const glowV=w.evo?ATK.ankhEvoGlowViolet:ATK.ankhGlowViolet;
+      const glowO=w.evo?ATK.ankhEvoGlowOuter:ATK.ankhGlowOuter;
+      const glowI=w.evo?ATK.ankhEvoGlowInner:ATK.ankhGlowInner;
+      ctx.globalAlpha=Math.min(1,(0.95+charge*0.3)*pulse);
+      ctx.drawImage(glowV[fi],-gw/2,-gh/2,gw,gh);
+      ctx.drawImage(glowO[fi],-gw/2,-gh/2,gw,gh);
+      ctx.globalAlpha=Math.min(1,(0.95+charge*0.25)*pulse);
+      ctx.drawImage(glowI[fi],-gw/2,-gh/2,gw,gh);
       ctx.globalCompositeOperation="source-over";
       ctx.imageSmoothingEnabled=false;
       ctx.globalAlpha=1;
