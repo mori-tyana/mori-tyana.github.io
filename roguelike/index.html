@@ -3027,7 +3027,7 @@ const ATK={};
   ATK.ankh=[ankh(0,false),ankh(1,false)];
   ATK.ankhEvo=[ankh(0,true),ankh(1,true)]; /* 進化はさらに豪華 */
 
-  /* 大剣のドット絵(剣・残像・軌跡のディザ)で使う固定ハッシュ。
+  /* 大剣のドット絵(残像・軌跡のディザ)で使う固定ハッシュ。
      旧・太い帯のスプライト生成は回転斬りへの変更で削除した */
   const bandHash=(x,y)=>{
     let h=Math.imul(x|0,374761393)^Math.imul(y|0,668265263)
@@ -3036,17 +3036,17 @@ const ATK={};
     return ((h^(h>>>16))>>>0)/4294967296;
   };
 
-  /* ===== 自機周辺で振りかぶる大剣本体と振りモーション(銀/金)24フレーム =====
-     剣そのものも、振りかぶって振り抜く動きもドット絵で構成する。
+  /* ===== 自機周辺を回る大剣の軌跡・残像(銀/金)24フレーム =====
+     剣本体の絵は出さず、刃の軌跡と残像のエフェクトだけを
+     ドット絵で構成する(判定・回転は従来どおり)。
      1枚絵を滑らかに回すのではなく、フレームごとに形が変わる:
      構えでは刃が少ししなって震え、光の筋が刃先へ走る。振りでは
      刃が後ろへ大きくしなって細く伸び、残像の刃(3枚まで)と
      扇形の軌跡が後ろに広がる。振り切りでは刃が前へ反って戻り、
      縁からディザで崩れて消える。角度もフレームごとに段階で進む。
      軌跡と残像は滑らかな弧や半透明ではなく、2ピクセルのドットの
-     ディザ(密度と色の段階)で濃淡を表す。ドットは帯と同じく
-     細かく、刃・樋(中心の溝)・鍔・柄・柄頭まで描き込む。
-     柄の中心が回転の軸で、刃先(軸から268)が回転の判定半径に
+     ディザ(密度と色の段階)で濃淡を表す。
+     軸が回転の中心で、軌跡の外縁(軸から268)が回転の判定半径に
      届く。フレームの時刻uは構え0-0.40/振り0.40-0.78/振り切り
      0.78-1で、形(しなり・残像・軌跡・崩れ)の段階を表す。
      自機を一周する回転の角度そのものは描画側で回し、振りの
@@ -3149,8 +3149,8 @@ const ATK={};
   }
   const swingHalfTable=new Float32Array(274);
   for(let gx=0;gx<274;gx++)swingHalfTable[gx]=swingHalf(gx,0);
-  /* 形を焼く: 色番号の格子を返す。軌跡→残像→柄頭/柄/鍔→刃の順に
-     重ね、刃が一番上に来る */
+  /* 形を焼く: 色番号の格子を返す。軌跡→残像の順に重ねる。
+     剣本体(刃・鍔・柄)は描かない */
   const swingShape=fr=>{
     const p=swingParams(fr),flex=p.flex,speed=p.speed;
     const shape=new Int16Array(SWING_W*SWING_H),filled=[];
@@ -3203,62 +3203,8 @@ const ATK={};
           const gy=-lx*gs+ly*gc;
           const inBlade=gx>=30&&gx<=266
             &&Math.abs(gy)<swingHalfTable[Math.min(273,Math.max(0,gx|0))]*0.94;
-          const inGuard=gx>=17&&gx<=32&&Math.abs(gy)<28;
-          if((inBlade||inGuard)&&swingHashG[row+x]<gd)
+          if(inBlade&&swingHashG[row+x]<gd)
             col=SWI.ghost;
-        }
-        if(lx<40&&Math.abs(ly)<36){
-          /* 柄頭: 金の円に宝石 */
-          const dpm=Math.sqrt((lx+25)*(lx+25)+ly*ly);
-          if(dpm<10.3)col=SWI.outline;
-          if(dpm<9)col=SWI.guardC;
-          if(dpm<6)col=SWI.guardHi;
-          if(dpm<3.2)col=SWI.gem;
-          if(Math.abs(lx+27)<1.2&&Math.abs(ly+3)<1.2)col=SWI.white;
-          /* 柄: 斜め巻きの縞 */
-          if(lx>=-18.5&&lx<=19&&Math.abs(ly)<7.4-Math.abs(lx)*0.02){
-            col=SWI.outline;
-            if(lx>=-17.5&&lx<=18&&Math.abs(ly)<6.2-Math.abs(lx)*0.02)
-              col=Math.floor((lx+ly)/6)%2?SWI.grip1:SWI.grip2;
-          }
-          /* 鍔: しなりに合わせてわずかに傾く縦の棒、両端に金の粒、
-             中央に宝石 */
-          const gx2=(lx-24.5)*tiltC+ly*tiltS;
-          const gy2=-(lx-24.5)*tiltS+ly*tiltC;
-          const gw=Math.abs(gy2)<26?6.8
-            :Math.max(2.2,6.8-(Math.abs(gy2)-26)*0.9);
-          if(Math.abs(gy2)<32.5&&Math.abs(gx2)<gw+1.3)col=SWI.outline;
-          if(Math.abs(gy2)<31&&Math.abs(gx2)<gw)
-            col=SWI.guard[Math.round(clamp(
-              Math.abs(gx2)/7+Math.abs(gy2)/31*0.35,0,1)*12)];
-          if(gx2*gx2+(gy2-27)*(gy2-27)<17.6
-            ||gx2*gx2+(gy2+27)*(gy2+27)<17.6)
-            col=SWI.guardHi;
-          if(Math.abs(gx2)/6+Math.abs(gy2)/7.5<1)col=SWI.gem;
-          if(Math.abs(gx2+2)<1.2&&Math.abs(gy2+2.5)<1.2)col=SWI.white;
-        }
-        /* 刃本体: 中心線がしなりで曲がる。上面は明るく下面は暗く、
-           樋と白い刃の光、光の筋が走る。振り切りの後半は
-           縁からディザで崩れる */
-        if(lx>=28&&lx<=272){
-          const half=colHalf[x];
-          if(half>0.4){
-            const dy=ly+colDy[x],d=Math.abs(dy)/half;
-            if(d<=1+1.7/Math.max(half,1)){
-              if(d>1)col=SWI.outline;
-              else if(p.dissolve>0
-                &&swingHashD[row+x]<p.dissolve*(0.25+0.75*d)){
-                /* 崩れて消えるドット(下の軌跡は残す) */
-              }else if(Math.abs(dy)<1.7&&colT[x]<0.86)col=SWI.fuller;
-              else if(d>0.84)col=SWI.white;
-              else{
-                const q=Math.round(clamp(d,0,1)*12);
-                const s=Math.round(clamp(colT[x]*0.22+colSheen[x]
-                  +(swingHashN[row+x]-0.5)*0.10,0,1)*12);
-                col=(dy<0?SWI.upper:SWI.lower)[q][s];
-              }
-            }
-          }
         }
         if(col){shape[row+x]=col;filled.push(row+x)}
       }
@@ -5718,16 +5664,16 @@ function greatswordSwingHit(bd,t0,t1){
     bd.swingBossHit=true;damageBoss(bd.dmg);
   }
 }
-/* 大剣の描画: 回転開始の瞬間に現れて一周→振り切り(溜め中は描かない)。
-   剣・残像・軌跡は全部ドット絵の
+/* 大剣の描画: 回転開始の瞬間に軌跡・残像が現れて一周→振り切り
+   (溜め中は描かない)。剣本体の絵はなく、残像・軌跡は全部ドット絵の
    24フレーム(ATK.bladeFrames/bladeEvoFrames)で、形は振りの速さに
    応じて選び、回転の角度は段階(1/44回転刻み)で進める。
    刃先が判定半径(swingR)に届く大きさで、ドットを補間せずに
    そのまま出す。進化時は金の剣の下に滑らかな発光ブラーを敷く
    (龍・アンクと同じ普通のエフェクトとしての発光) */
 function drawGreatswordSwing(bd){
-  /* 溜め中は剣を出さない(溜め粒子だけ)。回転が始まる瞬間に
-     剣が現れる。進化時の発光もここで描くので一緒に消える */
+  /* 溜め中は何も出さない(溜め粒子だけ)。回転が始まる瞬間に
+     軌跡・残像が現れる。進化時の発光は軌跡側に残る */
   if(bd.t<bd.charge)return;
   const cur=greatswordSwingAt(bd,bd.t);
   if(!cur||cur.alpha<=0)return;
