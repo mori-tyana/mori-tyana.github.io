@@ -5580,10 +5580,10 @@ function updateWeapons(dt){
       sfx("shoot");
       /* 常に1発だけ。対象は一番近くの敵(tgt。範囲740*areaMul内で
          nearestTargetが選んだ敵。ボス含む)へ素早く次々と出す。
-         発射の速さ・威力・進化の爆発は従来通り。通常は細い炎に合わせて判定半径を10→7に小さくした */
+         発射の速さ・威力・進化の爆発は従来通り。通常は細い炎に合わせて判定半径を10→7に、進化のドクロも小さくして判定半径を13→9にした(表示とオーラも連動して縮む) */
       const a=Math.atan2(tgt.y-(p.y-14),tgt.x-p.x)+rand(-0.03,0.03);
       G.pbullets.push({kind:"darkfire",x:p.x,y:p.y-14,vx:Math.cos(a)*s.speed,vy:Math.sin(a)*s.speed,
-        dmg:s.dmg,pierce:0,r:(w.evo?13:7)*s.areaMul,area:s.area,life:2.0,travel:0,
+        dmg:s.dmg,pierce:0,r:(w.evo?9:7)*s.areaMul,area:s.area,life:2.0,travel:0,
         maxTravel:760*s.areaMul,evo:w.evo,t:rand(0,TAU),hitSet:new Set()});
     }else if(def.behavior==="fist"&&!w.evo){
       /* バースト開始: 0.1秒間隔で5回連続。最初の1回はすぐ出て、
@@ -6610,7 +6610,7 @@ function render(){
       /* 回転16方向(約1.07秒で1周)と口の開閉・目の光4位相を別々に進める */
       spr=ATK.skull[(Math.floor((b.t||0)*15)%ATK.skullRot)*4
         +Math.floor((b.t||0)*9)%4];
-      wdt=b.r*3.6; /* 黒いドクロ(オーラは描画側で別に重ねる) */
+      wdt=b.r*3.6; /* 黒いドクロ(判定半径9に合わせて小さく。オーラは描画側で別に重ね、wdt連動で一緒に縮む) */
     }else if(b.kind==="darkfire"){
       spr=ATK.flame[Math.floor((b.t||0)*16)%4];
       wdt=b.r*5.0; /* 細くて小さい赤黒い炎(判定半径7に合わせた細さ) */
@@ -6654,10 +6654,13 @@ function render(){
       }
       ctx.globalCompositeOperation="source-over";
       ctx.imageSmoothingEnabled=false;ctx.globalAlpha=1;
-      /* ドクロ本体は進行方向によらず正立させ、わずかに上下へ揺れる */
-      if(Math.cos(ang)<0)ctx.scale(1,-1);
-      ctx.rotate(-ang);
-      ctx.drawImage(spr,-wdt/2,-hgt/2+Math.sin(tt*7)*1.6,wdt,hgt);
+      /* ドクロ本体は顎(絵の下側)が進行方向を向くように回す。
+         絵の縦軸(頭頂→顎)が進行方向と一致するので、回転アニメーション
+         (正面→横顔→後頭部)は顎を前にしたままその軸まわりに回る。
+         わずかな揺れは進行方向と直交する向きに入れる */
+      if(Math.cos(ang)<0)ctx.scale(1,-1); /* 左向きの反転を戻し、回る向きを保つ */
+      ctx.rotate(-Math.PI/2); /* 絵の下側(顎)を進行方向(+x)へ向ける */
+      ctx.drawImage(spr,-wdt/2+Math.sin(tt*7)*1.2,-hgt/2,wdt,hgt);
     }else if(b.kind==="dragon"){
       /* 神々しい発光: 体全体を包む大きな後光を加算で敷き、その上に
          読み込み時に焼いた位相フレーム(本体+発光+光の帯+頭の後光を
