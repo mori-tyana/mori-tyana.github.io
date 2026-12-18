@@ -6584,15 +6584,26 @@ function render(){
   for(const w of G.weapons){
     if(weaponById(w.id).behavior!=="ankh"||!w.orbs)continue;
     const charge=w.activeT>0?clamp(1-w.activeT/0.9,0,1):0;
+    let oi=0;
     for(const o of w.orbs){
-      const fi=Math.floor(G.t*8+o.x*0.01)%2<1?0:1;
+      const i=oi++;
+      /* ゆったり大きく揺れる: 傾きは約4.2秒周期で±0.42rad(約24度)、
+         上下は少しずれた周期で本体幅の約1/4ぶん漂う。個ごとに位相を
+         ずらしてばらばらに揺らす。見た目だけの揺れで、判定の中心
+         (o.x,o.y)・周回速度・威力は変えない。発光・後光・進化の尾も
+         同じ揺れに追従する */
+      const sway=G.t*1.5+i*2.1;
+      const tilt=Math.sin(sway)*0.42;
+      const fi=Math.floor(G.t*4+i)%2<1?0:1;
       const spr=w.evo?ATK.ankhEvo[fi]:ATK.ankh[fi];
       const sz=o.r*2.7,sh=sz*spr.height/spr.width;
-      const pulse=0.92+0.08*Math.sin(G.t*7+o.x*0.05)
+      const bobY=Math.sin(sway*0.85+1.2)*sz*0.24;
+      const swayX=Math.cos(sway)*sz*0.07;
+      const pulse=0.92+0.08*Math.sin(G.t*2.4+i*2.1)
         +charge*0.14*Math.sin(G.t*34+o.y*0.1);
       /* 進化アンクだけ: 周回の後ろへ紫の光の尾を引く。軌道に沿って
          少しずつ後ろの位置へ、細く薄くなる滑らかな発光を重ねる
-         (通常アンクには付けない) */
+         (通常アンクには付けない)。尾も本体の揺れに追従して波打つ */
       if(w.evo){
         const oa=Math.atan2(o.y-p.y,o.x-p.x),orbR2=Math.hypot(o.x-p.x,o.y-p.y);
         ctx.save();
@@ -6601,7 +6612,8 @@ function render(){
         const tailN=16,tailSpan=0.95+charge*0.25;
         for(let k=tailN;k>=1;k--){
           const u=k/tailN,a2=oa-tailSpan*u;
-          const tx=p.x+Math.cos(a2)*orbR2,ty=p.y+Math.sin(a2)*orbR2;
+          const tx=p.x+Math.cos(a2)*orbR2+swayX*(1-u*0.75),
+                ty=p.y+Math.sin(a2)*orbR2+bobY*(1-u*0.75);
           const ts=sz*(2.1-1.35*u)*(1+charge*0.25)*pulse;
           ctx.globalAlpha=0.34*Math.pow(1-u,1.4)*pulse;
           ctx.drawImage(ATK.haloViolet,tx-ts/2,ty-ts/2,ts,ts);
@@ -6610,8 +6622,8 @@ function render(){
         }
         ctx.restore();
       }
-      ctx.save();ctx.translate(o.x,o.y);
-      ctx.rotate(Math.round(Math.sin(G.t*5+o.y*0.02)*3)/3*0.14);
+      ctx.save();ctx.translate(o.x+swayX,o.y+bobY);
+      ctx.rotate(tilt);
       /* なめらかな後光(紫→金)と、本体の形にぼんやり追従する
          発光ブラーを加算で重ねる。進化は少し広くする */
       ctx.globalCompositeOperation="lighter";
