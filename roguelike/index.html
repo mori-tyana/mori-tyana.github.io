@@ -196,8 +196,8 @@ input,select,textarea{font-family:inherit}
 .weaponTestBtns .miniBtn{min-height:44px}
 @media(max-width:560px){.weaponTestBtns{flex:1 1 100%}.weaponTestBtns .miniBtn{flex:1}}
 .dbgNote{color:var(--dim);font-size:13px;line-height:1.7;margin:0 0 12px}
-.dbgDps{margin:10px 0 0;padding:8px 10px;background:#17142e;border:1px solid var(--gold2);border-radius:8px;color:var(--dim);font-size:13px;line-height:1.7}
-.dbgDps b{color:var(--gold);font-size:15px}
+.dbgDpm{margin:10px 0 0;padding:8px 10px;background:#17142e;border:1px solid var(--gold2);border-radius:8px;color:var(--dim);font-size:13px;line-height:1.7}
+.dbgDpm b{color:var(--gold);font-size:15px}
 .rowBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 #cfgModal{position:fixed;inset:0;z-index:120;background:rgba(5,4,18,.78);display:none;place-items:center;padding:16px}
 #cfgModal.on{display:grid}
@@ -6054,7 +6054,7 @@ function renderDebug(){
       '対応は '+CFG.weapons.map(w=>esc(w.name)+'←'+esc((passiveById(w.evoPassive)||{}).name||"")).join("、")+'。'+
       '「進化ダメージ」は進化後の基礎ダメージで、通常の「ダメージ」とは別に武器ごとに設定できます（レベル補正と攻撃力％は従来通り掛かります。拳の進化・龍は6区間合計ぶん、大剣は1回転あたり・アンクの爆発などは従来の割合で計算されます）。'+
       '「範囲」は斬撃=斬撃の半径、黒魔術=進化時の爆発半径、拳=射程、アンク=周回半径、大剣=回る半径(剣の大きさ)です。'+
-      '各武器カードの「DPS」は単体の敵に全部当たった場合の理論値です（通常Lv1／Lv5と進化Lv5。レベル補正・連続回数・発射間隔・クールタイム・爆発や多段ヒットの割合を含み、パッシブ・スキル補正は含みません。アンクは周回に触れ続けた場合の値です。大剣が敵弾を消すのは進化後だけです）。設定を変えるとその場で変わります。</p>';
+      '各武器カードの「DPM」は1分間に単体の敵に全部当たった場合の理論値です（通常Lv1／Lv5と進化Lv5。レベル補正・連続回数・発射間隔・クールタイム・爆発や多段ヒットの割合を含み、パッシブ・スキル補正は含みません。アンクは周回に触れ続けた場合の値です。大剣が敵弾を消すのは進化後だけです）。設定を変えるとその場で変わります。</p>';
     CFG.weapons.forEach((w,i)=>{
       const p="weapons."+i;
       h+='<div class="dbgCard"><h3><img class="wicon" alt="" title="通常" src="'+esc(iconSrc(w.iconKey))+'">'+(iconSrc(w.iconKey+"_evo")?'<img class="wicon" alt="" title="進化" src="'+esc(iconSrc(w.iconKey+"_evo"))+'">':"")+esc(w.name)+'</h3><div class="dbgGrid">'+
@@ -6066,7 +6066,7 @@ function renderDebug(){
         F("貫通数",p+".pierce","num")+F("範囲(半径/射程/幅)",p+".area","num")+
         F("進化名",p+".evoName","text")+
         F("進化に必要なパッシブ",p+".evoPassive","select",CFG.passives.map(x=>[x.id,x.name]))+
-        '</div><p class="dbgDps" id="weaponDps'+i+'">'+weaponDpsHtml(w)+'</p>'+
+        '</div><p class="dbgDpm" id="weaponDpm'+i+'">'+weaponDpmHtml(w)+'</p>'+
         '<div class="rowBtns"><button class="miniBtn danger" data-act="delWeapon" data-i="'+i+'">削除</button></div></div>';
     });
     h+='<button class="miniBtn add" data-act="addWeapon">＋ 武器を追加</button><div style="height:14px"></div>';
@@ -6153,7 +6153,7 @@ $("debugBody").addEventListener("input",e=>{
     return;
   }
   if(t.dataset&&t.dataset.path&&/^weapons\.\d+\./.test(t.dataset.path)){
-    refreshWeaponDpsInput(t);return; /* 武器設定の入力中もDPS表示をその場で更新 */
+    refreshWeaponDpmInput(t);return; /* 武器設定の入力中もDPM表示をその場で更新 */
   }
   if(!t.dataset||!t.dataset.path||!t.dataset.path.startsWith("skills."))return;
   let v=t.value;
@@ -6171,8 +6171,8 @@ $("debugBody").addEventListener("change",e=>{
     if(sm){v=sm[2]==="max"?Math.max(1,Math.round(v)):Math.max(0,Math.round(v));t.value=v;}
     setPath(CFG,path,v);saveCfg();
     const wm=path.match(/^weapons\.(\d+)\./);
-    if(wm){const el=$("weaponDps"+wm[1]);
-      if(el&&CFG.weapons[+wm[1]])el.innerHTML=weaponDpsHtml(CFG.weapons[+wm[1]]);}
+    if(wm){const el=$("weaponDpm"+wm[1]);
+      if(el&&CFG.weapons[+wm[1]])el.innerHTML=weaponDpmHtml(CFG.weapons[+wm[1]]);}
     if(sm&&sm[2]==="max"){
       const s=CFG.skills[+sm[1]],lv=s?skillLv(s.id):0;
       if(s&&lv>s.max){ // 最大ランクを下げたら超過分を返還して取得状況を保つ
@@ -7133,11 +7133,11 @@ function wStats(w,stIn,defIn){
     pierce:(def.pierce||0)+(lv>=4?1:0)+((evo&&(bh==="slash"||bh==="fist"))?99:0),
     speed:(def.speed||0)*(bh==="dark"?(1+.06*(lv-1)):1)};
 }
-/* デバッグ表示用DPS: 単体の敵に全部当たった場合の理論値。
+/* デバッグ表示用DPM（1分あたり）: 単体の敵に全部当たった場合の理論値。
    wStatsをパッシブ・スキル補正なし(atk/cd/area=1)で計算し、
    挙動ごとの連続回数・発射間隔・クールタイム・多段/爆発の
    割合を実際の発射仕様(updateWeapons等)に合わせて割る */
-function weaponDps(def,lv,evo){
+function weaponDpm(def,lv,evo){
   const s=wStats({id:def.id,lv,evo:!!evo},{atk:1,cd:1,area:1},def);
   const bh=def.behavior;let total,cycle;
   if(bh==="slash"){ /* 連続count回(間隔 通常0.13/進化0.10秒)→クールタイム */
@@ -7157,22 +7157,22 @@ function weaponDps(def,lv,evo){
     total=s.dmg*(evo?0.38*3:1.05);
     cycle=Math.max(s.cd,(evo?0.18+0.75:0.38+(1.40/3-0.15))+0.30);
   }else{total=s.dmg*s.count;cycle=s.cd;}
-  return cycle>0?total/cycle:0;
+  return cycle>0?total/cycle*60:0; /* DPM: 1分あたり */
 }
-function fmtDps(v){return (Math.round(v*10)/10).toFixed(1)}
-function weaponDpsHtml(def){
-  return 'DPS（単体に全部当たった場合）　通常 Lv1 <b>'+fmtDps(weaponDps(def,1,false))+'</b>'
-    +' ／ Lv5 <b>'+fmtDps(weaponDps(def,5,false))+'</b>'
-    +'　進化 Lv5 <b>'+fmtDps(weaponDps(def,5,true))+'</b>';
+function fmtDpm(v){return Math.round(v).toLocaleString('ja-JP')}
+function weaponDpmHtml(def){
+  return 'DPM（1分間に単体に全部当たった場合）　通常 Lv1 <b>'+fmtDpm(weaponDpm(def,1,false))+'</b>'
+    +' ／ Lv5 <b>'+fmtDpm(weaponDpm(def,5,false))+'</b>'
+    +'　進化 Lv5 <b>'+fmtDpm(weaponDpm(def,5,true))+'</b>';
 }
-/* デバッグの武器欄で入力中の値を、保存前でもDPS表示へ反映する */
-function refreshWeaponDpsInput(t){
+/* デバッグの武器欄で入力中の値を、保存前でもDPM表示へ反映する */
+function refreshWeaponDpmInput(t){
   const m=t.dataset.path.match(/^weapons\.(\d+)\.(.+)$/);if(!m)return;
   const base=CFG.weapons[+m[1]];if(!base)return;
   let v=t.value;
   if(t.dataset.type==="num"){v=parseFloat(v);if(isNaN(v))return;}
   const def=Object.assign({},base);def[m[2]]=v;
-  const el=$("weaponDps"+m[1]);if(el)el.innerHTML=weaponDpsHtml(def);
+  const el=$("weaponDpm"+m[1]);if(el)el.innerHTML=weaponDpmHtml(def);
 }
 function nearestTarget(x,y,maxD){
   let best=null,bd=maxD*maxD;
