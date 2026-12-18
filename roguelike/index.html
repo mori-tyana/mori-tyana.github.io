@@ -3896,7 +3896,7 @@ function bulletSprite(type,color){
           tt+=( -v-0.25)*0.18;
           if(Math.abs(u)<.035)tt=0.99; /* 中心の稜 */
           set(tt,1);}
-        else if(Math.abs(u)<.09&&v<.55){
+        else if(Math.abs(u)<.09&&v>=-.28&&v<.55){ /* 軸は鏃の下から。先端を突き抜けて端で切れない */
           let tt=0.78-Math.abs(u)*2.2;
           if(Math.sin(v*42)>0.55)tt-=0.30; /* 軸の巻き糸 */
           set(tt,1);}
@@ -3974,11 +3974,17 @@ function bulletSprite(type,color){
           if(Math.hypot(u+0.30,v+0.40)<0.055)tt=0.99;
           if(v>0.42)tt-=0.14*(v-0.42); /* 先端の影 */
           set(tt);}break}
-      case "knife":{ /* ナイフ: 刃の面と稜、鍔の宝石、柄の巻き */
-        if(v<.28&&Math.abs(u)<.3*(1-(v+.95)/1.25)+.02){
+      case "knife":{ /* ナイフ: 刃の面と稜、鍔の宝石、柄の巻き。
+           刃先はスプライト上端から余白を空けて尖らせ、鍔へ向けて
+           なだらかに広がる形に描き直す(端で切れない。向き・鍔・柄・
+           当たり判定は従来通り) */
+        const bt=(v+.90)/1.18; /* 刃先0〜鍔1 */
+        const bw=v>=-.90&&v<.28?.008+.29*Math.sqrt(Math.max(0,bt))*(1-.08*bt):0;
+        if(bw&&Math.abs(u)<bw){
           let tt=u<0?0.98:0.42; /* 刃の左右の面 */
           tt+=(-v)*0.08;
           if(Math.abs(u)<.03)tt=0.99; /* 稜の光 */
+          if(Math.abs(u)>bw-0.035)tt-=0.18; /* 刃の縁の影 */
           set(tt,1);}
         else if(v>=.28&&v<.42&&Math.abs(u)<.34){
           let tt=0.34+0.20*(1-Math.abs(u)/0.34);
@@ -5237,9 +5243,9 @@ function spawnPart(x,y,vx,vy,life,color,size,grav,drag,src,opt){
   /* 大剣は点が密に集まった帯にするので、その点だけ上限を上げる
      (1個は小さな四角1つなので描画は軽い)。敵弾が消える時の粒子も、
      大剣の回転中で粒子が多い時に上限で出なくならないよう同じ扱いにする。
-     爆発の細かい粒子も数が多いぶん上限を上げるが、際限なくは増やさない */
+     爆発と龍の細かい粒子も数が多いぶん上限を上げるが、際限なくは増やさない */
   if(G.parts.length>=(src==="greatsword"||src==="ebullet"?1900
-    :src==="boom"?1300:650))return;
+    :src==="boom"?1300:src==="dragon"?1250:650))return;
   G.parts.push({x,y,vx,vy,t:opt&&opt.t0||0,life,color,size,grav:grav||0,drag:drag,src:src||"",
     grow:opt&&opt.grow||0,alpha:opt&&opt.alpha,fade:opt&&opt.fade||"",
     shape:opt&&opt.shape||"",len:opt&&opt.len||0,
@@ -5301,19 +5307,22 @@ function clearEnemyBullets(){
   for(const b of G.ebullets)spawnBulletVanish(b,budget,per);
   G.ebullets=[];
 }
-/* 龍の金色の飛散: 鱗の四角い粒子と、進行方向へ伸びる光の帯を混ぜて散らす。
-   angは龍の進行方向で、粒子は後ろ寄りに飛ぶ。powerで勢いを調整する */
+/* 龍の金色の飛散: 他の武器と同じくらい細かい金の粒(1〜4px)と、
+   進行方向へ伸びる細い光の帯を混ぜて密に散らす。
+   angは龍の進行方向で、粒子は後ろ寄りに飛ぶ。powerで勢いを調整する。
+   総数はspawnPart側の上限(全体1250個)で抑える */
 function spawnDragonBurst(x,y,ang,n,power){
   const pw=power||1;
   for(let i=0;i<n;i++){
     const a=ang+Math.PI+rand(-1.15,1.15),sp=rand(60,300)*pw;
     const streak=Math.random()<0.3;
-    spawnPart(x+rand(-6,6),y+rand(-6,6),Math.cos(a)*sp,Math.sin(a)*sp-rand(0,40),
-      streak?rand(0.22,0.4):rand(0.35,0.85),
+    spawnPart(x+rand(-10,10),y+rand(-10,10),Math.cos(a)*sp,Math.sin(a)*sp-rand(0,40),
+      streak?rand(0.2,0.38):rand(0.35,0.85),
       GOLD_PARTS[randi(0,GOLD_PARTS.length-1)],
-      streak?3:(Math.random()<0.25?8:Math.random()<0.5?6:4),
+      streak?rand(1.2,2.2):1.3+2.5*Math.pow(Math.random(),1.7),
       streak?0:90,0.08,"dragon",
-      streak?{shape:"streak",len:rand(20,42)*pw,alpha:0.85}:null);
+      streak?{shape:"streak",len:rand(16,38)*pw,alpha:rand(0.55,0.9),fine:true}
+        :{fine:true,alpha:rand(0.65,1)});
   }
 }
 /* 爆発の粒子: 速い火の粉、重力で落ちる破片、膨らんで上る煙、地面の土煙を
@@ -6427,9 +6436,9 @@ function updatePBullets(dt){
       if(b.kind==="darkfire"&&b.evo)explodeDarkFire(b);
       if(b.kind==="dragon"){ /* 尾まで抜け切ったら金色の鱗と光の帯になって散る */
         const sp=Math.hypot(b.vx,b.vy)||1,ba=Math.atan2(b.vy,b.vx);
-        spawnDragonBurst(b.x-b.vx/sp*b.len*0.93,b.y-b.vy/sp*b.len*0.93,ba,28,1);
-        spawnDragonBurst(b.x-b.vx/sp*b.len*0.45,b.y-b.vy/sp*b.len*0.45,ba,18,0.8);
-        spawnDragonBurst(b.x,b.y,ba,12,0.7);
+        spawnDragonBurst(b.x-b.vx/sp*b.len*0.93,b.y-b.vy/sp*b.len*0.93,ba,100,1);
+        spawnDragonBurst(b.x-b.vx/sp*b.len*0.45,b.y-b.vy/sp*b.len*0.45,ba,70,0.8);
+        spawnDragonBurst(b.x,b.y,ba,45,0.7);
       }
       b.life=0;continue;
     }
@@ -6437,7 +6446,7 @@ function updatePBullets(dt){
        出ていた金色の鱗の弾けと輪を頭の位置で出す */
     if(b.kind==="dragon"&&!b.burstDone&&b.travel>=(b.enterDist||0)){
       b.burstDone=true;
-      spawnDragonBurst(b.x,b.y,Math.atan2(b.vy,b.vx),32,1.1);
+      spawnDragonBurst(b.x,b.y,Math.atan2(b.vy,b.vx),120,1.1);
       G.rings.push({x:b.x,y:b.y,r:16,maxR:150,t:0,color:"#f7dc8f"});
       G.rings.push({x:b.x,y:b.y,r:8,maxR:96,t:-0.08,color:"#fff3c4"});
     }
@@ -6453,41 +6462,53 @@ function updatePBullets(dt){
       }
     }
     if(b.kind==="dragon"){
-      /* 太い長い体から金色の鱗・火花・光の帯が華やかにこぼれて尾を引く。
-         鱗は四角いドット粒子、火花は速く小さい粒子、光の帯は進行方向へ
-         伸びるなめらかな筋。量は粒子上限に触れない程度に抑える */
-      b.partAcc=(b.partAcc||0)+dt*100; /* 粒子は毎秒100個(見た目を保てる範囲で削減) */
+      /* 太い長い体から、他の武器と同じくらい細かい金の粒(1〜4px)が
+         体に沿って密にこぼれて尾を引く。鱗の粒・速い火花・細い光の帯を
+         混ぜ、頭から尾までまんべんなく散らす。毎秒1700個出すが、
+         全体の粒子が1150個を超えたら止めて重くならないようにする
+         (spawnPart側にも全体1250個の上限がある) */
+      b.partAcc=(b.partAcc||0)+dt*1700;
       const spd1=Math.hypot(b.vx,b.vy)||1,ux=b.vx/spd1,uy=b.vy/spd1;
       const flip=ux<0?-1:1,phase=(b.t||0)*DRAGON_WAVE_SPEED,sc1=b.len/448;
       const vs=viewSize(); /* 画面外の体の粒子は出さず、粒子上限を無駄に使わない */
       while(b.partAcc>=1){b.partAcc-=1;
-        const s=Math.random()<0.3?rand(0.72,1):Math.random(); /* 尾寄り多め */
+        if(G.parts.length>=1150){b.partAcc=0;break}
+        /* 頭から尾までまんべんなく、尾寄りだけ少し多めに散らす */
+        const s=Math.random()<0.18?rand(0.78,1)
+          :Math.pow(Math.random(),0.92);
         /* スプライトのうねりに合わせた体の中心位置(頭から尾へ伝わる波)。
            太くなった体の幅いっぱいに散らす */
         const off=dragonWaveOff(s,phase)*sc1;
         const back=b.len*(0.055+0.875*s);
         const bodyR=(3.0+7.8*Math.pow(1-s,0.72))*sc1/DRAGON_LEN_MUL; /* 太さ方向は従来通り */
-        const lat=rand(-1,1)*bodyR;
+        /* 体の中心寄りに濃く、輪郭の外まで散るよう横位置を広げる
+           (中心だけだと金色の体に埋もれて見えないため) */
+        const lat=(Math.random()<0.65
+          ?(Math.random()+Math.random()-1):rand(-1,1))*bodyR*2.3;
         const px=b.x-ux*back-uy*flip*(off+lat);
         const py=b.y-uy*back+ux*flip*(off+lat);
         if(vs.w>0&&(Math.abs(px-G.cam.x)>vs.w/2+70
           ||Math.abs(py-G.cam.y)>vs.h/2+70))continue;
         const roll=Math.random();
-        if(roll<0.22){ /* 光の帯: 後ろへ速く流れる筋 */
+        if(roll<0.22){ /* 光の帯: 後ろへ速く流れる細い筋 */
           const sp=rand(180,340);
           spawnPart(px,py,-ux*sp-uy*flip*rand(-30,30),-uy*sp+ux*flip*rand(-30,30),
-            rand(0.2,0.38),Math.random()<0.5?"#fff3c4":"#f7dc8f",3,0,0.25,"dragon",
-            {shape:"streak",len:rand(24,52),alpha:0.8});
-        }else if(roll<0.45){ /* 火花: 小さく速く弾ける */
+            rand(0.18,0.34),Math.random()<0.5?"#fff3c4":"#f7dc8f",
+            rand(1.1,2.1),0,0.25,"dragon",
+            {shape:"streak",len:rand(18,44),alpha:rand(0.55,0.9),fine:true});
+        }else if(roll<0.45){ /* 火花: 細かく速く弾ける */
           const sp=rand(110,280),a2=Math.atan2(-uy,-ux)+rand(-0.9,0.9);
           spawnPart(px,py,Math.cos(a2)*sp,Math.sin(a2)*sp-rand(0,50),
-            rand(0.16,0.34),Math.random()<0.5?"#ffffff":"#ffe9a3",3,300,0.12,"dragon");
-        }else{ /* 鱗: 大きめの金色の四角がゆっくり落ちながら散る */
+            rand(0.14,0.32),Math.random()<0.5?"#ffffff":"#ffe9a3",
+            0.9+1.5*Math.pow(Math.random(),1.5),300,0.12,"dragon",
+            {fine:true,alpha:rand(0.7,1)});
+        }else{ /* 鱗: 細かい金色の粒がゆっくり落ちながら散る */
           spawnPart(px,py,
             -ux*rand(20,95)-uy*flip*rand(-46,46),
             -uy*rand(20,95)+ux*flip*rand(-46,46)+rand(-10,34),
-            rand(0.4,0.95),GOLD_PARTS[randi(0,GOLD_PARTS.length-1)],
-            Math.random()<0.22?8:Math.random()<0.55?6:4,80,0.06,"dragon");
+            rand(0.35,0.85),GOLD_PARTS[randi(0,GOLD_PARTS.length-1)],
+            1.3+2.3*Math.pow(Math.random(),1.7),80,0.06,"dragon",
+            {fine:true,alpha:rand(0.65,1)});
         }
       }
     }
@@ -6546,7 +6567,7 @@ function updatePBullets(dt){
           b.segHits.set(e,mask|(1<<seg));
           const a=Math.atan2(b.vy,b.vx),kb=160/DRAGON_SEGMENTS;
           damageEnemy(e,b.dmg,Math.cos(a)*kb,Math.sin(a)*kb);sfx("hit");
-          spawnDragonBurst(e.x,e.y,a,7,0.75); /* 区間ごとに当たるので1回ぶんは控えめに */
+          spawnDragonBurst(e.x,e.y,a,16,0.75); /* 区間ごとに当たるので1回ぶんは控えめに(上限は全体数で抑える) */
           continue;
         }
         if(b.hitSet.has(e))continue;
@@ -6571,7 +6592,7 @@ function updatePBullets(dt){
           if(!(mask&(1<<seg))){
             b.segHits.set(G.boss,mask|(1<<seg));
             damageBoss(b.dmg);sfx("hit");
-            spawnDragonBurst(G.boss.x,G.boss.y,Math.atan2(b.vy,b.vx),8,0.8);
+            spawnDragonBurst(G.boss.x,G.boss.y,Math.atan2(b.vy,b.vx),20,0.8);
           }
         }else if(!b.hitSet.has(G.boss)){
           if(b.kind==="darkfire"&&b.evo){explodeDarkFire(b);b.life=0}
