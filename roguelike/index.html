@@ -2368,7 +2368,6 @@ const DRAGON_SPRITE_W=488,DRAGON_BODY_W=448; /* 体長lenに対する表示幅�
 const DRAGON_SEGMENTS=6;
 const ANKH_GLOW_PAD=18; /* 発光ブラーの広がりぶん(アンクスプライトのピクセル単位) */
 const BAND_GLOW_PAD=10; /* 進化大剣の発光ブラーの広がりぶん(帯スプライトのピクセル単位) */
-const FIST_GLOW_PAD=16; /* 拳(通常)の発光ブラーの広がりぶん(拳スプライトのピクセル単位) */
 /* 頭部(顔・たてがみ・角)は歪ませない。ただし止めたままには
    せず、形を一切変えずに首の付け根のうねりに合わせて上下に動き、
    わずかに傾く。焼き込み時は頭部だけをマスクで切り取り、
@@ -3329,24 +3328,6 @@ const ATK={};
     ATK.dragonImg=dragonImg;
   };
   dragonImg.src=DRAGON_IMG;
-  /* 拳(通常): 薄いオレンジの拳の周りに、オレンジ〜金の滑らかな
-     発光ブラーを強めに付ける。外側の濃いオレンジを2回・中間の
-     オレンジ金・内側の明るい金を1枚に重ねて用意し、描画側で
-     本体の下に加算で敷く。進化の龍・火の粉・判定は変えない。
-     小さいスプライトなので3倍の解像度で作る */
-  ATK.fistGlow=ATK.fist.map(spr=>{
-    const outer=makeGlow(spr,"#f2761a",3.4,FIST_GLOW_PAD,3);
-    const mid=makeGlow(spr,"#ffa63d",2.0,FIST_GLOW_PAD,3);
-    const inner=makeGlow(spr,"#ffe9a3",1.1,FIST_GLOW_PAD,3);
-    const glow=document.createElement("canvas");
-    glow.width=outer.width;glow.height=outer.height;
-    const gx=glow.getContext("2d");
-    gx.globalCompositeOperation="lighter";
-    gx.globalAlpha=0.95;gx.drawImage(outer,0,0);gx.drawImage(outer,0,0);
-    gx.globalAlpha=0.85;gx.drawImage(mid,0,0);
-    gx.globalAlpha=0.90;gx.drawImage(inner,0,0);
-    return glow;
-  });
   /* アンク: 金色の2層に、宝石の紫を外側へ薄く重ねる。
      小さいスプライトなので3倍の解像度で作る */
   ATK.ankhGlowViolet=ATK.ankh.map(spr=>makeGlow(spr,"#8a4dff",2.4,ANKH_GLOW_PAD,3));
@@ -3393,6 +3374,11 @@ const ATK={};
   };
   ATK.haloGold=radialGlow([[0,"#fff3c4",0.9],[0.28,"#ffd76a",0.58],
     [0.58,"#e8a91c",0.30],[1,"#e09a12",0]]);
+  /* 拳(通常)の発光用: 拳のシルエットには沿わせず、ぼんやりした
+     丸い光をいくつか重ねるための、オレンジ〜金の柔らかい
+     放射グラデーション(金の後光haloGoldと交互に重ねる) */
+  ATK.haloFist=radialGlow([[0,"#ffe9a3",0.85],[0.30,"#ffb03d",0.55],
+    [0.62,"#f2761a",0.28],[1,"#f2761a",0]]);
   /* 龍の体全体を包む楕円の後光2枚(外側の広い光0.62と内側の濃い光
      0.5)を、あらかじめ加算で1枚に合成しておく。毎フレーム2枚
      貼る代わりに1枚貼るだけで、明滅は貼る時の濃さで付ける。
@@ -6713,20 +6699,35 @@ function render(){
       }
       ctx.imageSmoothingEnabled=false;
     }else if(b.kind==="fist"){
-      /* 拳(通常)の発光: オレンジ〜金の後光と、拳のシルエットに
-         沿った滑らかな発光ブラーを本体の下に強めに加算で敷く。
-         本体は薄いオレンジのまま少し半透明で上に描く。
-         火の粉のパーティクルは更新側のまま */
-      const tt=b.t||0,pulse=0.92+0.08*Math.sin(tt*14);
+      /* 拳(通常)の発光: 拳のシルエット(四角い形)に沿わせず、
+         大きさの違うぼんやりした丸い光(放射状グラデーション)を
+         拳の周りにいくつか重ねて加算で敷く。各光は位相の違う
+         周期でゆっくり明滅し、大きさもわずかに膨らんだり縮んだり、
+         位置も少し漂うので、全体がぼやぼやと光って見える。
+         色はオレンジ〜金のまま。本体は薄いオレンジのまま少し
+         半透明で上に描く。火の粉のパーティクルは更新側のまま */
+      const tt=b.t||0; /* 発射時にランダムな初期値が入るので拳ごとに位相がずれる */
       ctx.globalCompositeOperation="lighter";
       ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
-      const haloW=wdt*2.2*pulse,haloH=hgt*2.8*pulse;
-      ctx.globalAlpha=0.50*pulse;
-      ctx.drawImage(ATK.haloGold,-haloW/2,-haloH/2,haloW,haloH);
-      const gw=wdt*(spr.width+FIST_GLOW_PAD*2)/spr.width;
-      const gh=hgt*(spr.height+FIST_GLOW_PAD*2)/spr.height;
-      ctx.globalAlpha=Math.min(1,0.98*pulse);
-      ctx.drawImage(ATK.fistGlow[Math.floor(tt*16)%2],-gw/2,-gh/2,gw,gh);
+      /* [中心x,中心y,直径,濃さ,明滅の速さ,位相,漂う幅]
+         (中心x・直径・漂う幅は拳の表示幅、中心yは表示高さ基準) */
+      const orbs=[
+        [-0.06, 0.00,2.05,0.40,2.6,0.0,0.05], /* 全体を包む一番大きな光 */
+        [ 0.30,-0.46,1.30,0.34,3.6,1.7,0.09], /* 前の上 */
+        [-0.44, 0.44,1.15,0.32,3.1,3.4,0.08], /* 後ろの下 */
+        [ 0.16, 0.08,0.92,0.48,4.4,5.1,0.06], /* 指の節あたりの明るい芯 */
+        [-0.30,-0.54,0.78,0.30,3.9,2.6,0.10], /* 後ろの上 */
+        [ 0.52, 0.52,0.66,0.28,5.0,4.3,0.09], /* 前の下の小さい光 */
+      ];
+      for(let i=0;i<orbs.length;i++){
+        const o=orbs[i],ph=tt*o[4]+o[5];
+        const breathe=0.78+0.22*Math.sin(ph); /* ゆっくり明滅 */
+        const d=wdt*o[2]*(0.94+0.06*Math.sin(ph*0.83+1.3));
+        const ox=wdt*o[0]+Math.sin(tt*1.9+o[5]*2.1)*wdt*o[6];
+        const oy=hgt*o[1]+Math.cos(tt*1.55+o[5]*1.7)*wdt*o[6]*0.8;
+        ctx.globalAlpha=o[3]*breathe;
+        ctx.drawImage(i%2?ATK.haloGold:ATK.haloFist,ox-d/2,oy-d/2,d,d);
+      }
       ctx.globalCompositeOperation="source-over";
       ctx.imageSmoothingEnabled=false;
       ctx.globalAlpha=0.72; /* 拳は少し半透明(従来通り) */
