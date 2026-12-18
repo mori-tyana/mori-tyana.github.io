@@ -6171,12 +6171,13 @@ function updateWeapons(dt){
       const vs2=viewSize();
       const len=Math.hypot(vs2.w,vs2.h)+80,wid=s.area;
       const root=Math.min(len*0.5,Math.max(100,wid*1.6));
-      /* 余韻(持続)は形が変わる24フレームのアニメーション(芯→開く→
-         崩れて散る)が最後の消え際まで読み取れるよう、通常0.80秒・
-         進化0.54秒と少し長めにする。フレーム・伸び・薄れ・発光は
-         すべて余韻の進行率kで決まるので、持続に合わせてゆっくりに
-         なる。溜め・クールタイム・威力・太さ・判定は従来通り */
-      const charge=w.evo?0.18:0.38,linger=w.evo?0.54:0.80;
+      /* 余韻(持続)は通常1.40秒・進化0.95秒と長めに残し、消え際を
+         ゆっくりにする。描画側で進行率を後半ほどゆっくりに割り当てる
+         ので、芯が伸びて開く速さは従来とほぼ同じで、崩れて薄れる
+         後半だけが長く伸びる。判定は帯が出た瞬間と自機周辺の振り
+         (溜め直後まで)だけで、余韻が伸びても判定は残らない。
+         溜め・クールタイム・威力・太さは従来通り */
+      const charge=w.evo?0.18:0.38,linger=w.evo?0.95:1.40;
       sfx("charge",charge+0.06);
       const bd={x:p.x,y:p.y-10,ang:baseA,len,w:wid,root,dmg:s.dmg,
         charge,t:0,dur:charge+linger,
@@ -7296,14 +7297,18 @@ function render(){
     if(bd.t<bd.charge)continue; /* 溜め中は帯を表示しない */
     const frames=bd.evo?ATK.bandEvo:ATK.band;
     const k=clamp((bd.t-bd.charge)/Math.max(0.01,bd.dur-bd.charge),0,1);
-    const fr=Math.min(frames.length-1,Math.floor(k*frames.length));
+    /* 進行率の割り当て: 前半(芯が伸びて開く)は従来の速さに近く、
+       後半(崩れて薄れる)ほどゆっくりにして、消え際を長く引く */
+    const u=1-Math.pow(1-k,1.6);
+    const fr=Math.min(frames.length-1,Math.floor(u*frames.length));
     const spr=frames[fr];
     /* 細い芯が一気に伸びて全長になる(判定は出現の瞬間に済んでいる) */
-    const ext=k>=0.14?1:0.30+0.70*(1-Math.pow(1-k/0.14,3));
+    const ext=u>=0.14?1:0.30+0.70*(1-Math.pow(1-u/0.14,3));
     const drawLen=bd.len*ext;
-    /* 後半は縁の崩れ(フレーム側)に合わせて濃さも滑らかに落とす */
-    const fade=clamp((k-0.60)/0.40,0,1);
-    const alpha=1-0.88*(fade*fade*(3-2*fade));
+    /* 後半は縁の崩れ(フレーム側)に合わせて濃さも滑らかに落とし、
+       最後はほぼ透明になってから消えるので、途中でぱっと消えない */
+    const fade=clamp((u-0.55)/0.45,0,1);
+    const alpha=1-0.97*(fade*fade*(3-2*fade));
     const wdt=Math.max(8,Math.round(bd.w/4)*4);
     /* 根本は自機につながる一点へ収束する形を一度だけ描き、画面の端まで
        届く長さでも絵が伸びないよう胴体部分を繰り返して、最後に尖った
@@ -7338,8 +7343,8 @@ function render(){
       ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
       /* 発光の強弱: 芯が伸びて開く時に最も強く、崩れて散る
          につれて弱まる。形は2フレームに1枚焼いた発光が追随する */
-      const gs=clamp((k-0.25)/0.75,0,1);
-      const genv=k<0.25?0.45+0.55*(k/0.25):1-0.90*(gs*gs*(3-2*gs));
+      const gs=clamp((u-0.25)/0.75,0,1);
+      const genv=u<0.25?0.45+0.55*(u/0.25):1-0.97*(gs*gs*(3-2*gs));
       drawBand(ATK.bandEvoGlow[fr-(fr&1)],BAND_GLOW_PAD,1,
         drawLen,wdt,0.95*genv);
       ctx.globalCompositeOperation="source-over";
