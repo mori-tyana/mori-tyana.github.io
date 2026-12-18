@@ -2368,6 +2368,7 @@ const DRAGON_SPRITE_W=488,DRAGON_BODY_W=448; /* 体長lenに対する表示幅�
 const DRAGON_SEGMENTS=6;
 const ANKH_GLOW_PAD=18; /* 発光ブラーの広がりぶん(アンクスプライトのピクセル単位) */
 const BAND_GLOW_PAD=10; /* 進化大剣の発光ブラーの広がりぶん(帯スプライトのピクセル単位) */
+const FIST_GLOW_PAD=16; /* 拳(通常)の発光ブラーの広がりぶん(拳スプライトのピクセル単位) */
 /* 頭部(顔・たてがみ・角)は歪ませない。ただし止めたままには
    せず、形を一切変えずに首の付け根のうねりに合わせて上下に動き、
    わずかに傾く。焼き込み時は頭部だけをマスクで切り取り、
@@ -3328,6 +3329,24 @@ const ATK={};
     ATK.dragonImg=dragonImg;
   };
   dragonImg.src=DRAGON_IMG;
+  /* 拳(通常): 薄いオレンジの拳の周りに、オレンジ〜金の滑らかな
+     発光ブラーを強めに付ける。外側の濃いオレンジを2回・中間の
+     オレンジ金・内側の明るい金を1枚に重ねて用意し、描画側で
+     本体の下に加算で敷く。進化の龍・火の粉・判定は変えない。
+     小さいスプライトなので3倍の解像度で作る */
+  ATK.fistGlow=ATK.fist.map(spr=>{
+    const outer=makeGlow(spr,"#f2761a",3.4,FIST_GLOW_PAD,3);
+    const mid=makeGlow(spr,"#ffa63d",2.0,FIST_GLOW_PAD,3);
+    const inner=makeGlow(spr,"#ffe9a3",1.1,FIST_GLOW_PAD,3);
+    const glow=document.createElement("canvas");
+    glow.width=outer.width;glow.height=outer.height;
+    const gx=glow.getContext("2d");
+    gx.globalCompositeOperation="lighter";
+    gx.globalAlpha=0.95;gx.drawImage(outer,0,0);gx.drawImage(outer,0,0);
+    gx.globalAlpha=0.85;gx.drawImage(mid,0,0);
+    gx.globalAlpha=0.90;gx.drawImage(inner,0,0);
+    return glow;
+  });
   /* アンク: 金色の2層に、宝石の紫を外側へ薄く重ねる。
      小さいスプライトなので3倍の解像度で作る */
   ATK.ankhGlowViolet=ATK.ankh.map(spr=>makeGlow(spr,"#8a4dff",2.4,ANKH_GLOW_PAD,3));
@@ -6693,6 +6712,25 @@ function render(){
           headR,headR);
       }
       ctx.imageSmoothingEnabled=false;
+    }else if(b.kind==="fist"){
+      /* 拳(通常)の発光: オレンジ〜金の後光と、拳のシルエットに
+         沿った滑らかな発光ブラーを本体の下に強めに加算で敷く。
+         本体は薄いオレンジのまま少し半透明で上に描く。
+         火の粉のパーティクルは更新側のまま */
+      const tt=b.t||0,pulse=0.92+0.08*Math.sin(tt*14);
+      ctx.globalCompositeOperation="lighter";
+      ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+      const haloW=wdt*2.2*pulse,haloH=hgt*2.8*pulse;
+      ctx.globalAlpha=0.50*pulse;
+      ctx.drawImage(ATK.haloGold,-haloW/2,-haloH/2,haloW,haloH);
+      const gw=wdt*(spr.width+FIST_GLOW_PAD*2)/spr.width;
+      const gh=hgt*(spr.height+FIST_GLOW_PAD*2)/spr.height;
+      ctx.globalAlpha=Math.min(1,0.98*pulse);
+      ctx.drawImage(ATK.fistGlow[Math.floor(tt*16)%2],-gw/2,-gh/2,gw,gh);
+      ctx.globalCompositeOperation="source-over";
+      ctx.imageSmoothingEnabled=false;
+      ctx.globalAlpha=0.72; /* 拳は少し半透明(従来通り) */
+      ctx.drawImage(spr,-wdt/2,-hgt/2,wdt,hgt);
     }
     else ctx.drawImage(spr,-wdt/2,-hgt/2,wdt,hgt);
     ctx.restore();
