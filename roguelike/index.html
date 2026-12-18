@@ -3738,49 +3738,64 @@ const ATK={};
     /* 進化アンクの姿までの距離。爆発の中で薄く浮かび上がる
        進化アンク(冠・彫金アーチ・翼羽・紫宝石つき)を、通常の
        アンク紋章ではなく進化後の姿そのもので描くための場。
-       金の本体と紫の部分(宝石・翼羽・象嵌)の距離を分けて
-       emD[0]/emD[1]へ書き、距離で滑らかに弱めるので縁が
-       四角い帯や輪郭にならない。座標は交点を原点寄りに置いた
-       正規化座標で、輪の中心(0,-0.34)、横棒y=0.12 */
-    const emD=[0,0];
-    const segD=(px,py,ax,ay,bx,by)=>{
+       金の本体・紫の翼羽・紫の宝石の距離を分けて
+       emD[0]/emD[1]/emD[2]へ書き、距離で滑らかに弱めるので縁が
+       四角い帯や輪郭にならない。装飾は絞ってすっきりさせ、
+       涙型の輪・反り上がる横棒・尖る縦棒の骨格で見せる。
+       座標は交点を原点寄りに置いた正規化座標で、輪の中心(0,-0.36) */
+    const emD=[0,0,0];
+    /* 先細りの線分までの距離。棘・羽・横棒の先を鋭く絞るため、
+       半径を始点raから終点rbへ線形に変える */
+    const segT=(px,py,ax,ay,bx,by,ra,rb)=>{
       const dx=bx-ax,dy=by-ay;
       const t=clamp(((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy||1),0,1);
-      return Math.hypot(px-(ax+dx*t),py-(ay+dy*t));
+      return Math.hypot(px-(ax+dx*t),py-(ay+dy*t))-(ra+(rb-ra)*t);
     };
-    const SPIKES=[[-0.30,0.20],[-0.15,0.27],[0,0.32],[0.15,0.27],[0.30,0.20]];
-    const GEMS=[[0,0.12,0.115],[0.40,0.12,0.06],[-0.40,0.12,0.06],
-      [0,-0.665,0.055],[0,0.42,0.065],[0,0.62,0.05]];
+    /* 冠の棘は3本だけ。中央が高く、左右はアーチに沿って少し外へ傾く */
+    const SPIKES=[[-0.185,-0.755,-0.235,-0.905],[0,-0.835,0,-1.06],
+      [0.185,-0.755,0.235,-0.905]];
+    /* 翼羽は左右3枚ずつ。根元は本体の後ろに隠し、中ほどで幅を
+       持たせて先を鋭く絞った葉型の羽を、扇状に重ねて流す */
+    const FEATHERS=[
+      [[0.04,0.15],[0.28,0.08],[0.52,0.10],[0.72,0.17]],
+      [[0.04,0.24],[0.26,0.22],[0.48,0.27],[0.66,0.38]],
+      [[0.04,0.33],[0.24,0.35],[0.42,0.44],[0.56,0.57]]];
+    const FEATHER_R=[0.025,0.052,0.042,0.004];
+    /* 宝石は5つだけ: 中央の大粒、横棒の両端、輪の頂、縦棒 */
+    const GEMS=[[0,0.105,0.088],[0.44,0.055,0.037],[-0.44,0.055,0.037],
+      [0,-0.715,0.042],[0,0.56,0.047]];
     const ankhField=(sx,sy)=>{
-      const ax=Math.abs(sx);
-      /* 金の本体: 輪・彫金アーチ・冠の棘・横棒・縦棒・雫飾り */
-      let g=Math.abs(Math.sqrt((sx/0.30)*(sx/0.30)
-        +((sy+0.34)/0.38)*((sy+0.34)/0.38))-1)*0.34-0.065;
-      if(sy<0.02)g=Math.min(g,Math.abs(Math.sqrt((sx/0.405)*(sx/0.405)
-        +((sy+0.34)/0.485)*((sy+0.34)/0.485))-1)*0.44-0.034);
-      if(sy<-0.55)for(const sp of SPIKES)
-        g=Math.min(g,segD(sx,sy,sp[0],-0.66,sp[0],-0.66-sp[1])-0.040);
-      g=Math.min(g,segD(sx,sy,-0.47,0.12,0.47,0.12)-0.080);
-      g=Math.min(g,segD(sx,sy,0,0.10,0,0.76)-0.090);
-      g=Math.min(g,(Math.sqrt((sx/0.085)*(sx/0.085)
-        +((sy-0.84)/0.11)*((sy-0.84)/0.11))-1)*0.10);
-      /* 紫の部分: 翼羽3枚ずつ・宝石・横棒と縦棒の象嵌 */
-      let v=9;
-      if(ax>0.14&&sy>-0.05&&sy<0.85)
-      for(const dir of[-1,1])for(let i=0;i<3;i++){
-        const y0=0.10+i*0.17;
-        v=Math.min(v,segD(sx,sy,dir*0.20,y0,dir*0.45,y0-0.04+i*0.02)-0.034);
-        v=Math.min(v,segD(sx,sy,dir*0.45,y0-0.04+i*0.02,
-          dir*0.68,y0+0.20)-0.024);
+      /* 金の本体: 下へ尖る涙型の輪(進化アンク本体と同じシルエット)。
+         下半分で横を絞って尖らせ、交点へ細く収める */
+      const qy=(sy+0.36)/0.37;
+      const pinch=1+0.85*Math.pow(Math.max(0,qy),2);
+      const qx=sx/0.255*pinch;
+      let g=Math.abs(Math.hypot(qx,qy)-1)*0.30-0.046;
+      /* 細いアーチ1本だけを輪の外に添え、下端は細く消えるように絞る */
+      let arch=Math.abs(Math.hypot(sx/0.365,(sy+0.36)/0.475)-1)*0.42-0.015
+        +clamp((sy+0.30)/0.32,0,1)*0.017;
+      g=Math.min(g,Math.max(arch,sy-0.02));
+      for(const sp of SPIKES)
+        g=Math.min(g,segT(sx,sy,sp[0],sp[1],sp[2],sp[3],0.030,0.004));
+      /* 横棒: 中央が太く、端へ向かって細くなりながら少し反り上がる */
+      for(const dir of[-1,1]){
+        g=Math.min(g,segT(sx,sy,0,0.115,dir*0.24,0.095,0.058,0.048));
+        g=Math.min(g,segT(sx,sy,dir*0.24,0.095,dir*0.44,0.055,0.048,0.030));
       }
+      /* 縦棒: 下へわずかに広がり、先は雫型に尖らせて締める */
+      g=Math.min(g,segT(sx,sy,0,0.10,0,0.74,0.052,0.060));
+      g=Math.min(g,segT(sx,sy,0,0.74,0,0.93,0.060,0.006));
+      /* 紫の翼羽(本体の後ろに回すので距離を分ける) */
+      let w=9;
+      for(const dir of[-1,1])for(const f of FEATHERS)
+        for(let i=0;i<3;i++)
+          w=Math.min(w,segT(sx,sy,dir*f[i][0],f[i][1],
+            dir*f[i+1][0],f[i+1][1],FEATHER_R[i],FEATHER_R[i+1]));
+      /* 紫の宝石 */
+      let v=9;
       for(const gm of GEMS)
         v=Math.min(v,Math.abs(sx-gm[0])+Math.abs(sy-gm[1])-gm[2]);
-      if(sy<-0.55)for(const sp of SPIKES)
-        v=Math.min(v,Math.abs(sx-sp[0])+Math.abs(sy+0.67+sp[1])-0.034);
-      v=Math.min(v,Math.max(Math.abs(sy-0.12)-0.024,
-        Math.max(0.17-ax,ax-0.45)));
-      v=Math.min(v,Math.max(ax-0.02,Math.max(0.26-sy,sy-0.72)));
-      emD[0]=g;emD[1]=v;
+      emD[0]=g;emD[1]=w;emD[2]=v;
     };
     const diskCa=Math.cos(-0.14),diskSa=Math.sin(-0.14); /* 円盤の傾き */
     for(let fr=0;fr<FR;fr++){
@@ -3872,6 +3887,20 @@ const ATK={};
             if(!isUlt&&heat<0.58&&n2>0.50)
               mixC(VIO,0.52*clamp((0.58-heat)/0.58,0,1)
                 *clamp((n2-0.50)/0.28,0,1));
+            /* 中央にも紫の爆発を置く: 中心から広がる紫の殻と、
+               乱流で斑になる紫の炎を火球の芯側へ入れる。白熱した
+               芯ほど紫は弱く、冷めるにつれて中央の紫が浮かぶ。
+               紋章はこの後で重なるので、金の姿は紫の上で際立つ */
+            if(!isUlt){
+              const innerR=0.10+0.34*Math.min(1,u*1.6);
+              const iq=(r-innerR)/0.10;
+              const innerShell=1/(1+iq*iq);
+              const patch=clamp((n2-0.44)/0.30,0,1)
+                *clamp(1-r/0.62,0,1);
+              const pv=clamp(innerShell*0.95*(0.40+0.60*n2)
+                +patch*0.75,0,1)*clamp(1-heat*0.35,0.45,1);
+              if(pv>0.03)mixC(mixT(VIO,DEEPV,0.30-0.20*n),0.85*pv);
+            }
             if(Math.abs(n-0.5)<0.04&&d>0.3)mixC(PALE,0.5);
             const soot=clamp((u-0.3)/0.35,0,1);
             if(soot>0&&h>1-0.10*soot&&d<0.55)mixC(SMOKE[0],0.65);
@@ -3908,18 +3937,24 @@ const ATK={};
             ankhField(ex,ey);
             const turb=0.62+0.38*clamp((n-0.22)/0.56,0,1);
             const base=emKeep*turb*(fireHeat>=0?1:0.6);
-            /* 金の本体: 縁の外へ薄い後光をにじませ、内側ほど
-               薄金へ寄せて浮かび上がらせる */
-            let s=clamp(1-emD[0]/0.10,0,1);s=s*s*(3-2*s);
-            if(s>0)mixC(mixT(GOLD,VIO,0.40),0.14*s*base);
-            s=clamp(1-emD[0]/0.035,0,1);s=s*s*(3-2*s);
-            if(s>0){mixC(mixT(GOLD,VIO,0.30),0.48*s*base);
-              mixC(PALE,0.10*s*base)}
-            /* 紫の宝石・翼羽・象嵌: 紫を混ぜ、芯だけ淡く光らせる */
-            s=clamp(1-emD[1]/0.045,0,1);s=s*s*(3-2*s);
-            if(s>0)mixC(VIO,0.44*s*base);
+            /* 翼羽を先に混ぜ、根元は金の本体の下に隠す */
+            let s=clamp(1-emD[1]/0.045,0,1);s=s*s*(3-2*s);
+            if(s>0)mixC(VIO,0.55*s*base);
             s=clamp(1-emD[1]/0.012,0,1);
-            if(s>0)mixC(mixT(VIO,PALE,0.55),0.35*s*base);
+            if(s>0)mixC(mixT(VIO,PALE,0.45),0.28*s*base);
+            /* 金の本体: 縁の外へ薄い後光をにじませ、内側ほど
+               薄金へ寄せて浮かび上がらせる。紫は混ぜすぎず、
+               金と紫の対比ですっきり見せる */
+            s=clamp(1-emD[0]/0.09,0,1);s=s*s*(3-2*s);
+            if(s>0)mixC(mixT(GOLD,VIO,0.22),0.12*s*base);
+            s=clamp(1-emD[0]/0.032,0,1);s=s*s*(3-2*s);
+            if(s>0){mixC(mixT(GOLD,VIO,0.14),0.58*s*base);
+              mixC(PALE,0.16*s*base)}
+            /* 紫の宝石: 本体の上に置き、芯だけ淡く光らせる */
+            s=clamp(1-emD[2]/0.04,0,1);s=s*s*(3-2*s);
+            if(s>0)mixC(VIO,0.52*s*base);
+            s=clamp(1-emD[2]/0.012,0,1);
+            if(s>0)mixC(mixT(VIO,PALE,0.55),0.38*s*base);
           }
         }
         if(isUlt){
