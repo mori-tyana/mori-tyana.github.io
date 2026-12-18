@@ -966,27 +966,27 @@ function builtinConfig(){return {
   weapons:[
     {id:"slash",name:"斬撃",icon:"斬",iconKey:"slash",behavior:"slash",
      desc:"一定距離内の敵の位置に、自機を中心に放射状の角度で、横向きを基準にして自機からその敵への方向と直交する向き（敵が真上・真下なら横向き、真横なら縦向き）に、自機と反対側へ大きく深く膨らむ弧を描き、細く尖って始まって太くなりながら大きくカーブして先端が跳ね上がる平たいスウッシュ形の銀色の斬撃が現れて斬る。レベルアップで連続攻撃の回数が増える",
-     dmg:16,cd:0.85,count:1,speed:520,pierce:2,area:34,
+     dmg:16,evoDmg:24,cd:0.85,count:1,speed:520,pierce:2,area:34,
      evoName:"金色の巨大斬撃",evoDesc:"斬撃が金色になって巨大化し、威力と範囲が大幅アップ",
      evoPassive:"sword"},
     {id:"dark",name:"黒魔術",icon:"炎",iconKey:"dark",behavior:"dark",
      desc:"炎の弾を素早く一番近くの敵へ次々と飛ばす。常に1発で、レベルアップで発射速度が上がる",
-     dmg:9,cd:0.36,count:1,speed:430,pierce:0,area:78,
+     dmg:9,evoDmg:14.4,cd:0.36,count:1,speed:430,pierce:0,area:78,
      evoName:"赤黒い黒魔術",evoDesc:"炎が赤黒くなり、着弾時に爆発して範囲ダメージ",
      evoPassive:"grimoire"},
     {id:"fist",name:"拳",icon:"拳",iconKey:"fist",behavior:"fist",
      desc:"近距離の敵の方向へ、小さく半透明な拳の衝撃を扇型にランダムに、0.1秒間隔で5回連続で出してから少し休む",
-     dmg:7,cd:0.34,count:2,speed:470,pierce:0,area:185,
+     dmg:7,evoDmg:73.5,cd:0.34,count:2,speed:470,pierce:0,area:185,
      evoName:"龍拳",evoDesc:"画面を横切るほど長く太く、大きくくねくねとうねる金色の龍が1匹、まばゆく発光しながら約1.8秒間隔で速く遠距離まで飛び、金色の鱗と火花と光の帯を散らしながら敵を貫通する。頭から尾まで6つの区間に分かれていて、通り過ぎる間に区間ごとに当たって多段ヒットする。龍が画面に入ってくると画面が短く揺れる",
      evoPassive:"gauntlet"},
     {id:"ankh",name:"アンク",icon:"十字",iconKey:"ankh",behavior:"ankh",
      desc:"周りをアンクが回って触れた敵にダメージ。終わる時に爆発する",
-     dmg:15,cd:4.2,count:2,speed:2.8,pierce:99,area:88,
+     dmg:15,evoDmg:30,cd:4.2,count:2,speed:2.8,pierce:99,area:88,
      evoName:"全画面アンク",evoDesc:"終わる時の爆発が全画面に広がる",
      evoPassive:"feather"},
     {id:"greatsword",name:"大剣",icon:"大剣",iconKey:"greatsword",behavior:"greatsword",
      desc:"短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に太く長い棒状の光が現れて自機の周りを素早く一回転する。一回転ぶんの重い一撃で、判定範囲に入った敵弾も消す。クールタイムは長く、レベルアップで光が大きくなって回る半径が広がる。進化すると三回転になる",
-     dmg:34,cd:3.2,count:1,speed:0,pierce:99,area:66,
+     dmg:34,evoDmg:61.2,cd:3.2,count:1,speed:0,pierce:99,area:66,
      evoName:"三回転の金大剣",evoDesc:"一回転から三回転に増え、溜めは短くなるがクールタイムは長くなる。大きくなって発光する金の棒状の光で三回転する。刃が通るたびに当たり、判定範囲に入った敵弾も消す",
      evoPassive:"bandage"},
   ],
@@ -1127,6 +1127,15 @@ function refundOldSkills(oldSkills){
   SAVE.coins=(+SAVE.coins||0)+refund;
   SAVE.skills={};SAVE.skillTreeVer=4;saveSave();
   return refund;
+}
+/* 進化ダメージ(evoDmg): 進化後の基礎ダメージ。通常のダメージとは別に
+   デバッグの武器編集で武器ごとに設定できる。未設定の旧設定では、
+   従来の固定倍率(挙動ごと)を通常ダメージに掛けた値を初期値にするので、
+   移行しても進化威力は変わらない。龍(拳の進化)は6区間の合計ぶん */
+const EVO_DMG_MULT={slash:1.5,dark:1.6,greatsword:1.8,fist:10.5,ankh:2.0};
+function defaultEvoDmg(w){
+  const m=EVO_DMG_MULT[w&&w.behavior]!==undefined?EVO_DMG_MULT[w.behavior]:2.0;
+  return Math.round((+w.dmg||0)*m*100)/100;
 }
 function migrateCfg(cfg){
   if(!cfg||typeof cfg!=="object")return cfg;
@@ -1582,6 +1591,15 @@ function migrateCfg(cfg){
       if(w.evoDesc==="一回転から三回転に増え、溜めとクールタイムも短くなる。大きくなって発光する金の棒状の光で三回転を連発できる。刃が通るたびに当たり、判定範囲に入った敵弾も消す")w.evoDesc="一回転から三回転に増え、溜めは短くなるがクールタイムは長くなる。大きくなって発光する金の棒状の光で三回転する。刃が通るたびに当たり、判定範囲に入った敵弾も消す";
     });
     cfg.version=42;cfg._migrated=true;
+  }
+  if((cfg.version||0)<43){
+    /* 進化ダメージを武器ごとに管理できるようにした。旧設定には
+       evoDmgが無いので、従来の固定倍率で計算した値を入れて
+       進化威力を今まで通りに保つ(デバッグで変えたダメージも反映) */
+    (cfg.weapons||[]).forEach(w=>{
+      if(!Number.isFinite(+w.evoDmg))w.evoDmg=defaultEvoDmg(w);
+    });
+    cfg.version=43;cfg._migrated=true;
   }
   return cfg;
 }
@@ -4806,13 +4824,15 @@ function renderDebug(){
   if(dbgSection==="weapons"){
     h+='<p class="dbgNote">武器はLv5まで、パッシブはLv3まで。武器Lv5＋対応パッシブ所持で進化が候補に出ます。レベルごとの伸びは自動計算です（斬撃=連続攻撃回数アップ、黒魔術=発射速度アップで常に1発、大剣=回る半径アップで常に1本、拳=小さい衝撃を0.1秒間隔で5回連続で出してから休み、進化後は画面を横切るほど長い龍1匹を約1.8秒間隔で速く飛ばし、頭から尾まで6区間で多段ヒットする）。「弾数/個数」は拳（進化前）の1回に出る数・アンクの個数と斬撃の連続回数の基礎値で、黒魔術・大剣と進化後の龍（常に1匹）では使いません。拳のクールダウンは5回連続のあとの休止の長さの基礎値で、変えると龍の発射間隔も比例して変わります。'+
       '対応は '+CFG.weapons.map(w=>esc(w.name)+'←'+esc((passiveById(w.evoPassive)||{}).name||"")).join("、")+'。'+
+      '「進化ダメージ」は進化後の基礎ダメージで、通常の「ダメージ」とは別に武器ごとに設定できます（レベル補正と攻撃力％は従来通り掛かります。拳の進化・龍は6区間合計ぶん、大剣は1回転あたり・アンクの爆発などは従来の割合で計算されます）。'+
       '「範囲」は斬撃=斬撃の半径、黒魔術=進化時の爆発半径、拳=射程、アンク=周回半径、大剣=回る半径(剣の大きさ)です。</p>';
     CFG.weapons.forEach((w,i)=>{
       const p="weapons."+i;
       h+='<div class="dbgCard"><h3><img class="wicon" alt="" src="'+esc(iconSrc(w.iconKey))+'">'+esc(w.name)+'</h3><div class="dbgGrid">'+
         F("名前",p+".name","text")+F("アイコン(1文字)",p+".icon","text")+
         F("挙動",p+".behavior","select",BEHAVIOR_OPTS)+F("説明",p+".desc","text")+
-        F("ダメージ",p+".dmg","num")+F("クールダウン(秒)",p+".cd","num")+
+        F("ダメージ",p+".dmg","num")+F("進化ダメージ",p+".evoDmg","num")+
+        F("クールダウン(秒)",p+".cd","num")+
         F("弾数/個数",p+".count","num")+F("弾速(アンクは回転速度)",p+".speed","num")+
         F("貫通数",p+".pierce","num")+F("範囲(半径/射程/幅)",p+".area","num")+
         F("進化名",p+".evoName","text")+
@@ -5099,7 +5119,7 @@ $("debugBody").addEventListener("click",e=>{
       patterns:[pat({way:12,spread:360,aim:"rotate"}),pat({type:"orb",color:"#c07dff",way:3,spread:30})]});rerender();break;
     case "dupPhase":CFG.boss.phases.splice(i+1,0,JSON.parse(JSON.stringify(CFG.boss.phases[i])));rerender();break;
     case "delPhase":if(CFG.boss.phases.length>1){CFG.boss.phases.splice(i,1);rerender()}break;
-    case "addWeapon":CFG.weapons.push({id:uid(),name:"新しい武器",icon:"武",iconKey:"slash",behavior:"slash",desc:"",dmg:12,cd:0.8,
+    case "addWeapon":CFG.weapons.push({id:uid(),name:"新しい武器",icon:"武",iconKey:"slash",behavior:"slash",desc:"",dmg:12,evoDmg:18,cd:0.8,
       count:1,speed:500,pierce:0,area:80,evoName:"進化武器",evoDesc:"",evoPassive:CFG.passives[0]?CFG.passives[0].id:""});rerender();break;
     case "delWeapon":if(CFG.weapons.length>1){CFG.weapons.splice(i,1);rerender()}break;
     case "addPassive":CFG.passives.push({id:uid(),name:"新しいパッシブ",icon:"補",iconKey:"sword",stat:"atk",per:10,desc:""});rerender();break;
@@ -5178,6 +5198,10 @@ function normalizeCfg(){
     el.place=el.place==="in"?"in":"out";
     el.enemy=el.enemy==="random"?"random":validId(el.enemy);
   });
+  (CFG.weapons||[]).forEach(w=>{
+    if(!Number.isFinite(+w.evoDmg))w.evoDmg=defaultEvoDmg(w);
+    else w.evoDmg=Math.max(0,+w.evoDmg);
+  });
   CFG.skills.forEach(s=>{
     s.x=Number.isFinite(+s.x)?Math.round(+s.x):0;
     s.y=Number.isFinite(+s.y)?Math.round(+s.y):0;
@@ -5245,7 +5269,7 @@ function spawnPart(x,y,vx,vy,life,color,size,grav,drag,src,opt){
      大剣の回転中で粒子が多い時に上限で出なくならないよう同じ扱いにする。
      爆発と龍の細かい粒子も数が多いぶん上限を上げるが、際限なくは増やさない */
   if(G.parts.length>=(src==="greatsword"||src==="ebullet"?1900
-    :src==="boom"?1300:src==="dragon"?1250:650))return;
+    :src==="boom"?1300:src==="dragon"?2000:650))return;
   G.parts.push({x,y,vx,vy,t:opt&&opt.t0||0,life,color,size,grav:grav||0,drag:drag,src:src||"",
     grow:opt&&opt.grow||0,alpha:opt&&opt.alpha,fade:opt&&opt.fade||"",
     shape:opt&&opt.shape||"",len:opt&&opt.len||0,
@@ -5307,20 +5331,30 @@ function clearEnemyBullets(){
   for(const b of G.ebullets)spawnBulletVanish(b,budget,per);
   G.ebullets=[];
 }
-/* 龍の金色の飛散: 他の武器と同じくらい細かい金の粒(1〜4px)と、
-   進行方向へ伸びる細い光の帯を混ぜて密に散らす。
-   angは龍の進行方向で、粒子は後ろ寄りに飛ぶ。powerで勢いを調整する。
-   総数はspawnPart側の上限(全体1250個)で抑える */
+/* 龍の飛散: 細かい金の粒(1〜4px)と進行方向へ伸びる細い光の帯に、
+   進化斬撃と同じ薄い七色の細い光を混ぜて密に散らす。金の粒は
+   後ろ寄りに、七色の光はランダムな角度へ飛ぶ。寿命は長めで、
+   龍が通り過ぎた後も光が残留する。angは龍の進行方向。
+   powerで勢いを調整する。総数はspawnPart側の上限(全体2000個)で抑える */
 function spawnDragonBurst(x,y,ang,n,power){
   const pw=power||1;
   for(let i=0;i<n;i++){
+    const roll=Math.random();
+    if(roll<0.12){ /* 薄い七色の細い光: ランダムな角度へ */
+      const a=rand(0,TAU),sp=rand(45,300)*pw;
+      spawnPart(x+rand(-10,10),y+rand(-10,10),Math.cos(a)*sp,Math.sin(a)*sp,
+        rand(0.7,1.25),"#ffffff",rand(4,7.5),0,rand(0.10,0.30),"dragon",
+        {shape:"rainbow",glow:randi(0,6),len:rand(34,84),
+         alpha:rand(0.55,0.9)});
+      continue;
+    }
     const a=ang+Math.PI+rand(-1.15,1.15),sp=rand(60,300)*pw;
-    const streak=Math.random()<0.3;
+    const streak=roll<0.38;
     spawnPart(x+rand(-10,10),y+rand(-10,10),Math.cos(a)*sp,Math.sin(a)*sp-rand(0,40),
-      streak?rand(0.2,0.38):rand(0.35,0.85),
+      streak?rand(0.35,0.7):rand(0.7,1.6),
       GOLD_PARTS[randi(0,GOLD_PARTS.length-1)],
       streak?rand(1.2,2.2):1.3+2.5*Math.pow(Math.random(),1.7),
-      streak?0:90,0.08,"dragon",
+      streak?0:60,0.08,"dragon",
       streak?{shape:"streak",len:rand(16,38)*pw,alpha:rand(0.55,0.9),fine:true}
         :{fine:true,alpha:rand(0.65,1)});
   }
@@ -5758,7 +5792,9 @@ function wStats(w){
   else if(bh==="greatsword")count=1;                  /* wayは増やさない */
   const evoArea={slash:2.2,dark:1.45,fist:1.2,ankh:1.25,greatsword:1.75}[bh]||1.3; /* 大剣は進化ではっきり大きく(回る半径も同じ倍率) */
   const dmgPerLv={slash:.12,dark:.10,greatsword:.18,fist:.22}[bh];
-  const evoDmg={slash:1.5,dark:1.6,greatsword:1.8,fist:10.5}[bh]; /* 龍は1匹だけなので、6区間全部当たった合計が重い一撃ぶん(1回あたりは生成時に区間数で割る) */
+  /* 進化ダメージは武器ごとの設定値(evoDmg)。龍は1匹だけなので、
+     その値は6区間全部当たった合計ぶん(1回あたりは生成時に区間数で割る) */
+  const evoBase=Number.isFinite(+def.evoDmg)?Math.max(0,+def.evoDmg):defaultEvoDmg(def);
   const areaPerLv={slash:.06,dark:.08,greatsword:.30}[bh];
   let cd;
   if(bh==="dark")cd=Math.max(.07,(def.cd||1)*Math.pow(0.80,lv-1)*st.cd); /* 重複で発射速度アップ */
@@ -5768,7 +5804,7 @@ function wStats(w){
     :Math.max(.35,((def.cd||0.34)*5*(1-.05*(lv-1))-0.8)*0.75)*st.cd; /* 拳は0.1秒間隔で5回連続のあとのクールタイム(初期値Lv1で約0.68秒、Lv5で0.42秒)。休止も短くして全体の回転を速くした */
   else cd=Math.max(.12,(def.cd||1)*(1-.06*(lv-1))*(evo?0.82:1)*st.cd);
   return{def,
-    dmg:def.dmg*(1+(dmgPerLv!==undefined?dmgPerLv:.35)*(lv-1))*(evo?(evoDmg!==undefined?evoDmg:2.0):1)*st.atk,
+    dmg:(evo?evoBase:def.dmg)*(1+(dmgPerLv!==undefined?dmgPerLv:.35)*(lv-1))*st.atk,
     count,cd,
     area:(def.area||80)*(1+(areaPerLv!==undefined?areaPerLv:.14)*(lv-1))*st.area*(evo?evoArea:1),
     areaMul:st.area,
@@ -6436,9 +6472,9 @@ function updatePBullets(dt){
       if(b.kind==="darkfire"&&b.evo)explodeDarkFire(b);
       if(b.kind==="dragon"){ /* 尾まで抜け切ったら金色の鱗と光の帯になって散る */
         const sp=Math.hypot(b.vx,b.vy)||1,ba=Math.atan2(b.vy,b.vx);
-        spawnDragonBurst(b.x-b.vx/sp*b.len*0.93,b.y-b.vy/sp*b.len*0.93,ba,100,1);
-        spawnDragonBurst(b.x-b.vx/sp*b.len*0.45,b.y-b.vy/sp*b.len*0.45,ba,70,0.8);
-        spawnDragonBurst(b.x,b.y,ba,45,0.7);
+        spawnDragonBurst(b.x-b.vx/sp*b.len*0.93,b.y-b.vy/sp*b.len*0.93,ba,150,1);
+        spawnDragonBurst(b.x-b.vx/sp*b.len*0.45,b.y-b.vy/sp*b.len*0.45,ba,105,0.8);
+        spawnDragonBurst(b.x,b.y,ba,70,0.7);
       }
       b.life=0;continue;
     }
@@ -6446,7 +6482,7 @@ function updatePBullets(dt){
        出ていた金色の鱗の弾けと輪を頭の位置で出す */
     if(b.kind==="dragon"&&!b.burstDone&&b.travel>=(b.enterDist||0)){
       b.burstDone=true;
-      spawnDragonBurst(b.x,b.y,Math.atan2(b.vy,b.vx),120,1.1);
+      spawnDragonBurst(b.x,b.y,Math.atan2(b.vy,b.vx),170,1.1);
       G.rings.push({x:b.x,y:b.y,r:16,maxR:150,t:0,color:"#f7dc8f"});
       G.rings.push({x:b.x,y:b.y,r:8,maxR:96,t:-0.08,color:"#fff3c4"});
     }
@@ -6462,17 +6498,18 @@ function updatePBullets(dt){
       }
     }
     if(b.kind==="dragon"){
-      /* 太い長い体から、他の武器と同じくらい細かい金の粒(1〜4px)が
-         体に沿って密にこぼれて尾を引く。鱗の粒・速い火花・細い光の帯を
-         混ぜ、頭から尾までまんべんなく散らす。毎秒1700個出すが、
-         全体の粒子が1150個を超えたら止めて重くならないようにする
-         (spawnPart側にも全体1250個の上限がある) */
-      b.partAcc=(b.partAcc||0)+dt*1700;
+      /* 太い長い体から、細かい金の粒(1〜4px)が体に沿って密に
+         こぼれて尾を引く。鱗の粒・速い火花・細い光の帯に、進化斬撃と
+         同じ薄い七色の細い光(ランダムな角度へ飛ぶ)を混ぜ、頭から尾まで
+         まんべんなく散らす。寿命は長めで龍が通り過ぎた後も残留する。
+         毎秒2700個出すが、全体の粒子が1850個を超えたら止めて
+         重くならないようにする(spawnPart側にも全体2000個の上限がある) */
+      b.partAcc=(b.partAcc||0)+dt*2700;
       const spd1=Math.hypot(b.vx,b.vy)||1,ux=b.vx/spd1,uy=b.vy/spd1;
       const flip=ux<0?-1:1,phase=(b.t||0)*DRAGON_WAVE_SPEED,sc1=b.len/448;
       const vs=viewSize(); /* 画面外の体の粒子は出さず、粒子上限を無駄に使わない */
       while(b.partAcc>=1){b.partAcc-=1;
-        if(G.parts.length>=1150){b.partAcc=0;break}
+        if(G.parts.length>=1850){b.partAcc=0;break}
         /* 頭から尾までまんべんなく、尾寄りだけ少し多めに散らす */
         const s=Math.random()<0.18?rand(0.78,1)
           :Math.pow(Math.random(),0.92);
@@ -6490,24 +6527,30 @@ function updatePBullets(dt){
         if(vs.w>0&&(Math.abs(px-G.cam.x)>vs.w/2+70
           ||Math.abs(py-G.cam.y)>vs.h/2+70))continue;
         const roll=Math.random();
-        if(roll<0.22){ /* 光の帯: 後ろへ速く流れる細い筋 */
+        if(roll<0.09){ /* 薄い七色の細い光: 体からランダムな角度へ飛び散る */
+          const a2=rand(0,TAU),sp=rand(45,300);
+          spawnPart(px,py,Math.cos(a2)*sp,Math.sin(a2)*sp,
+            rand(0.7,1.25),"#ffffff",rand(4,7.5),0,rand(0.10,0.30),"dragon",
+            {shape:"rainbow",glow:randi(0,6),len:rand(34,84),
+             alpha:rand(0.55,0.9)});
+        }else if(roll<0.29){ /* 光の帯: 後ろへ速く流れる細い筋 */
           const sp=rand(180,340);
           spawnPart(px,py,-ux*sp-uy*flip*rand(-30,30),-uy*sp+ux*flip*rand(-30,30),
-            rand(0.18,0.34),Math.random()<0.5?"#fff3c4":"#f7dc8f",
+            rand(0.35,0.7),Math.random()<0.5?"#fff3c4":"#f7dc8f",
             rand(1.1,2.1),0,0.25,"dragon",
             {shape:"streak",len:rand(18,44),alpha:rand(0.55,0.9),fine:true});
-        }else if(roll<0.45){ /* 火花: 細かく速く弾ける */
+        }else if(roll<0.52){ /* 火花: 細かく速く弾ける */
           const sp=rand(110,280),a2=Math.atan2(-uy,-ux)+rand(-0.9,0.9);
           spawnPart(px,py,Math.cos(a2)*sp,Math.sin(a2)*sp-rand(0,50),
-            rand(0.14,0.32),Math.random()<0.5?"#ffffff":"#ffe9a3",
+            rand(0.3,0.65),Math.random()<0.5?"#ffffff":"#ffe9a3",
             0.9+1.5*Math.pow(Math.random(),1.5),300,0.12,"dragon",
             {fine:true,alpha:rand(0.7,1)});
-        }else{ /* 鱗: 細かい金色の粒がゆっくり落ちながら散る */
+        }else{ /* 鱗: 細かい金色の粒がゆっくり落ちながら散り、長く残留する */
           spawnPart(px,py,
             -ux*rand(20,95)-uy*flip*rand(-46,46),
             -uy*rand(20,95)+ux*flip*rand(-46,46)+rand(-10,34),
-            rand(0.35,0.85),GOLD_PARTS[randi(0,GOLD_PARTS.length-1)],
-            1.3+2.3*Math.pow(Math.random(),1.7),80,0.06,"dragon",
+            rand(0.7,1.6),GOLD_PARTS[randi(0,GOLD_PARTS.length-1)],
+            1.3+2.3*Math.pow(Math.random(),1.7),60,0.06,"dragon",
             {fine:true,alpha:rand(0.65,1)});
         }
       }
@@ -6567,7 +6610,7 @@ function updatePBullets(dt){
           b.segHits.set(e,mask|(1<<seg));
           const a=Math.atan2(b.vy,b.vx),kb=160/DRAGON_SEGMENTS;
           damageEnemy(e,b.dmg,Math.cos(a)*kb,Math.sin(a)*kb);sfx("hit");
-          spawnDragonBurst(e.x,e.y,a,16,0.75); /* 区間ごとに当たるので1回ぶんは控えめに(上限は全体数で抑える) */
+          spawnDragonBurst(e.x,e.y,a,24,0.75); /* 区間ごとに当たるので1回ぶんは控えめに(上限は全体数で抑える) */
           continue;
         }
         if(b.hitSet.has(e))continue;
@@ -6592,7 +6635,7 @@ function updatePBullets(dt){
           if(!(mask&(1<<seg))){
             b.segHits.set(G.boss,mask|(1<<seg));
             damageBoss(b.dmg);sfx("hit");
-            spawnDragonBurst(G.boss.x,G.boss.y,Math.atan2(b.vy,b.vx),20,0.8);
+            spawnDragonBurst(G.boss.x,G.boss.y,Math.atan2(b.vy,b.vx),30,0.8);
           }
         }else if(!b.hitSet.has(G.boss)){
           if(b.kind==="darkfire"&&b.evo){explodeDarkFire(b);b.life=0}
