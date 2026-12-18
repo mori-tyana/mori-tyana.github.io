@@ -985,9 +985,9 @@ function builtinConfig(){return {
      evoName:"全画面アンク",evoDesc:"終わる時の爆発が全画面に広がる",
      evoPassive:"feather"},
     {id:"greatsword",name:"大剣",icon:"大剣",iconKey:"greatsword",behavior:"greatsword",
-     desc:"短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に太く長い棒状の光が現れて自機の周りを素早く三回転する。刃が通るたびに当たる。クールタイムは長く、レベルアップで光が大きくなって回る半径が広がる",
+     desc:"短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に太く長い棒状の光が現れて自機の周りをゆっくり三回転する。刃が通るたびに当たるほか、判定範囲に入った敵弾を消す。クールタイムは長く、レベルアップで光が大きくなって回る半径が広がる",
      dmg:34,cd:3.2,count:1,speed:0,pierce:99,area:66,
-     evoName:"三回転の金大剣",evoDesc:"溜めとクールタイムが短くなり、大きくなって発光する金の棒状の光で三回転を連発できる。刃が通るたびに当たる",
+     evoName:"三回転の金大剣",evoDesc:"溜めとクールタイムが短くなり、大きくなって発光する金の棒状の光で三回転を連発できる。刃が通るたびに当たり、判定範囲に入った敵弾も消す",
      evoPassive:"bandage"},
   ],
   passives:[
@@ -1109,7 +1109,7 @@ const CHARACTERS=[
    src:CHAR_DATA.mage},
   {id:"winged",name:"紫の翼のキャラ",weapon:"ankh",weaponName:"アンク",weaponDesc:"周回して終わりに爆発",
    src:CHAR_DATA.winged},
-  {id:"greatsword",name:"白ターバンの大剣使い",weapon:"greatsword",weaponName:"大剣",weaponDesc:"溜めて大剣を自機三回転",
+  {id:"greatsword",name:"白ターバンの大剣使い",weapon:"greatsword",weaponName:"大剣",weaponDesc:"溜めて大剣を自機三回転し敵弾を消す",
    src:CHAR_DATA.greatsword},
 ];
 const CHAR_IMG={};
@@ -1545,6 +1545,18 @@ function migrateCfg(cfg){
       if(w.evoDesc==="溜めもクールタイムもなくなり、大きくなって発光する金の大剣（棒状の光）が自機の周りを止まらず回り続ける。刃が通るたびに当たる")w.evoDesc="溜めとクールタイムが短くなり、大きくなって発光する金の棒状の光で三回転を連発できる。刃が通るたびに当たる";
     });
     cfg.version=39;cfg._migrated=true;
+  }
+  if((cfg.version||0)<40){
+    /* 大剣: 三回転をゆっくりにし(通常0.90→1.40秒、進化0.66→1.05秒)、
+       判定範囲に入った敵弾を消すようにした(クールタイム・威力や
+       デバッグで変えた数値は残す。レーザーは消えない)。
+       旧初期値の説明文だけ新しくする */
+    (cfg.weapons||[]).forEach(w=>{
+      if(w.behavior!=="greatsword")return;
+      if(w.desc==="短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に太く長い棒状の光が現れて自機の周りを素早く三回転する。刃が通るたびに当たる。クールタイムは長く、レベルアップで光が大きくなって回る半径が広がる")w.desc="短く溜める間は光の粒子だけが集まり、回転が始まる瞬間に太く長い棒状の光が現れて自機の周りをゆっくり三回転する。刃が通るたびに当たるほか、判定範囲に入った敵弾を消す。クールタイムは長く、レベルアップで光が大きくなって回る半径が広がる";
+      if(w.evoDesc==="溜めとクールタイムが短くなり、大きくなって発光する金の棒状の光で三回転を連発できる。刃が通るたびに当たる")w.evoDesc="溜めとクールタイムが短くなり、大きくなって発光する金の棒状の光で三回転を連発できる。刃が通るたびに当たり、判定範囲に入った敵弾も消す";
+    });
+    cfg.version=40;cfg._migrated=true;
   }
   return cfg;
 }
@@ -4253,7 +4265,7 @@ const MOVE_OPTS=[["chase","自機を追う"],["sine","蛇行しながら追う"]
 const TRIGGER_OPTS=[["spawn","出現直後から"],["enter","画面に入ったら"],["hp","HPが減ったら"],["death","死んだら(1回)"]];
 const AIM_OPTS=[["aim","自機狙い"],["rotate","回転放射"],["fixed","固定角度"],["random","ランダム"]];
 const BOSS_MOVE_OPTS=[["sway","左右に揺れる"],["teleport","ワープ移動"],["center","自機の上で静止"],["chase","ゆっくり追う"],["orbit","円運動"]];
-const BEHAVIOR_OPTS=[["slash","斬撃(平たいスウッシュ形・敵の位置に出現)"],["dark","黒魔術(炎の弾)"],["fist","拳(小さい衝撃を扇型に0.1秒間隔で5回連続→休止→画面を横切るほど長い龍1匹を約1.8秒間隔)"],["ankh","アンク(周回+爆発)"],["greatsword","大剣(溜めの粒子→太く長い棒状の光が自機を三回転。進化後は溜め・クールタイム短縮で連発)"]];
+const BEHAVIOR_OPTS=[["slash","斬撃(平たいスウッシュ形・敵の位置に出現)"],["dark","黒魔術(炎の弾)"],["fist","拳(小さい衝撃を扇型に0.1秒間隔で5回連続→休止→画面を横切るほど長い龍1匹を約1.8秒間隔)"],["ankh","アンク(周回+爆発)"],["greatsword","大剣(溜めの粒子→太く長い棒状の光が自機をゆっくり三回転し、判定範囲の敵弾を消す。進化後は溜め・クールタイム短縮で連発)"]];
 const STAT_OPTS=[["atk","攻撃力%"],["speed","移動速度%"],["area","攻撃範囲%"],["magnet","吸引範囲%"],["hp","最大HP"],["exp","経験値%"],
   ["cd","クールタイム短縮%"],["coin","コイン%"],["regen","毎秒回復"],["ult","必殺充填%"],
   ["reroll","リロール+回"],["revive","復活回数"],["hit","当たり判定半径±"]];
@@ -4982,8 +4994,9 @@ function particles(x,y,n,color,spd,size){
 const GOLD_PARTS=["#fff3c4","#f7dc8f","#e8c15a","#e8c15a","#c9973f"];
 function spawnPart(x,y,vx,vy,life,color,size,grav,drag,src,opt){
   /* 大剣は点が密に集まった帯にするので、その点だけ上限を上げる
-     (1個は小さな四角1つなので描画は軽い。他は従来通り) */
-  if(G.parts.length>=(src==="greatsword"?1700:650))return;
+     (1個は小さな四角1つなので描画は軽い)。敵弾が消える時の粒子も、
+     大剣の回転中で粒子が多い時に上限で出なくならないよう同じ扱いにする */
+  if(G.parts.length>=(src==="greatsword"||src==="ebullet"?1900:650))return;
   G.parts.push({x,y,vx,vy,t:opt&&opt.t0||0,life,color,size,grav:grav||0,drag:drag,src:src||"",
     grow:opt&&opt.grow||0,alpha:opt&&opt.alpha,fade:opt&&opt.fade||"",
     shape:opt&&opt.shape||"",len:opt&&opt.len||0,
@@ -5452,7 +5465,7 @@ function gainExp(n){
    黒魔術=炎の弾を素早く一番近くの敵へ1発ずつ。レベルで発射速度アップ→進化で赤黒く着弾爆発
    拳=小さい半透明の衝撃を扇型に0.1秒間隔で5回連続→休止→進化で長い龍1匹を約1.8秒間隔で速く遠距離まで飛ばし、頭から尾まで6区間で多段ヒット
    アンク=周回して終わりに爆発→進化で全画面爆発
-   大剣=溜めて、太く長い棒状の光が自機の周りを三回転する回転斬り。レベルで回る半径アップ→進化で溜め・クールタイムが短くなり金の光で三回転を連発 */
+   大剣=溜めて、太く長い棒状の光が自機の周りをゆっくり三回転する回転斬り。判定範囲の敵弾を消す。レベルで回る半径アップ→進化で溜め・クールタイムが短くなり金の光で三回転を連発 */
 function wStats(w){
   const def=weaponById(w.id),st=computeStats(),lv=w.lv,evo=w.evo,bh=def.behavior;
   /* レベルアップの伸び方:
@@ -5637,14 +5650,14 @@ function spawnGreatswordCharge(bd,dt){
       {alpha:0.9,fade:"in",fine:true});
 }
 /* 大剣の回転: 溜め中は剣を描かず(角度だけ回転開始の位置に置く)、
-   溜め終わりの瞬間に棒状の光が現れて自機を中心に素早く三回転し、
+   溜め終わりの瞬間に棒状の光が現れて自機を中心にゆっくり三回転し、
    少し振り切って消える。戻り値は基準方向(bd.ang)からの角度の
    ずれと濃さ。回転は加速してから減速するが、加速の山は緩やかに
    して(等速0.65+なめらかな加速0.35)、真ん中の1周だけ極端に
-   速くならないようにする(1周あたり通常約0.26〜0.32秒、
-   進化約0.19〜0.23秒) */
+   速くならないようにする(三回転で通常1.40秒・進化1.05秒、
+   1周あたり通常約0.40〜0.47秒、進化約0.30〜0.35秒) */
 function greatswordSwingAt(bd,t){
-  const C=bd.charge,spin=bd.spin||0.90;
+  const C=bd.charge,spin=bd.spin||1.40;
   if(t<0||t>C+spin+0.30)return null;
   let off,alpha=1;
   if(t<C){ /* 溜め中: 剣は描かれない。回転開始の角度へ寄せておくだけ */
@@ -5665,7 +5678,7 @@ function greatswordSwingAt(bd,t){
 /* 今何周目か(0〜2。振り切りは2)。同じ敵への判定を1周に1回へ
    絞るために使う */
 function greatswordRevAt(bd,t){
-  const C=bd.charge,spin=bd.spin||0.90;
+  const C=bd.charge,spin=bd.spin||1.40;
   if(t<C)return 0;
   if(t>=C+spin)return 2;
   const k=(t-C)/spin;
@@ -5677,9 +5690,10 @@ function greatswordRevAt(bd,t){
    (周回番号で管理)で、さらに最短間隔(通常0.22秒・進化0.16秒)を
    空けるので、自機のすぐそばの敵にも極端に短い間隔では当たらない。
    判定半径は棒の長さ(従来の1.5倍)に合わせ、角度の余裕も太さ
-   1.5倍ぶん広げる */
+   1.5倍ぶん広げる。同じ範囲に入った敵弾は消えて、弾の色の
+   消滅粒子が出る(レーザーはG.lasers側なので消えない) */
 function greatswordSwingHit(bd,t0,t1){
-  const C=bd.charge,spin=bd.spin||0.90;
+  const C=bd.charge,spin=bd.spin||1.40;
   const s0=Math.max(t0,C),s1=Math.min(t1,C+spin+0.10);
   if(s1<=s0)return;
   const a0=greatswordSwingAt(bd,s0),a1=greatswordSwingAt(bd,s1);
@@ -5725,6 +5739,16 @@ function greatswordSwingHit(bd,t0,t1){
       bd.bossHitRev=rev;bd.bossHitCdT=bd.t+minGap;damageBoss(bd.dmg);
     }
   }
+  /* 敵弾消し: 刃が掃いた範囲に入った敵弾は消え、弾の色の
+     消滅粒子(spawnBulletVanish)が出る。消した弾はその場で
+     取り除き、次フレームに自機へ当たったり消滅粒子が二重に
+     出たりしないようにする。粒子総数には上限を付ける */
+  let erased=0;const vanishBudget={left:160};
+  for(const b of G.ebullets){
+    if(b.life<=0||!inSwing(b.x,b.y,b.r||8))continue;
+    b.life=0;erased++;spawnBulletVanish(b,vanishBudget);
+  }
+  if(erased)G.ebullets=G.ebullets.filter(b=>b.life>0);
 }
 /* 大剣の描画: 回転開始の瞬間に棒状の光が現れて三回転→
    振り切り(溜め中は描かない)。通常・進化とも同じ形で、
@@ -5745,7 +5769,7 @@ function drawGreatswordSwing(bd){
   const frames=bd.evo?ATK.bladeEvoFrames:ATK.bladeFrames;
   const meta=ATK.bladeSwing;
   if(!frames||!meta)return;
-  const C=bd.charge,spin=bd.spin||0.90;let u;
+  const C=bd.charge,spin=bd.spin||1.40;let u;
   if(bd.t<C)u=0.40*clamp(bd.t/Math.max(0.01,C*0.72),0,1);
   else if(bd.t<C+spin){
     /* 速い時ほど振りフレームの後半(霧散の尾が長い)を使う。
@@ -6098,16 +6122,17 @@ function updateWeapons(dt){
     }else if(def.behavior==="greatsword"){
       /* 大剣: 短い溜めの間は剣を出さず光の粒子だけが集まり、
          回転が始まる瞬間に太く長い棒状の光が現れて自機を中心に
-         素早く三回転してクールタイムに入る。通常・進化とも同じ形で、
+         ゆっくり三回転してクールタイムに入る。通常・進化とも同じ形で、
          進化は溜めが短く(0.38→0.18秒)、三回転も速く
-         (0.90→0.66秒)、クールタイムも短い(wStatsで0.36倍)ので
-         連発できる。判定は刃が通るたびに出る(greatswordSwingHit)。
+         (1.40→1.05秒)、クールタイムも短い(wStatsで0.36倍)ので
+         連発できる。判定は刃が通るたびに出て、判定範囲に入った
+         敵弾も消す(greatswordSwingHit)。
          1回あたりの威力は、従来(通常1回で全威力/進化は常時回転で
          0.55倍が約0.62秒ごと)と同じくらいの秒間威力になるよう
          通常0.40倍・進化0.38倍にする(三回転全部当たれば通常は
          従来の1.2倍ぶん)。常に1本だけで、レベルアップで光が
          大きくなって回る半径が広がる */
-      const charge=w.evo?0.18:0.38,spin=w.evo?0.66:0.90;
+      const charge=w.evo?0.18:0.38,spin=w.evo?1.05:1.40;
       sfx("charge",charge+0.06);
       const bd={x:p.x,y:p.y-10,ang:baseA,dmg:s.dmg*(w.evo?0.38:0.40),
         charge,spin,t:0,dur:charge+spin+0.30,
@@ -6755,10 +6780,10 @@ function update(dt){
        光(ドットでできたレーザーのような帯)になり、その後
        ランダムに飛んで霧散する。規則正しく見えないよう、
        出る位置・速さ・寿命・大きさ・出る量の全部にばらつきを
-       持たせる。数に上限を付ける: 1回の発動で2200個まで、
+       持たせる。数に上限を付ける: 1回の発動で3400個まで(三回転が長くなったぶん増やす)、
        全体の粒子が多い時も出さない */
     if(bd.spun&&bd.t<bd.charge+bd.spin+0.26){
-      if(bd.trailLeft===undefined)bd.trailLeft=2200;
+      if(bd.trailLeft===undefined)bd.trailLeft=3400;
       const inSpin=bd.t<bd.charge+bd.spin;
       const spinK=clamp((bd.t-bd.charge)/bd.spin,0,1);
       const tailK=clamp((bd.t-bd.charge-bd.spin)/0.26,0,1);
