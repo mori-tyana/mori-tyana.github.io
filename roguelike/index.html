@@ -803,7 +803,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     <div id="titleHead">
       <h1 id="gameTitle">ローグライクシューティング</h1>
       <div id="gameSub">道中5分 → ボス戦 ／ 武器を育てて生き延びろ</div>
-      <div id="gameVer">ver.1.14</div>
+      <div id="gameVer">ver.1.16</div>
       <div id="coinBar"><span><img class="coinImg" data-ic="coin" alt=""> <span id="coinCount">0</span></span><span id="clearCount"></span></div>
     </div>
     <div id="tabBar">
@@ -961,7 +961,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
    自機は立ち絵5人から選択(初期武器はキャラごとに決まる)、敵は提供画像100体(48x48、白背景だけ透明化し描き足しなし)、弾は32x32ドット絵スプライトを使用
    ================================================================ */
 const $=id=>document.getElementById(id);
-const GAME_VERSION="1.14"; /* 更新のたびに上げる(タイトル画面に表示) */
+const GAME_VERSION="1.16"; /* 更新のたびに上げる(タイトル画面に表示) */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -6105,12 +6105,13 @@ const ATK={};
     }
   }
   /* 吸血: 歯だけ(歯茎なし)を384x192の高解像度で描く。
-     犬歯を長く太く強調し、中切歯は平たい刃先、側切歯・
+     犬歯は太く尖らせて強調し歯先は少しだけ長く、中切歯は平たい刃先、側切歯・
      小臼歯は丸い先と、歯種ごとに形を変える。エナメルは
      象牙色の連続階調で、丸みの拡散光・犬歯の稜線と側面の
      ファセット・切歯の縦溝・横縞(周波条)・細いひび・
      歯頸部の着色・刃先の透光感・光沢の筋まで画素単位で
-     陰影付けし、奥の歯列と落影で奥行きを出す。犬歯の先は
+     陰影付けし、奥の歯列と落影で奥行きを出す。歯先の列は
+     閉じた時に上下で合う位置に揃え、貫通しない。犬歯の先は
      血が伝って滴り、隣の切歯にも血が付く。演出側で上下を
      離して開いた状態で出し、閉じた瞬間に血が飛び散る。
      下顎は上顎より少し暗く描く */
@@ -6137,12 +6138,12 @@ const ATK={};
     const hash=(x,y)=>{const s=Math.sin(x*12.9898+y*78.233)*43758.5453;
       return s-Math.floor(s);};
     /* [中心x,付け根y,歯先y,幅,歯先の寄せ,傾き,種類]
-       種類 0=小臼歯 1=犬歯 2=側切歯 3=中切歯。犬歯だけ長く太く、他は短く */
-    const teeth=[[18,21,32,11,0,-1.2,0],[30,15,59,16,3,-0.6,1],
+       種類 0=小臼歯 1=犬歯 2=側切歯 3=中切歯。犬歯は太く尖り歯先が少しだけ長く、他は短く */
+    const teeth=[[18,21,28,11,0,-1.2,0],[30,14,28.5,15,2,-0.6,1],
       [44,13,27.5,10,0,0.5,2],[54.5,12,26.5,10.5,0,0.2,3],
       [65,12,27,10.5,0,-0.2,3],[75.5,12,26.5,10.5,0,-0.5,2],
-      [86,13,27.5,10,0,-0.5,2],[98,15,59,16,-3,0.6,1],
-      [110,21,32,11,0,1.2,0]];
+      [86,13,27.5,10,0,-0.5,2],[98,14,28.5,15,-2,0.6,1],
+      [110,21,28,11,0,1.2,0]];
     const backTeeth=[[24,17,26,9,0,-0.8,0],[37,13,23.5,8,0,0.4,2],
       [49,12,22.5,8,0,0.2,3],[60,12,22.5,8,0,0,3],[70.5,12,22.5,8,0,-0.2,3],
       [81,12,22.5,8,0,-0.4,2],[92,13,23.5,8,0,-0.4,2],[104,17,26,9,0,0.8,0]];
@@ -6155,7 +6156,7 @@ const ATK={};
         const v=(y/S-base)/(tip-base);
         let f;
         if(v<0)f=0.88*Math.sqrt(Math.max(0,1-Math.pow(v*(tip-base)/3.2,2)));
-        else if(kind===1) /* 犬歯: 付け根近くが最も太く、長く細って尖る */
+        else if(kind===1) /* 犬歯: 付け根近くが最も太く、細って尖る */
           f=Math.pow(1-v,0.58)*(0.80+0.20*Math.exp(-Math.pow((v-0.16)/0.20,2)));
         else if(kind>=2){ /* 切歯: ほぼ平行な側面と平たい刃先 */
           f=0.90+0.10*Math.min(1,v/0.25)-0.08*v;
@@ -12956,20 +12957,22 @@ function update(dt){
   if(G.tarotFx)G.tarotFx=G.tarotFx.filter(fx=>fx.t<fx.dur);
   for(const fx of G.vampireFx||[]){
     fx.t+=dt;
+    if(fx.evo)spawnVampireEvoMotes(fx,dt); /* 進化は滴り・吸い寄せ・浮遊の粒 */
     /* 歯が閉じた瞬間に血が大量に飛び散り、少し遅れて
        もう一度噴き出す */
     if(!fx.blood&&fx.t>=fx.biteT){
       fx.blood=true;
       for(const b of fx.bites||[{x:fx.x,y:fx.y}])
         bloodBurst(b.x,b.y,fx.evo?26:64);
-      if(fx.evo){bloodBurst(fx.x,fx.y,80);G.shake=Math.max(G.shake,3.5)}
+      if(fx.evo){bloodBurst(fx.x,fx.y,80);spawnVampireEvoBurst(fx);
+        G.shake=Math.max(G.shake,3.5)}
       sfx("hit");
     }
     if(fx.blood&&!fx.blood2&&fx.t>=fx.biteT+0.14){
       fx.blood2=true;
       for(const b of fx.bites||[{x:fx.x,y:fx.y}])
         bloodBurst(b.x,b.y,fx.evo?10:28);
-      if(fx.evo)bloodBurst(fx.x,fx.y,36);
+      if(fx.evo){bloodBurst(fx.x,fx.y,36);spawnVampireEvoAfter(fx)}
     }
   }
   if(G.vampireFx)G.vampireFx=G.vampireFx.filter(fx=>fx.t<fx.dur);
@@ -13960,6 +13963,115 @@ function bloodBurst(x,y,n){
         :{fine:true,alpha:0.95});
   }
 }
+/* 進化「血の饗宴」専用の追加演出: 噛む前は犬歯から血が滴り、
+   周りの血と紫の粒が吸い寄せられ、噛んだ瞬間に血の筋・噴水・
+   暗い霧・衝撃波の輪が弾け、少し遅れて血の粒が浮かび上がる。
+   粒子はspawnPartの上限(src="vampire"で全体1000個)で抑える。
+   判定・威力・範囲は変えない */
+const VAMPIRE_BLOOD=["#5e0a1a","#7a0f22","#c21835","#e23b4e","#ff5a6e"];
+const VAMPIRE_SPARK=["#ffffff","#ffb3bc","#ff5a6e","#c99aff","#9b5de5"];
+function spawnVampireEvoMotes(fx,dt){
+  const w=clamp(fx.r*1.15,270,400);
+  const bk=clamp(fx.t/fx.biteT,0,1),open=fx.t<fx.biteT?1-bk*bk:0.04;
+  fx.partAcc=(fx.partAcc||0)+dt*115;
+  while(fx.partAcc>=1){
+    fx.partAcc-=1;
+    if(G.parts.length>=950)break;
+    const roll=Math.random();
+    if(roll<0.34&&fx.t<fx.biteT){ /* 上の犬歯の先から血が滴る */
+      const side=Math.random()<0.5?-1:1;
+      spawnPart(fx.x+side*w*0.266+rand(-7,7),
+        fx.y-open*w*0.30+rand(-3,9),rand(-14,14),rand(25,85),
+        rand(0.45,0.85),VAMPIRE_BLOOD[randi(1,4)],
+        rand(1.8,3.8),560,0.55,"vampire",{fine:true,alpha:0.95});
+    }else if(roll<0.62&&fx.t<fx.biteT){ /* 周りの粒が口へ吸い寄せられる */
+      const a=rand(0,TAU),rr=w*rand(0.42,0.62),sp=rand(170,330);
+      spawnPart(fx.x+Math.cos(a)*rr,fx.y+Math.sin(a)*rr*0.46,
+        -Math.cos(a)*sp,-Math.sin(a)*sp*0.46,rand(0.24,0.44),
+        Math.random()<0.55?"#ff5a6e":"#c99aff",rand(1.3,2.4),
+        0,0.5,"vampire",
+        {shape:"streak",len:rand(20,46),fine:true,alpha:0.8});
+    }else{ /* 血と紫の粒が周りで浮かび上がる */
+      const a=rand(0,TAU),rr=w*rand(0.16,0.56);
+      spawnPart(fx.x+Math.cos(a)*rr,fx.y+Math.sin(a)*rr*0.44+rand(0,26),
+        rand(-24,24),-rand(38,118),rand(0.55,1.15),
+        VAMPIRE_SPARK[randi(0,VAMPIRE_SPARK.length-1)],
+        rand(1.2,3.0),-36,0.3,"vampire",{fine:true,alpha:0.9});
+    }
+  }
+}
+function spawnVampireEvoBurst(fx){
+  const w=clamp(fx.r*1.15,270,400);
+  /* 血と紫の二重の衝撃波(横に潰れた楕円で広がる) */
+  G.rings.push({x:fx.x,y:fx.y,r:16,maxR:w*0.72,t:0,
+    color:"#c21835",ellipse:0.52,fine:true,seed:rand(0,99)});
+  G.rings.push({x:fx.x,y:fx.y,r:10,maxR:w*0.52,t:-0.09,
+    color:"#9b5de5",ellipse:0.52,fine:true,seed:rand(0,99)});
+  /* 放射状に弾ける血の筋と飛沫 */
+  for(let i=0;i<58;i++){
+    const a=rand(0,TAU),sp=rand(190,640),streak=Math.random()<0.48;
+    spawnPart(fx.x+rand(-14,14),fx.y+rand(-9,9),
+      Math.cos(a)*sp,Math.sin(a)*sp*0.78-rand(0,80),
+      rand(0.34,0.85),
+      Math.random()<0.14?"#ffb3bc":VAMPIRE_BLOOD[randi(0,4)],
+      streak?rand(1.5,2.7):rand(1.8,4.4),430,0.2,"vampire",
+      streak?{shape:"streak",len:rand(26,66),fine:true,alpha:0.9}
+        :{fine:true,alpha:0.97});
+  }
+  /* 上へ噴き上がって落ちる血の噴水 */
+  for(let i=0;i<30;i++)
+    spawnPart(fx.x+rand(-w*0.24,w*0.24),fx.y+rand(-8,10),
+      rand(-280,280),-rand(200,540),rand(0.6,1.15),
+      VAMPIRE_BLOOD[randi(1,4)],rand(2.0,4.8),780,0.42,"vampire",
+      {fine:true,alpha:0.97});
+  /* 噛まれた敵ごとにも小さく血が弾ける */
+  for(const b of fx.bites||[])
+    for(let i=0;i<6;i++){
+      const a=rand(0,TAU),sp=rand(120,360);
+      spawnPart(b.x+rand(-8,8),b.y+rand(-7,7),
+        Math.cos(a)*sp,Math.sin(a)*sp-rand(40,150),
+        rand(0.4,0.9),VAMPIRE_BLOOD[randi(1,4)],rand(1.8,4.0),
+        520,0.3,"vampire",{fine:true,alpha:0.95});
+    }
+  /* 暗い赤紫の霧が膨らんで流れる */
+  for(let i=0;i<15;i++){
+    const a=rand(0,TAU),rr=w*rand(0.05,0.4);
+    spawnPart(fx.x+Math.cos(a)*rr,fx.y+Math.sin(a)*rr*0.5,
+      Math.cos(a)*rand(24,95),-rand(24,82),rand(0.85,1.5),
+      "#463a5e",rand(64,138),-16,0.35,"vampire",
+      {shape:"smoke",grow:rand(52,98),alpha:rand(0.16,0.30),
+       seed:Math.random()});
+  }
+  /* 白・桃・紫の光の粒が残って浮かぶ */
+  for(let i=0;i<24;i++){
+    const a=rand(0,TAU),rr=w*rand(0.08,0.5);
+    spawnPart(fx.x+Math.cos(a)*rr,fx.y+Math.sin(a)*rr*0.46,
+      rand(-36,36),-rand(46,150),rand(0.7,1.35),
+      VAMPIRE_SPARK[randi(0,VAMPIRE_SPARK.length-1)],
+      rand(1.3,3.1),-42,0.28,"vampire",{fine:true,alpha:0.92});
+  }
+}
+function spawnVampireEvoAfter(fx){
+  const w=clamp(fx.r*1.15,270,400);
+  /* 二度目の噴き出しに合わせて、血の粒がゆっくり浮かび上がる */
+  for(let i=0;i<42;i++){
+    const a=rand(0,TAU),rr=w*rand(0.04,0.46);
+    spawnPart(fx.x+Math.cos(a)*rr,fx.y+Math.sin(a)*rr*0.44+rand(0,20),
+      rand(-30,30),-rand(55,175),rand(0.7,1.4),
+      Math.random()<0.68?VAMPIRE_BLOOD[randi(2,4)]
+        :VAMPIRE_SPARK[randi(1,VAMPIRE_SPARK.length-1)],
+      rand(1.6,4.2),-58,0.32,"vampire",
+      {fine:true,grow:1.6,alpha:0.94});
+  }
+  for(let i=0;i<8;i++){
+    const a=rand(0,TAU),rr=w*rand(0.1,0.38);
+    spawnPart(fx.x+Math.cos(a)*rr,fx.y+Math.sin(a)*rr*0.5,
+      Math.cos(a)*rand(14,55),-rand(30,76),rand(0.9,1.5),
+      "#463a5e",rand(52,104),-14,0.35,"vampire",
+      {shape:"smoke",grow:rand(42,80),alpha:rand(0.13,0.24),
+       seed:Math.random()});
+  }
+}
 function fireVampire(w,s,p){
   if(w.evo){
     /* 一番近い敵(ボス含む)を中心に範囲攻撃し、大きな歯が出る */
@@ -13986,7 +14098,7 @@ function fireVampire(w,s,p){
 }
 /* 開いた歯の上下を描く。open=1で大きく開き、0で短い歯の
    歯先の列がちょうどyで合って閉じる(絵の歯先はy≒27/64)。
-   長い犬歯は上下で重なって噛み込む。下の歯を先に描く */
+   犬歯も歯先がほぼ合う長さで、閉じても貫通しない。下の歯を先に描く */
 function drawJawPair(x,y,w,open,alpha,tilt){
   const jawH=w/2,sep=open*w*0.30;
   ctx.save();ctx.imageSmoothingEnabled=true;
@@ -14032,8 +14144,13 @@ function drawVampireFx(){
     const tilt=(Math.floor(fx.seed||0)%2?-1:1)*0.11; /* 少し斜めに噛む */
     if(fx.evo){
       /* 中心の敵のところに大きな歯だけが噛み付く
-         (範囲表示や敵ごとの歯は出さない) */
-      drawJawPair(fx.x,fx.y,clamp(fx.r*1.15,270,400)*pop,open,alpha,tilt);
+         (範囲表示や敵ごとの歯は出さない)。紫と暗赤の後光を
+         大きく重ね、開くほど強く光る */
+      const jw=clamp(fx.r*1.15,270,400)*pop;
+      drawGlowAt(ATK.haloViolet,fx.x,fx.y,jw*1.7,jw*1.18,
+        (0.32+0.20*open)*alpha);
+      drawGlowAt(ATK.haloDarkRed,fx.x,fx.y,jw*1.28,jw*0.92,0.30*alpha);
+      drawJawPair(fx.x,fx.y,jw,open,alpha,tilt);
     }else{
       drawGlowAt(ATK.haloViolet,fx.x,fx.y,150,130,0.30*alpha);
       drawJawPair(fx.x,fx.y,122*pop,open,alpha,tilt);
