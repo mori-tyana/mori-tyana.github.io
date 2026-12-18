@@ -2367,7 +2367,7 @@ const DRAGON_SPRITE_W=488,DRAGON_BODY_W=448; /* 体長lenに対する表示幅�
    従来の1回ぶんと同じにする */
 const DRAGON_SEGMENTS=6;
 const ANKH_GLOW_PAD=30; /* 発光ブラーの広がりぶん(アンクスプライトのピクセル単位)。ぼんやりした光の裾が縁で切れずに透明へ消えるよう広く取る */
-const BAND_GLOW_PAD=10; /* 進化大剣の発光ブラーの広がりぶん(帯スプライトのピクセル単位) */
+const BAND_GLOW_PAD=40; /* 進化大剣の発光ブラーの広がりぶん(帯スプライトのピクセル単位。帯は4倍解像度なので従来10の4倍) */
 /* 頭部(顔・たてがみ・角)は歪ませない。ただし止めたままには
    せず、形を一切変えずに首の付け根のうねりに合わせて上下に動き、
    わずかに傾く。焼き込み時は頭部だけをマスクで切り取り、
@@ -3032,7 +3032,14 @@ const ATK={};
     return vals[vals.length-1];
   };
   const BAND_KEYS=[0,0.08,0.18,0.30,0.45,0.62,0.80,1];
-  const band=(pal,fr)=>atkCanvas(160,30,P=>{
+  /* ドットを細かく: 従来160x30の格子を4倍解像度(640x120)で描き直す。
+     形の式は従来の座標系(fx,fy)のまま細かく標本化するので、24フレームの
+     形の変化(芯→開く→崩れて散る)はそのまま保たれる。色は4色の段では
+     なく芯から縁へ滑らかにつながる細かい階調にし、細い筋・細かい
+     ディザ・微細な濃淡を足して滑らかで細かい質感にする */
+  const BAND_SCALE=4;
+  const band=(pal,fr)=>atkCanvas(160*BAND_SCALE,30*BAND_SCALE,P=>{
+    const S=BAND_SCALE;
     const u=(fr+0.5)/BAND_FRAMES; /* このフレームが表示される時刻の真ん中 */
     /* 太さ: 細い芯→一気に開いて少し行き過ぎ→収まる→残像が広がる */
     const openF=bandKey(BAND_KEYS,[0.16,0.36,0.80,1.07,1.0,0.98,1.05,1.13],u);
@@ -3045,53 +3052,80 @@ const ATK={};
     const jagAmp=bandKey(BAND_KEYS,[0.3,0.5,1.0,1.5,1.5,2.0,3.0,4.2],u);
     const rootOpen=0.72+0.28*Math.min(1,u*3.2); /* 根本は少し遅れて開く */
     const waveTh=1.06-0.58*waveAmp;
-    for(let x=0;x<160;x++){
-      /* 根本の収束: x=0で一点、x=56で全幅になる(やや膨らんだ楔形) */
-      const rootTaper=x<56?Math.pow(x/55,0.75):1;
+    /* 芯から縁への滑らかな階調: 従来の4色の境目を滑らかにつなぐ。
+       128段階に量子化してキャッシュし、細かい階調のまま速く描く */
+    const palRgb=pal.map(hexRgb);
+    const stops=[[0,palRgb[0]],[coreF,palRgb[0]],
+      [coreF+0.34,palRgb[1]],[coreF+0.64,palRgb[2]],[1.04,palRgb[3]]];
+    const rampCache=new Array(129);
+    const rampCol=d=>{
+      const qi=Math.round(clamp(d,0,1)*128);
+      let c=rampCache[qi];
+      if(c)return c;
+      const t=qi/128;
+      let i=0;while(i<stops.length-2&&t>stops[i+1][0])i++;
+      const a=stops[i],b=stops[i+1];
+      const f=clamp((t-a[0])/Math.max(0.001,b[0]-a[0]),0,1);
+      const rgb=[0,1,2].map(k=>Math.round(a[1][k]+(b[1][k]-a[1][k])*f));
+      c="#"+rgb.map(v=>v.toString(16).padStart(2,"0")).join("");
+      rampCache[qi]=c;
+      return c;
+    };
+    for(let x=0;x<160*S;x++){
+      const fx=x/S; /* 従来座標系での位置(形の式は従来通り) */
+      /* 根本の収束: fx=0で一点、fx=56で全幅になる(やや膨らんだ楔形) */
+      const rootTaper=fx<56?Math.pow(fx/55,0.75):1;
       /* 先端(右)で尖る */
-      const tipTaper=x>124?Math.max(0.06,1-(x-124)/36):1;
+      const tipTaper=fx>124?Math.max(0.06,1-(fx-124)/36):1;
       const taper=Math.min(rootTaper,tipTaper);
-      /* 上下の縁のギザギザ: 列ごとの固定値×振幅で、後半ほど大きく崩れる */
-      const jag=((x>>2)%3===0?0.55:0)+bandHash(x,3)*0.75;
+      /* 上下の縁のギザギザ: 従来の列ごとの値に、細かい揺らぎを少し足す */
+      const jag=((Math.floor(fx)>>2)%3===0?0.55:0)
+        +bandHash(Math.floor(fx),3)*0.75+bandHash(x>>2,7)*0.22;
       const half=Math.max(0,
-        (12.6*openF*(x<56?rootOpen:1)-jag*jagAmp)*taper);
+        (12.6*openF*(fx<56?rootOpen:1)-jag*jagAmp)*taper);
       /* 衝撃の波: 胴体(56-124)を繰り返して描いても継ぎ目が出ないよう、
          波長は胴体の長さ68の約数(34)にして先端方向へ走らせる */
-      const wave=Math.sin(x*(Math.PI*4/68)-u*24)>waveTh;
-      for(let y=0;y<30;y++){
-        const d=Math.abs(y-14.5)/Math.max(half,0.001);
+      const wave=Math.sin(fx*(Math.PI*4/68)-u*24)>waveTh;
+      for(let y=0;y<30*S;y++){
+        const fy=y/S;
+        const d=Math.abs(fy-14.5)/Math.max(half,0.001);
         if(d>1)continue;
-        if(erode>0){ /* 縁から先に、最後は芯もディザで散る */
+        if(erode>0){ /* 縁から先に、最後は芯も細かいディザで散る */
           const ew=clamp((d-0.30)/0.70,0,1);
           const p=erode*ew*ew+Math.max(0,(u-0.82)/0.18)*0.55;
           if(bandHash(x,y)<p)continue;
         }
-        let bandIdx=d<coreF?0:d<coreF+0.34?1:d<coreF+0.64?2:3;
-        if(wave&&bandIdx>0&&d>0.12)bandIdx--; /* 波の所だけ一段明るく */
-        P.set(x,y,pal[bandIdx]);
+        let de=d;
+        if(wave&&d>0.12)de-=0.15; /* 波の所だけ滑らかに一段明るく */
+        /* 微細な濃淡: 細かい粒の質感を足す(形は変えない) */
+        de+=(bandHash(x>>3,y>>2)-0.5)*0.07+(bandHash(x>>1,y>>1)-0.5)*0.03;
+        P.set(x,y,rampCol(de));
       }
     }
-    /* 流れる筋: 先端方向へ流れ、後半は上下へ散りながら短くなって消える */
-    for(let i=0;i<7;i++){
-      const y=5+i*3.4+(u>0.6?(i%2?1:-1)*(u-0.6)*7:0);
+    /* 流れる筋: 細く本数を増やし、先端方向へ流れ、後半は上下へ
+       散りながら短くなって消える */
+    for(let i=0;i<18;i++){
+      const fy=2.4+i*1.42+(u>0.6?(i%2?1:-1)*(u-0.6)*7:0);
       const x0=58+(((i*29)%44)+u*96)%64;
       const lenS=(16+(i%3)*7)*(0.5+0.5*Math.min(1,u*4))
         *(u>0.8?Math.max(0,1-(u-0.8)*3.5):1);
       if(lenS<3)continue;
-      P.rect(x0,y,lenS,1.6,u<0.55?pal[0]:pal[1]);
+      P.rect(x0*S,fy*S,lenS*S,1.8,
+        u<0.55?(i%3?pal[0]:pal[1]):pal[1]);
     }
-    /* 閃き: 開く時に大きく、消える時に小さく */
+    /* 閃き: 開く時に大きく、消える時に小さく(線は細く) */
     const sp=Math.sin(Math.PI*Math.min(1,u*1.35));
-    if(sp>0.25){P.sparkle(146,6,3*sp,pal[1]);P.sparkle(112,25,2.5*sp,pal[1])}
+    if(sp>0.25){P.sparkle(146*S,6*S,3*sp*S*0.8,pal[1]);
+      P.sparkle(112*S,25*S,2.5*sp*S*0.8,pal[1])}
     /* 崩れた破片: 後半に縁から外へ飛びながら小さくなって消える */
     if(u>0.5){
       const ft=(u-0.5)/0.5;
-      for(let i=0;i<9;i++){
+      for(let i=0;i<14;i++){
         if(bandHash(i,11)<ft*0.55)continue;
         const fx=62+((i*37)%58)+ft*16;
         const fy=14.5+(i%2?1:-1)*(8+ft*5+(i%3)*1.5);
-        const sz=ft<0.5?2:1;
-        P.rect(fx,fy,sz,sz,i%3?pal[2]:pal[1]);
+        const sz=ft<0.5?5:3;
+        P.rect(fx*S,fy*S,sz,sz,i%3?pal[2]:pal[1]);
       }
     }
   },null);
@@ -3099,6 +3133,61 @@ const ATK={};
     (_,fr)=>band(["#ffffff","#d7e6f5","#9db8d8","#5f7fa8"],fr));
   ATK.bandEvo=Array.from({length:BAND_FRAMES},
     (_,fr)=>band(["#ffffff","#ffe9a3","#f5c542","#c98f1d"],fr));
+
+  /* ===== 自機周辺で振りかぶる大剣本体(銀/金) =====
+     溜めの間に自機の周りで構えて振る剣そのもの。帯と同じく細かい
+     ドット(320x84)で、刃・樋(中心の溝)・鍔・柄・柄頭を描く。
+     柄の中心(x=44)が回転の軸で、刃先(x=312)が振りの判定半径に届く */
+  const bladeSprite=evo=>atkCanvas(320,84,P=>{
+    const cy=42;
+    const mix=(c1,c2,t)=>{
+      const a=hexRgb(c1),b=hexRgb(c2);
+      return "#"+[0,1,2].map(k=>Math.round(a[k]+(b[k]-a[k])*clamp(t,0,1))
+        .toString(16).padStart(2,"0")).join("");
+    };
+    /* 刃: 鍔(x=74)から刃先(x=312)へ。先端で尖り、上下の刃は白く光る */
+    const faceHi=evo?"#fff6d8":"#eef4fc",face=evo?"#f2c14e":"#b9c9dd",
+          faceLo=evo?"#c98f1d":"#7d95b5",fuller=evo?"#9a6d14":"#5f7fa8";
+    for(let x=74;x<314;x++){
+      const t=(x-74)/238;
+      let half=15.5*(1-t*0.22);
+      if(t>0.80){const q=(t-0.80)/0.20;half*=Math.sqrt(Math.max(0,1-q*q))}
+      for(let y=0;y<84;y++){
+        const dy=y-cy,d=Math.abs(dy)/Math.max(half,0.001);
+        if(d>1)continue;
+        let c;
+        if(Math.abs(dy)<1.7&&t<0.86)c=fuller; /* 樋(中心の溝) */
+        else if(d>0.86)c="#ffffff"; /* 刃の光 */
+        else{ /* 上面は明るく下面は暗く、刃先へ向けて明るくなる */
+          const base=dy<0?mix(faceHi,face,d):mix(face,faceLo,d);
+          c=mix(base,"#ffffff",t*0.25+(bandHash(x>>2,y>>1)-0.5)*0.10);
+        }
+        P.set(x,y,c);
+      }
+    }
+    /* 鍔: 縦の棒に金の粒と中央の宝石 */
+    const guardC=evo?"#c98f1d":"#8a6a2e",guardHi=evo?"#ffe9a3":"#e8c15a";
+    for(let y=cy-31;y<=cy+31;y++)for(let x=62;x<75;x++){
+      const edge=Math.abs(y-cy)/31;
+      if(edge>0.92&&Math.abs(x-68)>2)continue; /* 両端を丸める */
+      P.set(x,y,mix(guardHi,guardC,Math.abs(x-68)/7+edge*0.35));
+    }
+    P.ellipse(68,cy-27,4,4,guardHi);P.ellipse(68,cy+27,4,4,guardHi);
+    P.poly([[68,cy-7],[74,cy],[68,cy+7],[62,cy]],evo?"#9b5de5":"#8a4dff");
+    P.set(66,cy-2,"#ffffff");
+    /* 柄: 斜め巻きの縞 */
+    for(let x=27;x<62;x++)for(let y=cy-6;y<=cy+6;y++){
+      if(Math.abs(y-cy)>6-Math.abs(x-44)*0.04)continue;
+      P.set(x,y,Math.floor((x+y)/6)%2?"#5a3d22":"#7a5636");
+    }
+    /* 柄頭: 金の円に宝石 */
+    P.ellipse(19,cy,9,9,guardC);
+    P.ellipse(19,cy,6,6,guardHi);
+    P.ellipse(19,cy,3,3,evo?"#9b5de5":"#8a4dff");
+    P.set(17,cy-3,"#ffffff");
+  },evo?"#4a3208":"#1c2733");
+  ATK.blade=bladeSprite(false);
+  ATK.bladeEvo=bladeSprite(true);
 
   /* ===== 爆発 24フレーム(炎/赤黒/金) =====
      単純な星型ではなく、ノイズでうねる火球として細かく描く。
@@ -3351,9 +3440,9 @@ const ATK={};
     ATK.bandEvoGlow=[];
     for(let fr=0;fr<BAND_FRAMES;fr+=2){
       const spr=ATK.bandEvo[fr];
-      const outer=makeGlow(spr,"#e09a12",3.2,BAND_GLOW_PAD,3);
-      const mid=makeGlow(spr,"#f5c542",1.9,BAND_GLOW_PAD,3);
-      const inner=makeGlow(spr,"#ffe9a3",1.1,BAND_GLOW_PAD,3);
+      const outer=makeGlow(spr,"#e09a12",12.8,BAND_GLOW_PAD,1);
+      const mid=makeGlow(spr,"#f5c542",7.6,BAND_GLOW_PAD,1);
+      const inner=makeGlow(spr,"#ffe9a3",4.4,BAND_GLOW_PAD,1);
       const glow=document.createElement("canvas");
       glow.width=outer.width;glow.height=outer.height;
       const gx=glow.getContext("2d");
@@ -3361,7 +3450,7 @@ const ATK={};
       gx.globalAlpha=0.95;gx.drawImage(outer,0,0);gx.drawImage(outer,0,0);
       gx.globalAlpha=0.78;gx.drawImage(mid,0,0);
       gx.globalAlpha=0.88;gx.drawImage(inner,0,0);
-      ATK.bandEvoGlow[fr]=glow; /* 解像度は帯スプライトの3倍 */
+      ATK.bandEvoGlow[fr]=glow; /* 帯スプライト自体が4倍解像度なので等倍で焼く */
     }
   }
   /* なめらかな放射グラデーションの光(龍・アンクの後光と爆発の閃光) */
@@ -5399,8 +5488,8 @@ function explodeAnkh(w,s){
   areaDamage(p.x,p.y,radius,dmg,320);
 }
 /* 大剣の溜め粒子: 出る前の短い溜め時間に、自機の周りと大剣が出る
-   方向から光や火花の粒子が根本へ集まってくる。溜めの間は大剣本体も
-   予告線も出さず、粒子だけ。集まるほど濃く速くなり、溜め終わりの
+   方向から光や火花の粒子が根本へ集まってくる。溜めの間は自機周辺で
+   振りかぶる剣とこの粒子が見える。集まるほど濃く速くなり、溜め終わりの
    瞬間に根本へ吸い込まれて消える */
 function spawnGreatswordCharge(bd,dt){
   const k=clamp(bd.t/bd.charge,0,1);
@@ -5437,6 +5526,112 @@ function spawnGreatswordCharge(bd,dt){
     spawnPart(gx+rand(-7,7),gy+rand(-7,7),dx*rand(6,30),dy*rand(6,30),
       rand(0.1,0.18),"#ffffff",Math.random()<0.4?8:6,0,0.2,"greatsword",
       {alpha:0.9,fade:"in"});
+}
+/* 自機周辺の振りかぶり: 溜めの前半で大剣を後ろへ構え(振りかぶり)、
+   溜めの後半で一気に振り抜いて、帯が出る瞬間に刃が敵の方向を向き、
+   そのまま振り切って消える。戻り値は敵方向(bd.ang)からの角度のずれと
+   濃さ。溜め時間そのものは変えず、その中で構え→振りを収める */
+function greatswordSwingAt(bd,t){
+  const C=bd.charge,windEnd=C*0.6;
+  if(t<0||t>C+0.30)return null;
+  let off,alpha=1;
+  if(t<windEnd){ /* 構え: 後ろへゆっくり振りかぶる */
+    const k=clamp(t/Math.max(0.01,windEnd),0,1);
+    off=-2.05-0.70*(1-Math.pow(1-k,3));
+    alpha=clamp(t/0.07,0,1);
+  }else if(t<C){ /* 振り: 加速しながら敵方向へ振り抜く */
+    const k=(t-windEnd)/Math.max(0.01,C-windEnd);
+    off=-2.75+2.75*Math.pow(k,1.7);
+  }else{ /* 振り切り: 減速しながら薄れて消える */
+    const k=clamp((t-C)/0.13,0,1);
+    off=0.88*(1-Math.pow(1-k,2.4));
+    alpha=1-clamp((t-C-0.06)/0.22,0,1);
+  }
+  return{off,alpha};
+}
+/* 自機周辺の振りの判定: 刃が掃いた扇形の範囲(swingR以内で、前の
+   フレームから今のフレームまでに刃が通った角度)に入った敵に、
+   帯と同じ威力で1回だけ当たる。帯の判定に加えて、自機の近く
+   (横や後ろ寄り)の敵にも振りが当たる */
+function greatswordSwingHit(bd,t0,t1){
+  const C=bd.charge,s0=Math.max(t0,C*0.6),s1=Math.min(t1,C+0.13);
+  if(s1<=s0)return;
+  const a0=greatswordSwingAt(bd,s0),a1=greatswordSwingAt(bd,s1);
+  if(!a0||!a1)return;
+  const lo=Math.min(a0.off,a1.off),hi=Math.max(a0.off,a1.off);
+  const R=bd.swingR||170;
+  if(!bd.swingHit)bd.swingHit=new Set();
+  const inSwing=(x,y,er)=>{
+    const dx=x-bd.x,dy=y-bd.y,dist=Math.hypot(dx,dy);
+    if(dist>R+er)return false;
+    if(dist<=34)return true; /* 自機のすぐそばは刃の根元が掃く */
+    let rel=Math.atan2(dy,dx)-bd.ang;
+    rel=Math.atan2(Math.sin(rel),Math.cos(rel));
+    const margin=0.14+Math.atan2(er+12,Math.max(dist,42));
+    return rel>=lo-margin&&rel<=hi+margin;
+  };
+  for(const e of[...G.enemies]){
+    if(e.dead||bd.swingHit.has(e)||!inSwing(e.x,e.y,e.size*.34))continue;
+    bd.swingHit.add(e);
+    /* ノックバックは振りの接線方向+外向きへ吹き飛ばす */
+    const ea=Math.atan2(e.y-bd.y,e.x-bd.x);
+    damageEnemy(e,bd.dmg,
+      -Math.sin(ea)*260+Math.cos(ea)*140,
+      Math.cos(ea)*260+Math.sin(ea)*140);
+    for(let i=0;i<3;i++)
+      spawnPart(e.x+rand(-8,8),e.y+rand(-8,8),
+        -Math.sin(ea)*rand(120,300)+rand(-40,40),
+        Math.cos(ea)*rand(120,300)+rand(-40,40),
+        rand(.2,.4),bd.evo?"#f7dc8f":"#d7e6f5",4,520,0.3,"greatsword");
+  }
+  if(G.boss&&!G.boss.dead&&!bd.swingBossHit
+    &&inSwing(G.boss.x,G.boss.y,CFG.boss.size*.36)){
+    bd.swingBossHit=true;damageBoss(bd.dmg);
+  }
+}
+/* 自機周辺の振りかぶりアニメーション描画: 構え→振り→振り切り。
+   振っている間は刃の残像と扇形の軌跡を重ねて速さを見せる。
+   刃先が判定半径(swingR)に届く大きさで描く */
+function drawGreatswordSwing(bd){
+  const cur=greatswordSwingAt(bd,bd.t);
+  if(!cur||cur.alpha<=0)return;
+  const R=bd.swingR||170,spr=bd.evo?ATK.bladeEvo:ATK.blade;
+  if(!spr)return;
+  const wd=R*320/268,hd=wd*spr.height/spr.width; /* 刃先(x=312)がRに届く */
+  const drawBlade=(off,alpha)=>{
+    ctx.save();ctx.translate(bd.x,bd.y);ctx.rotate(bd.ang+off);
+    ctx.globalAlpha=alpha;
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+    ctx.drawImage(spr,-44/320*wd,-hd/2,wd,hd);
+    ctx.restore();
+  };
+  /* 振りの軌跡: 刃が掃いた扇形を薄く光らせる */
+  if(bd.t>bd.charge*0.6){
+    ctx.save();
+    ctx.globalCompositeOperation="lighter";
+    ctx.lineCap="round";
+    const arcFrom=bd.ang+Math.max(-2.75,cur.off-1.7);
+    ctx.globalAlpha=cur.alpha;
+    ctx.strokeStyle=bd.evo?"rgba(245,197,66,0.13)":"rgba(183,205,230,0.12)";
+    ctx.lineWidth=R*0.30;
+    ctx.beginPath();
+    ctx.arc(bd.x,bd.y,R*0.76,arcFrom,bd.ang+cur.off,false);
+    ctx.stroke();
+    ctx.strokeStyle=bd.evo?"rgba(255,233,163,0.26)":"rgba(234,243,255,0.24)";
+    ctx.lineWidth=Math.max(3,R*0.05);
+    ctx.beginPath();
+    ctx.arc(bd.x,bd.y,R*0.94,arcFrom,bd.ang+cur.off,false);
+    ctx.stroke();
+    ctx.globalAlpha=1;
+    ctx.restore();
+    /* 残像: 少し前の刃の位置を薄く重ねる */
+    for(let k=3;k>=1;k--){
+      const prev=greatswordSwingAt(bd,bd.t-0.02*k);
+      if(prev&&bd.t-0.02*k>bd.charge*0.6)
+        drawBlade(prev.off,cur.alpha*(0.10+0.07*(3-k)));
+    }
+  }
+  drawBlade(cur.off,cur.alpha);
 }
 /* 大剣の出現: 溜めが終わった瞬間に呼ばれ、横には振らず太い範囲攻撃が
    ずどーんと一気に出て、その瞬間に楔形の範囲へ判定を出す。
@@ -5753,9 +5948,10 @@ function updateWeapons(dt){
           segHits:w.evo?new Map():null});
       }
     }else if(def.behavior==="greatsword"){
-      /* 横には振らず、短い溜めの間に光の粒子が根本へ集まってから、
-         太い範囲攻撃がずどーんと一気に出る。溜めの間は大剣本体も
-         予告線も出さず粒子だけ。判定は出た瞬間に楔形の範囲へ出す
+      /* 短い溜めの間に自機の周りで大剣を振りかぶり、光の粒子が
+         根本へ集まってから、振り抜いた瞬間に太い範囲攻撃が
+         ずどーんと一気に出る。自機周辺の振りにも判定があり
+         (greatswordSwingHit)、帯の判定は出た瞬間に楔形の範囲へ出す
          (strikeGreatsword)。溜めは進化後ほど短くして連発の勢いを保つ。
          距離無限・根本収束・長いクールタイムは従来通りで、常に1本だけ */
       const vs2=viewSize();
@@ -5770,6 +5966,9 @@ function updateWeapons(dt){
       sfx("charge",charge+0.06);
       const bd={x:p.x,y:p.y-10,ang:baseA,len,w:wid,root,dmg:s.dmg,
         charge,t:0,dur:charge+linger,
+        /* 自機周辺の振りの届く半径: 帯の太さに連動して少し広がる */
+        swingR:clamp(120+wid*0.5,140,230),
+        swingHit:new Set(),swingBossHit:false,
         struck:false,partAcc:0,chargeAcc:0,evo:w.evo};
       G.bands.push(bd);
       spawnGreatswordCharge(bd,0.05); /* 溜めの粒子をすぐ出し始める */
@@ -6398,9 +6597,11 @@ function update(dt){
     r.r=lerp(10,r.maxR,1-Math.pow(1-rk,2.4))}
   G.rings=G.rings.filter(r=>r.t<0.6);
   for(const bd of G.bands){
+    const prevT=bd.t;
     bd.t+=dt;bd.x=p.x;bd.y=p.y-10; /* 根本は自機につながったまま溜めて出す */
+    greatswordSwingHit(bd,prevT,bd.t); /* 自機周辺の振りの判定 */
     if(!bd.struck&&bd.t>=bd.charge){bd.struck=true;strikeGreatsword(bd)}
-    else if(!bd.struck)spawnGreatswordCharge(bd,dt); /* 溜め中は粒子だけ */
+    else if(!bd.struck)spawnGreatswordCharge(bd,dt); /* 溜め中は振りかぶり+粒子 */
     /* 出たあとの余韻では土煙と破片が落ちていく */
     bd.partAcc=(bd.partAcc||0)+dt*(bd.struck?38:0);
     const dx=Math.cos(bd.ang),dy=Math.sin(bd.ang);
@@ -6577,8 +6778,8 @@ function render(){
     drawSprite(img,b.x,b.y+bob,CFG.boss.size,p.x<b.x,b.invulnT>0&&Math.floor(G.t*14)%2?0.55:1);
     ctx.filter="none";
   }
-  // 大剣の溜め中は本体も予告線も描かず、集まる粒子だけが見える
-  // (粒子は後段のパーティクル描画で描く)
+  // 大剣の溜め中は自機の周りで振りかぶる剣と集まる粒子が見える
+  // (剣は後段の帯描画で、粒子はパーティクル描画で描く)
   // アンク(周回) — 本体はドット絵、その下に発光ブラーと後光を強く出す。
   // 消える直前ほど光が強く大きく明滅して、爆発の予兆になる
   for(const w of G.weapons){
@@ -6871,13 +7072,14 @@ function render(){
     ctx.restore();
   }
   ctx.globalAlpha=1;
-  // 大剣の太い斬撃の帯(ドット絵スプライト)。横には振らず、
-  // 溜めの粒子が集まった瞬間に細い芯がずどーんと一気に伸びて、
-  // 太く開いて衝撃が走り、芯が光って縁が崩れ、残像が広がって
-  // 粒子に散って消える。形の変化は事前に焼いた24フレームで
-  // 滑らかにつなぎ、長さの伸びと濃さも連続して変える
+  // 大剣: 自機周辺の振りかぶり(構え→振り→振り切り)と太い斬撃の帯。
+  // 帯は振り抜いた瞬間に細い芯がずどーんと一気に伸びて、太く開いて
+  // 衝撃が走り、芯が光って縁が崩れ、残像が広がって粒子に散って消える。
+  // 形の変化は事前に焼いた24フレーム(細かいドット)で滑らかにつなぎ、
+  // 長さの伸びと濃さも連続して変える
   for(const bd of G.bands){
-    if(bd.t<bd.charge)continue; /* 溜め中は刃を表示しない */
+    drawGreatswordSwing(bd); /* 自機周辺の振りかぶりアニメーション */
+    if(bd.t<bd.charge)continue; /* 溜め中は帯を表示しない */
     const frames=bd.evo?ATK.bandEvo:ATK.band;
     const k=clamp((bd.t-bd.charge)/Math.max(0.01,bd.dur-bd.charge),0,1);
     const fr=Math.min(frames.length-1,Math.floor(k*frames.length));
@@ -6891,25 +7093,26 @@ function render(){
     const wdt=Math.max(8,Math.round(bd.w/4)*4);
     /* 根本は自機につながる一点へ収束する形を一度だけ描き、画面の端まで
        届く長さでも絵が伸びないよう胴体部分を繰り返して、最後に尖った
-       先端を置く(スプライトは根本0-56/胴体56-124/先端124-160)。
+       先端を置く(スプライトは4倍解像度で根本0-224/胴体224-496/
+       先端496-640、高さ120)。
        pad>0の発光ブラー用スプライトは周りに余白があるので、
        根本の左と先端の右と上下へ余白ぶん広げて描く(ssは解像度倍率) */
     const drawBand=(img,pad,ss,lw,ww,aa)=>{
       const rootLen=Math.min(lw*0.6,bd.root||Math.max(100,ww*1.6));
       const tipLen=Math.min(240,lw*0.25);
       const bodyEnd=Math.max(rootLen,lw-tipLen);
-      const padD=pad*ww/30,hh=ww+padD*2,top=-ww/2-padD;
+      const padD=pad*ww/120,hh=ww+padD*2,top=-ww/2-padD;
       ctx.globalAlpha=aa;
-      ctx.drawImage(img,0,0,(pad+56)*ss,img.height,
+      ctx.drawImage(img,0,0,(pad+224)*ss,img.height,
         -padD,top,rootLen+padD,hh);
       let bx=rootLen;
       while(bx<bodyEnd){
         const segLen=Math.min(280,bodyEnd-bx);
-        ctx.drawImage(img,(pad+56)*ss,0,68*ss,img.height,
+        ctx.drawImage(img,(pad+224)*ss,0,272*ss,img.height,
           bx,top,segLen,hh);
         bx+=segLen;
       }
-      ctx.drawImage(img,(pad+124)*ss,0,(36+pad)*ss,img.height,
+      ctx.drawImage(img,(pad+496)*ss,0,(144+pad)*ss,img.height,
         bodyEnd,top,lw-bodyEnd+padD,hh);
     };
     ctx.save();ctx.translate(bd.x,bd.y);ctx.rotate(bd.ang);
@@ -6923,12 +7126,14 @@ function render(){
          につれて弱まる。形は2フレームに1枚焼いた発光が追随する */
       const gs=clamp((k-0.25)/0.75,0,1);
       const genv=k<0.25?0.45+0.55*(k/0.25):1-0.90*(gs*gs*(3-2*gs));
-      drawBand(ATK.bandEvoGlow[fr-(fr&1)],BAND_GLOW_PAD,3,
+      drawBand(ATK.bandEvoGlow[fr-(fr&1)],BAND_GLOW_PAD,1,
         drawLen,wdt,0.95*genv);
       ctx.globalCompositeOperation="source-over";
-      ctx.imageSmoothingEnabled=false;
     }
+    /* 細かいドットを滑らかな質感で見せるため、帯本体は補間して描く */
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
     drawBand(spr,0,1,drawLen,wdt,alpha);
+    ctx.imageSmoothingEnabled=false;
     ctx.restore();
   }
   ctx.globalAlpha=1;
