@@ -9047,7 +9047,7 @@ function explodeDarkFire(b){
     flip:Math.random()<0.5,popIdx:0,glow:0.3});
   spawnExplosionFx(b.x,b.y,visR,"dark",0.9);
   G.rings.push({x:b.x,y:b.y,r:4,maxR:b.area*1.25/3,t:0,color:"#ff4d3d"});
-  sfx("kill");G.shake=Math.max(G.shake,3);
+  sfx("kill"); /* 進化黒魔術の爆発では画面を揺らさない */
   areaDamage(b.x,b.y,b.area,b.dmg,240);
 }
 function explodeAnkh(w,s){
