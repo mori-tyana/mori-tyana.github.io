@@ -3639,7 +3639,7 @@ const ATK={};
      膨らんで溶けるので、形が変わるアニメーションになる。
      生成は全部で数秒かかるため、読み込み時に一括で焼くと画面が
      長く止まる。そこでジェネレータにして数行ごとに区切り、
-     下のスケジューラがアイドル時間に少しずつ事前生成して
+     下のスケジューラが描画フレームごとに一定時間ずつ事前生成して
      キャッシュする。発動時は生成済みフレームを貼るだけになる。
      生成直後に等倍で一度描いて温めるので、初回描画で大きな絵の
      転送が発動時に集中することもない */
@@ -3655,23 +3655,24 @@ const ATK={};
        上下に回り込む降着円盤の光・傾いた降着円盤・極ジェット)を
        置き、爆発の煙と火球はその背後と周囲に回す。
        画素ごとの配列確保を避け、色は使い回しの配列に書く */
-    /* アンク進化は進化前(boomGold)を高解像度化した色合いにする:
-       火の色帯は進化前と同じ並びで、最外周の深紫#4a2a8a→紫の縁
-       #6a3fb8→暗い金#a86a12→#dd9420→#f2c14e→薄金#fff2b8→白。
-       煙も進化前と同じ紫灰(#463a5e〜#a08ab8)に戻し、金の火球を
-       紫の縁と紫灰の煙が包む配分にする */
+    /* アンク進化は金と紫が全体に混ざり合う配分にする:
+       火の色帯自体に紫を中層まで食い込ませ(深紫#2e1466→紫
+       #5e2ea6→鮮紫#8a4dff→桃紫#c95da8→金#e89a2c→#f2c14e→
+       薄金#fff2b8→白)、さらに下の乱流の紫雲・中央の紫殻で
+       白熱した芯以外のほぼ全域に紫を入り混ぜる。煙も灰を抜いて
+       彩度の高い紫(#38225e〜#b39ae0)にする */
     const FIRE=isUlt
       ?[C("#241038"),C("#46247f"),C("#7b3fd4"),C("#c98a2d"),C("#f2c14e"),C("#fff2b8"),C("#ffffff")]
-      :[C("#4a2a8a"),C("#6a3fb8"),C("#a86a12"),C("#dd9420"),C("#f2c14e"),C("#fff2b8"),C("#ffffff")];
+      :[C("#2e1466"),C("#5e2ea6"),C("#8a4dff"),C("#c95da8"),C("#e89a2c"),C("#f2c14e"),C("#fff2b8"),C("#ffffff")];
     const SMOKE=isUlt
       ?[C("#241a3e"),C("#3a2c5e"),C("#5e5178"),C("#8a7ab8"),C("#c9b8e8")]
-      :[C("#463a5e"),C("#5e5178"),C("#7a6a94"),C("#a08ab8")];
+      :[C("#38225e"),C("#553a8f"),C("#7a5cc0"),C("#b39ae0")];
     const DISK_RAMP=[C("#2c0f4a"),C("#7b3fd4"),C("#dd9420"),C("#ffd23d"),C("#ffffff")];
     /* 衝撃波の球殻は紫(#b07dff)、地面の輪は薄紫の土煙
        (#cbb8d8)、地面の影は紫の影(#463a5e) */
-    const SHELL_OUT=isUlt?C("#9b5de5"):C("#b07dff");
-    const RING_DUST=isUlt?C("#c9b8e8"):C("#cbb8d8");
-    const RING_DARK=isUlt?C("#3d1e73"):C("#463a5e");
+    const SHELL_OUT=isUlt?C("#9b5de5"):C("#a86bff");
+    const RING_DUST=isUlt?C("#c9b8e8"):C("#b794e0");
+    const RING_DARK=isUlt?C("#3d1e73"):C("#3a2566");
     const GOLD=C("#f2c14e"),PALE=C("#fff7d6"),VIO=C("#9b5de5"),
           DEEPV=C("#3d1e73"),WHITE=C("#ffffff"),DUST=C("#c9b8e8"),
           MAGENTA=C("#b84dff"),SPHERE_A=C("#030208"),SPHERE_B=C("#1c0b38");
@@ -3692,45 +3693,64 @@ const ATK={};
        画素ごとは補間だけにする(値はfbmと同一)。数行ごとに区切る */
     const mkField=function*(ns,extra,sd){
       const H=S+extra,f=new Float32Array(S*H);
+      /* 列方向の補間位置は行によらず同じなので先に表へ焼く。
+         計算式は従来と同じで、場の値は変わらない */
       const oct=[[1,sd,0.55],[2.13,sd+9.2,0.30],[4.31,sd+17.7,0.15]]
         .map(o=>{
           const gw=Math.ceil(S*ns*o[0])+2,gh=Math.ceil(H*ns*o[0])+2;
           const g=new Float32Array(gw*gh);
           for(let j=0;j<gh;j++)for(let i=0;i<gw;i++)
             g[j*gw+i]=boomHash(i,j,o[1]);
-          return{mul:o[0],g,gw,w:o[2]};
+          const cix=new Int32Array(S),cux=new Float64Array(S);
+          for(let i=0;i<S;i++){
+            const x=i*ns*o[0],ix=Math.floor(x),fx=x-ix;
+            cix[i]=ix;cux[i]=fx*fx*(3-2*fx);
+          }
+          return{mul:o[0],g,gw,w:o[2],cix,cux};
         });
       for(let j=0;j<H;j++){
-        const by=j*ns;
+        const by=j*ns,rowOff=j*S;
+        /* 行方向の補間位置と格子の行頭をオクターブごとに先に求める */
+        const rows=oct.map(o=>{
+          const y=by*o.mul,iy=Math.floor(y),fy=y-iy;
+          return{base:iy*o.gw,uy:fy*fy*(3-2*fy)};
+        });
         for(let i=0;i<S;i++){
-          const bx=i*ns;let v=0;
-          for(let oi=0;oi<3;oi++){const o=oct[oi];
-            const x=bx*o.mul,y=by*o.mul;
-            const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy;
-            const ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);
-            const a=o.g[iy*o.gw+ix],b=o.g[iy*o.gw+ix+1],
-                  c=o.g[(iy+1)*o.gw+ix],d=o.g[(iy+1)*o.gw+ix+1];
+          let v=0;
+          for(let oi=0;oi<3;oi++){const o=oct[oi],rw=rows[oi];
+            const ix=o.cix[i],ux=o.cux[i],uy=rw.uy;
+            const a=o.g[rw.base+ix],b=o.g[rw.base+ix+1],
+                  c=o.g[rw.base+o.gw+ix],d=o.g[rw.base+o.gw+ix+1];
             v+=o.w*(a+(b-a)*ux+(c-a)*uy+(a-b-c+d)*ux*uy);
           }
-          f[j*S+i]=v;
+          f[rowOff+i]=v;
         }
-        if((j&7)===7)yield;
+        if((j&15)===15)yield;
       }
       return f;
     };
     const nF=yield* mkField(0.070/k,Math.ceil(28*k),seed);
     const n2F=yield* mkField(0.220/k,Math.ceil(44*k),seed+4.4);
     const hF=new Float32Array(S*S);
-    const dxA=new Float32Array(S*S),dyA=new Float32Array(S*S),
-          thA=new Float32Array(S*S);
+    /* dxは列、dyは行だけで決まるので1次元の表にする。陰影と地面の
+       影の列成分も先に焼いておく(値は従来の計算と同一)。
+       角度は必殺技だけ使う */
+    const colDx=new Float32Array(S),rowDy=new Float32Array(S),
+          colLam=new Float64Array(S),colGq=new Float64Array(S),
+          thA=isUlt?new Float32Array(S*S):null;
+    for(let i=0;i<S;i++){
+      colDx[i]=(i-(S-1)/2)/k;
+      colLam[i]=(-colDx[i]/48)*0.34;
+      colGq[i]=(colDx[i]/54)*(colDx[i]/54);
+    }
     for(let j=0;j<S;j++){
+      rowDy[j]=(j-(S-1)/2)/k;
       for(let i=0;i<S;i++){
-        const o=j*S+i,dx=(i-(S-1)/2)/k,dy=(j-(S-1)/2)/k;
+        const o=j*S+i;
         hF[o]=boomHash(i,j,seed+21);
-        dxA[o]=dx;dyA[o]=dy;
-        if(isUlt)thA[o]=Math.atan2(dy,dx); /* 角度は必殺技だけ使う */
+        if(isUlt)thA[o]=Math.atan2(rowDy[j],colDx[i]);
       }
-      if((j&7)===7)yield;
+      if((j&15)===15)yield;
     }
     /* 生成したフレームを等倍で一度描いて温めるための捨てキャンバス */
     const warm=document.createElement("canvas");warm.width=warm.height=S;
@@ -3745,56 +3765,65 @@ const ATK={};
        座標は交点を原点寄りに置いた正規化座標で、輪の中心(0,-0.36) */
     const emD=[0,0,0];
     /* 先細りの線分までの距離。棘・羽・横棒の先を鋭く絞るため、
-       半径を始点raから終点rbへ線形に変える */
-    const segT=(px,py,ax,ay,bx,by,ra,rb)=>{
+       半径を始点raから終点rbへ線形に変える。線分の向きと長さは
+       先に表へ焼き、姿は左右対称なので右半分だけを評価する
+       (距離の値は従来と同一) */
+    const mkSeg=(ax,ay,bx,by,ra,rb)=>{
       const dx=bx-ax,dy=by-ay;
-      const t=clamp(((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy||1),0,1);
-      return Math.hypot(px-(ax+dx*t),py-(ay+dy*t))-(ra+(rb-ra)*t);
+      return[ax,ay,ra,rb,dx,dy,1/(dx*dx+dy*dy||1)];
     };
-    /* 冠の棘は3本だけ。中央が高く、左右はアーチに沿って少し外へ傾く */
-    const SPIKES=[[-0.185,-0.755,-0.235,-0.905],[0,-0.835,0,-1.06],
-      [0.185,-0.755,0.235,-0.905]];
-    /* 翼羽は左右3枚ずつ。根元は本体の後ろに隠し、中ほどで幅を
+    const segT=(px,py,sg)=>{
+      const t=clamp(((px-sg[0])*sg[4]+(py-sg[1])*sg[5])*sg[6],0,1);
+      const ex=px-(sg[0]+sg[4]*t),ey=py-(sg[1]+sg[5]*t);
+      return Math.sqrt(ex*ex+ey*ey)-(sg[2]+(sg[3]-sg[2])*t);
+    };
+    /* 金の本体の線分: 冠の棘(中央と右。中央が高く、左右はアーチに
+       沿って少し外へ傾く)、横棒(中央が太く、端へ向かって細く
+       なりながら少し反り上がる)、縦棒(下へわずかに広がり、
+       先は雫型に尖らせて締める) */
+    const GOLD_SEGS=[
+      mkSeg(0,-0.835,0,-1.06,0.030,0.004),
+      mkSeg(0.185,-0.755,0.235,-0.905,0.030,0.004),
+      mkSeg(0,0.115,0.24,0.095,0.058,0.048),
+      mkSeg(0.24,0.095,0.44,0.055,0.048,0.030),
+      mkSeg(0,0.10,0,0.74,0.052,0.060),
+      mkSeg(0,0.74,0,0.93,0.060,0.006)];
+    /* 翼羽は右3枚ぶん。根元は本体の後ろに隠し、中ほどで幅を
        持たせて先を鋭く絞った葉型の羽を、扇状に重ねて流す */
-    const FEATHERS=[
+    const WING_SEGS=[];
+    for(const f of[
       [[0.04,0.15],[0.28,0.08],[0.52,0.10],[0.72,0.17]],
       [[0.04,0.24],[0.26,0.22],[0.48,0.27],[0.66,0.38]],
-      [[0.04,0.33],[0.24,0.35],[0.42,0.44],[0.56,0.57]]];
-    const FEATHER_R=[0.025,0.052,0.042,0.004];
-    /* 宝石は5つだけ: 中央の大粒、横棒の両端、輪の頂、縦棒 */
-    const GEMS=[[0,0.105,0.088],[0.44,0.055,0.037],[-0.44,0.055,0.037],
+      [[0.04,0.33],[0.24,0.35],[0.42,0.44],[0.56,0.57]]]){
+      const FR_=[0.025,0.052,0.042,0.004];
+      for(let i=0;i<3;i++)
+        WING_SEGS.push(mkSeg(f[i][0],f[i][1],f[i+1][0],f[i+1][1],
+          FR_[i],FR_[i+1]));
+    }
+    /* 宝石は中央の大粒、横棒の右端、輪の頂、縦棒(左端は対称) */
+    const GEMS=[[0,0.105,0.088],[0.44,0.055,0.037],
       [0,-0.715,0.042],[0,0.56,0.047]];
     const ankhField=(sx,sy)=>{
+      const ax=Math.abs(sx); /* 左右対称なので右半分で評価する */
       /* 金の本体: 下へ尖る涙型の輪(進化アンク本体と同じシルエット)。
          下半分で横を絞って尖らせ、交点へ細く収める */
       const qy=(sy+0.36)/0.37;
-      const pinch=1+0.85*Math.pow(Math.max(0,qy),2);
-      const qx=sx/0.255*pinch;
-      let g=Math.abs(Math.hypot(qx,qy)-1)*0.30-0.046;
+      const pinch=1+0.85*Math.max(0,qy)*Math.max(0,qy);
+      const qx=ax/0.255*pinch;
+      let g=Math.abs(Math.sqrt(qx*qx+qy*qy)-1)*0.30-0.046;
       /* 細いアーチ1本だけを輪の外に添え、下端は細く消えるように絞る */
-      let arch=Math.abs(Math.hypot(sx/0.365,(sy+0.36)/0.475)-1)*0.42-0.015
+      const aqx=ax/0.365,aqy=(sy+0.36)/0.475;
+      let arch=Math.abs(Math.sqrt(aqx*aqx+aqy*aqy)-1)*0.42-0.015
         +clamp((sy+0.30)/0.32,0,1)*0.017;
       g=Math.min(g,Math.max(arch,sy-0.02));
-      for(const sp of SPIKES)
-        g=Math.min(g,segT(sx,sy,sp[0],sp[1],sp[2],sp[3],0.030,0.004));
-      /* 横棒: 中央が太く、端へ向かって細くなりながら少し反り上がる */
-      for(const dir of[-1,1]){
-        g=Math.min(g,segT(sx,sy,0,0.115,dir*0.24,0.095,0.058,0.048));
-        g=Math.min(g,segT(sx,sy,dir*0.24,0.095,dir*0.44,0.055,0.048,0.030));
-      }
-      /* 縦棒: 下へわずかに広がり、先は雫型に尖らせて締める */
-      g=Math.min(g,segT(sx,sy,0,0.10,0,0.74,0.052,0.060));
-      g=Math.min(g,segT(sx,sy,0,0.74,0,0.93,0.060,0.006));
+      for(const sg of GOLD_SEGS)g=Math.min(g,segT(ax,sy,sg));
       /* 紫の翼羽(本体の後ろに回すので距離を分ける) */
       let w=9;
-      for(const dir of[-1,1])for(const f of FEATHERS)
-        for(let i=0;i<3;i++)
-          w=Math.min(w,segT(sx,sy,dir*f[i][0],f[i][1],
-            dir*f[i+1][0],f[i+1][1],FEATHER_R[i],FEATHER_R[i+1]));
+      for(const sg of WING_SEGS)w=Math.min(w,segT(ax,sy,sg));
       /* 紫の宝石 */
       let v=9;
       for(const gm of GEMS)
-        v=Math.min(v,Math.abs(sx-gm[0])+Math.abs(sy-gm[1])-gm[2]);
+        v=Math.min(v,Math.abs(ax-gm[0])+Math.abs(sy-gm[1])-gm[2]);
       emD[0]=g;emD[1]=w;emD[2]=v;
     };
     const diskCa=Math.cos(-0.14),diskSa=Math.sin(-0.14); /* 円盤の傾き */
@@ -3815,8 +3844,9 @@ const ATK={};
       const bhR=15.5*boomKey([0,0.08,0.22,0.7,0.9,1],
         [0.25,0.75,1,1,0.82,0.45],u);
       const diskA=boomKey([0,0.1,0.3,0.75,1],[0,0.55,1,1,0.35],u);
-      const diskShade=(er,eth,dxr)=>{
+      const diskShade=(er,dxr,dyr)=>{
         if(er<bhR*1.05||er>68)return -1;
+        const eth=Math.atan2(dyr/0.38,dxr);
         const prof=Math.pow(bhR*1.35/Math.max(er,bhR*1.35),1.15)
           *clamp((68-er)/20,0,1);
         const streak=0.55+0.45*Math.sin(eth*6-u*46+er*0.42
@@ -3834,29 +3864,49 @@ const ATK={};
         }
         return inten;
       };
+      /* フレーム内では変わらない値を先に求める(画素ごとの再計算を避ける) */
+      const shellR=0.22+u*1.12;
+      const smokeEdge=0.08+smokeF*0.46;
+      const soot=clamp((u-0.3)/0.35,0,1);
+      const innerR=0.12+0.40*Math.min(1,u*1.6);
+      const gaF=0.28*(u<0.7?u/0.7:1-(u-0.7)/0.3*0.6);
+      const wispF=clamp((u-0.22)/0.4,0,1);
+      const eqDenX=48*shellR*1.18,eqDenY=48*shellR*0.44;
+      const invEm=1/emScale;
       const c=document.createElement("canvas");c.width=c.height=S;
       const x=c.getContext("2d"),img=x.createImageData(S,S),data=img.data;
+      let pi=0,pj=0,dy0=0,dy=0,rowLam=0,rowGq=0,eqy2=0,rowFront=0;
       for(let o=0;o<S*S;o++){
-        if((o&1023)===1023)yield; /* 約2行ごとに区切って画面を止めない */
-        const dx=dxA[o],dy0=dyA[o],dy=dy0+rise,th=thA[o];
-        const rUnits=Math.sqrt(dx*dx+dy*dy),r=rUnits/48;
-        let dxr=0,dyr=0,er=999,eth=0;
+        if((o&4095)===4095)yield; /* 約8行ごとに区切って画面を止めない */
+        if(pi===S){pi=0;pj++}
+        if(pi===0){ /* 行が変わったら行成分を求め直す */
+          dy0=rowDy[pj];dy=dy0+rise;
+          rowLam=(-dy/48)*0.42;
+          rowGq=((dy0-38)/13)*((dy0-38)/13);
+          const eqy=(dy0-8)/eqDenY;eqy2=eqy*eqy;
+          rowFront=clamp((dy/48)*0.5+0.5,0,1);
+        }
+        const dx=colDx[pi],th=isUlt?thA[o]:0;
+        pi++;
+        const r2=dx*dx+dy*dy;
+        let dxr=0,dyr=0,er=999;
         if(isUlt){
           dxr=dx*diskCa-dy0*diskSa;dyr=dx*diskSa+dy0*diskCa;
-          er=Math.sqrt(dxr*dxr+(dyr/0.38)*(dyr/0.38));
-          eth=Math.atan2(dyr/0.38,dxr);
-        }
-        if(r>1.45&&er>76)continue;
+          const ery=dyr/0.38,er2=dxr*dxr+ery*ery;
+          if(r2>69.6*69.6&&er2>76*76)continue; /* r>1.45かつ円盤の外 */
+          er=Math.sqrt(er2);
+        }else if(r2>69.6*69.6)continue; /* r>1.45の外側は描かない */
+        const rUnits=Math.sqrt(r2),r=rUnits/48;
         const n=nF[o+off1],n2=n2F[o+off2],h=hF[o];
         /* 球としての陰影: 左上と手前(nz)が明るい */
         const sr=clamp(r/Math.max(Rexp,0.01),0,1.25);
         const nz=Math.sqrt(Math.max(0,1-Math.min(1,sr*sr)));
-        const lam=clamp(0.52+(-dx/48)*0.34+(-dy/48)*0.42+nz*0.55-sr*0.28,0,1.25);
+        const lam=clamp(0.52+colLam[pi-1]+rowLam+nz*0.55-sr*0.28,0,1.25);
         let has=false,fireHeat=-1,inBoom=false; /* 進化アンクを火・煙の色へ溶かすため覚える */
         /* 地面の影: 火球の下に薄い楕円の暗がり */
-        const gq=(dx/54)*(dx/54)+((dy0-38)/13)*((dy0-38)/13);
+        const gq=colGq[pi-1]+rowGq;
         if(gq<1&&u>0.06){
-          const ga=(1-gq)*0.28*(u<0.7?u/0.7:1-(u-0.7)/0.3*0.6);
+          const ga=(1-gq)*gaF;
           if(h<ga){setC(mixT(RING_DARK,SMOKE[1],h));has=true}
         }
         /* 乱流で膨らむ火球と煙 */
@@ -3864,7 +3914,6 @@ const ATK={};
           +((n-0.5)*1.05+(n2-0.5)*0.5)*0.62;
         if(dy>0)d-=smokeF*(dy/48)*0.55;
         if(d>=-0.16){
-          const smokeEdge=0.08+smokeF*0.46;
           if(d<smokeEdge){
             const keep=clamp((d+0.16)/0.36,0,1)*(1-smokeF*0.28)*0.85;
             if(h<=keep){
@@ -3872,8 +3921,8 @@ const ATK={};
                 clamp(0.18+lam*0.55+(n2-0.5)*0.35-smokeF*0.12,0,1));
               has=true;inBoom=true;
               if(lam>0.92&&d>smokeEdge-0.10)
-                mixC(isUlt?VIO:(n2>0.42?VIO:GOLD),0.45);
-                /* 煙の縁のリムライト: 紫と金が半々ほど混ざる */
+                mixC(isUlt?VIO:(n2>0.30?VIO:GOLD),0.55);
+                /* 煙の縁のリムライト: 大半が紫、たまに金が差す */
             }
           }else{
             let heat=clamp(0.08+d*0.58+coreF*0.36+(lam-0.55)*0.72
@@ -3882,46 +3931,59 @@ const ATK={};
             heat=clamp(Math.floor(heat*14+h*0.9)/14,0,1);
             fireHeat=heat;
             rampInto(col,FIRE,heat);has=true;inBoom=true;
-            /* 外側の冷えた炎に紫の斑を差す(乱流の模様で混ぜるので
-               別物が浮かず、金の火球の中の差し色になる) */
-            if(!isUlt&&heat<0.58&&n2>0.50)
-              mixC(VIO,0.52*clamp((0.58-heat)/0.58,0,1)
-                *clamp((n2-0.50)/0.28,0,1));
+            /* 紫をがっつり入り混ぜる: 大きな乱流の雲(n)と細かい
+               斑(n2)の両方で紫を混ぜ込み、白熱した芯以外のほぼ
+               全域で金と紫が入り混じるようにする。芯に近いほど
+               紫は少し弱まるが、明るい所にも紫の雲は残る */
+            if(!isUlt){
+              const cloud=clamp((n-0.42)/0.32,0,1);
+              const fleck=clamp((n2-0.42)/0.30,0,1);
+              const pv=clamp(cloud*0.85+fleck*0.55,0,1)
+                *clamp(1.15-heat*0.75,0.25,1);
+              if(pv>0.03)mixC(mixT(VIO,DEEPV,0.45-0.35*n2),0.80*pv);
+            }
             /* 中央にも紫の爆発を置く: 中心から広がる紫の殻と、
                乱流で斑になる紫の炎を火球の芯側へ入れる。白熱した
                芯ほど紫は弱く、冷めるにつれて中央の紫が浮かぶ。
                紋章はこの後で重なるので、金の姿は紫の上で際立つ */
             if(!isUlt){
-              const innerR=0.10+0.34*Math.min(1,u*1.6);
-              const iq=(r-innerR)/0.10;
+              const iq=(r-innerR)/0.13;
               const innerShell=1/(1+iq*iq);
-              const patch=clamp((n2-0.44)/0.30,0,1)
-                *clamp(1-r/0.62,0,1);
-              const pv=clamp(innerShell*0.95*(0.40+0.60*n2)
-                +patch*0.75,0,1)*clamp(1-heat*0.35,0.45,1);
-              if(pv>0.03)mixC(mixT(VIO,DEEPV,0.30-0.20*n),0.85*pv);
+              const patch=clamp((n2-0.40)/0.30,0,1)
+                *clamp(1-r/0.85,0,1);
+              const pv=clamp(innerShell*1.0*(0.45+0.55*n2)
+                +patch*0.9,0,1)*clamp(1-heat*0.25,0.55,1);
+              if(pv>0.03)mixC(mixT(VIO,DEEPV,0.30-0.20*n),0.90*pv);
             }
-            if(Math.abs(n-0.5)<0.04&&d>0.3)mixC(PALE,0.5);
-            const soot=clamp((u-0.3)/0.35,0,1);
-            if(soot>0&&h>1-0.10*soot&&d<0.55)mixC(SMOKE[0],0.65);
+            if(Math.abs(n-0.5)<0.04&&d>0.3)
+              mixC(isUlt?PALE:mixT(PALE,VIO,0.35),0.5);
+            if(soot>0&&h>1-0.10*soot&&d<0.55)
+              mixC(isUlt?SMOKE[0]:DEEPV,0.65);
           }
         }
-        /* 衝撃波: 乱流で途切れる球殻の輪と、地面を這う楕円の輪 */
-        const shellR=0.22+u*1.12;
-        const shellQ=(r-shellR)/0.03;
-        const shell=1/(1+shellQ*shellQ);
-        const shellA=shell*(1-u)*(0.35+0.65*lam)*0.28*(0.25+0.75*n2);
-        if(shellA>0.06&&h<shellA+0.25){
-          if(has)mixC(shellR>0.7?SHELL_OUT:PALE,clamp(shellA,0,0.8));
-          else if(h<shellA){setC(mixT(SHELL_OUT,PALE,clamp(lam,0,1)));has=true}
+        /* 衝撃波: 乱流で途切れる球殻の輪と、地面を這う楕円の輪。
+           輪から離れた画素では効きがしきい値以下になることが
+           分かっているので、計算自体を飛ばす(結果は同一) */
+        if(Math.abs(r-shellR)<=0.09){
+          const shellQ=(r-shellR)/0.03;
+          const shell=1/(1+shellQ*shellQ);
+          const shellA=shell*(1-u)*(0.35+0.65*lam)
+            *(isUlt?0.28:0.42)*(0.25+0.75*n2);
+          if(shellA>0.06&&h<shellA+0.25){
+            if(has)mixC(shellR>0.7?SHELL_OUT:PALE,clamp(shellA,0,0.8));
+            else if(h<shellA){setC(mixT(SHELL_OUT,PALE,clamp(lam,0,1)));has=true}
+          }
         }
-        const eqx=dx/(48*shellR*1.18),eqy=(dy0-8)/(48*shellR*0.44);
-        const eq=Math.sqrt(eqx*eqx+eqy*eqy);
-        const eringQ=(eq-1)/0.05;
-        const ering=1/(1+eringQ*eringQ)*(1-u)*0.45;
-        if(ering>0.08&&dy0>-6&&h<ering){
-          if(has)mixC(RING_DUST,0.55);
-          else{setC(mixT(RING_DARK,RING_DUST,ering));has=true}
+        if(dy0>-6){
+          const eqx=dx/eqDenX,eq2=eqx*eqx+eqy2;
+          if(eq2>0.79&&eq2<1.235){
+            const eringQ=(Math.sqrt(eq2)-1)/0.05;
+            const ering=1/(1+eringQ*eringQ)*(1-u)*0.45;
+            if(ering>0.08&&h<ering){
+              if(has)mixC(RING_DUST,0.55);
+              else{setC(mixT(RING_DARK,RING_DUST,ering));has=true}
+            }
+          }
         }
         if(!isUlt&&emKeep>0&&inBoom){
           /* 進化アンクが薄く浮かび上がる: 爆発の中で、冠・彫金
@@ -3932,7 +3994,7 @@ const ATK={};
              する序盤はほとんど見えず、火球が冷えて煙に変わるに
              つれて浮かび上がり、最後は煙と一緒に溶けて消える。
              火・煙の無い所(背景・地面の影だけの所)には描かない */
-          const ex=dx/emScale,ey=dy/emScale;
+          const ex=dx*invEm,ey=dy*invEm;
           if(Math.abs(ex)<0.78&&ey>-1.12&&ey<1.05){
             ankhField(ex,ey);
             const turb=0.62+0.38*clamp((n-0.22)/0.56,0,1);
@@ -3960,19 +4022,21 @@ const ATK={};
         if(isUlt){
           const r0=Math.sqrt(dx*dx+dy0*dy0);
           /* 極ジェット: 上下へ伸びる紫白の噴流 */
-          const jetW=2.6+Math.abs(dy0)*0.055
-            +Math.sin(dy0*0.22-u*26)*0.8;
-          if(Math.abs(dx)<jetW&&Math.abs(dy0)>bhR*0.8&&Math.abs(dy0)<68){
-            const ja=diskA*(1-Math.abs(dy0)/72)
-              *(1-Math.abs(dx)/jetW)*0.75;
-            if(h<ja){
-              if(has)mixC(mixT(VIO,PALE,0.4),clamp(ja,0,0.75));
-              else{setC(mixT(DEEPV,VIO,ja));has=true}
+          if(Math.abs(dy0)>bhR*0.8&&Math.abs(dy0)<68&&Math.abs(dx)<7.2){
+            const jetW=2.6+Math.abs(dy0)*0.055
+              +Math.sin(dy0*0.22-u*26)*0.8;
+            if(Math.abs(dx)<jetW){
+              const ja=diskA*(1-Math.abs(dy0)/72)
+                *(1-Math.abs(dx)/jetW)*0.75;
+              if(h<ja){
+                if(has)mixC(mixT(VIO,PALE,0.4),clamp(ja,0,0.75));
+                else{setC(mixT(DEEPV,VIO,ja));has=true}
+              }
             }
           }
           /* 降着円盤の奥側: 暗い球に隠れる */
-          if(dyr<0){
-            const inten=diskShade(er,eth,dxr);
+          if(dyr<0&&er>=bhR*1.05&&er<=68){
+            const inten=diskShade(er,dxr,dyr);
             if(inten>=0&&h<inten+0.15){
               if(has)mixC(diskC,clamp(inten,0,0.92));
               else{setC(diskC);has=true}
@@ -3994,25 +4058,30 @@ const ATK={};
               if(edge>0.9)mixC(VIO,(edge-0.9)*2);
             }
           }
-          /* 重力レンズ: 円盤の光が球の上下に回り込む弧 */
-          const haloQ=(r0-bhR*1.24)/(bhR*0.20);
-          const halo=1/(1+haloQ*haloQ);
-          const arc=0.25+0.75*Math.abs(Math.sin(th));
-          const ha=diskA*halo*arc*(0.65+0.35*Math.sin(th*8-u*40))*1.25;
-          if(ha>0.07&&r0>bhR*0.96&&h<ha+0.2){
-            if(has)mixC(mixT(GOLD,PALE,arc*0.6),clamp(ha,0,0.9));
-            else{setC(mixT(VIO,PALE,ha));has=true}
+          /* 重力レンズ: 円盤の光が球の上下に回り込む弧。
+             球から離れた画素では効きがしきい値以下なので飛ばす */
+          if(r0>bhR*0.35&&r0<bhR*2.2){
+            const haloQ=(r0-bhR*1.24)/(bhR*0.20);
+            const halo=1/(1+haloQ*haloQ);
+            const arc=0.25+0.75*Math.abs(Math.sin(th));
+            const ha=diskA*halo*arc*(0.65+0.35*Math.sin(th*8-u*40))*1.25;
+            if(ha>0.07&&r0>bhR*0.96&&h<ha+0.2){
+              if(has)mixC(mixT(GOLD,PALE,arc*0.6),clamp(ha,0,0.9));
+              else{setC(mixT(VIO,PALE,ha));has=true}
+            }
           }
           /* 光子環: 球の縁を囲む細く強い輪 */
-          const prQ=(r0-bhR*1.045)/(bhR*0.045);
-          const pr=1/(1+prQ*prQ);
-          if(pr*diskA>0.1&&h<pr){
-            if(!has){setC(WHITE);has=true}
-            mixC(WHITE,clamp(pr*diskA,0,0.95));
+          if(r0>bhR*0.85&&r0<bhR*1.25){
+            const prQ=(r0-bhR*1.045)/(bhR*0.045);
+            const pr=1/(1+prQ*prQ);
+            if(pr*diskA>0.1&&h<pr){
+              if(!has){setC(WHITE);has=true}
+              mixC(WHITE,clamp(pr*diskA,0,0.95));
+            }
           }
           /* 降着円盤の手前側: 球の下部を横切る */
-          if(dyr>=0){
-            const inten=diskShade(er,eth,dxr);
+          if(dyr>=0&&er>=bhR*1.05&&er<=68){
+            const inten=diskShade(er,dxr,dyr);
             if(inten>=0&&h<inten+0.15){
               if(has)mixC(diskC,clamp(inten,0,0.92));
               else{setC(diskC);has=true}
@@ -4022,10 +4091,9 @@ const ATK={};
         /* 前面を流れる煙: 火球・紋章・円盤の下部を部分的に隠して
            奥行きを出す */
         if(has&&u>0.22){
-          const front=clamp((dy/48)*0.5+0.5,0,1);
-          const wisp=clamp((n2-0.58)*2.4,0,1)
-            *clamp((u-0.22)/0.4,0,1)*front;
-          if(wisp>0.03&&h<0.35+wisp*0.65)mixC(SMOKE[1],wisp*0.55);
+          const wisp=clamp((n2-0.58)*2.4,0,1)*wispF*rowFront;
+          if(wisp>0.03&&h<0.35+wisp*0.65)
+            mixC(SMOKE[1],wisp*(isUlt?0.55:0.65));
         }
         if(!has)continue;
         const oo=o*4;
@@ -4043,49 +4111,70 @@ const ATK={};
     }
   };
   /* フレームの入れ物だけ先に用意し、生成はスクリプト実行後に
-     アイドル時間へ分割して事前計算・キャッシュする。必殺技の方が
-     先に使えるようになるので必殺技を先に焼く。生成済みのフレーム
-     から順に使え、間に合っていない間は描画側が近いフレームや
-     金の爆発で代用するので、発動が生成待ちで止まることはない */
+     描画フレームごとに分割して事前計算・キャッシュする。
+     アンク進化の爆発は武器テスト開始から約5秒で起きるため、
+     必殺技より先に焼く。以前はアイドル時間(requestIdleCallback)で
+     少しずつ焼いていたが、ゲーム中はアイドルがほぼ来ず、
+     タイムアウト頼みで生成が極端に遅くなり、最初の爆発に代用の
+     金の爆発が出ていた。今は描画フレームごとに一定時間だけ焼くので、
+     タイトル画面でもゲーム中でも同じ速さで進む。進化アンクが
+     使われそうな時はboostNovaで1フレームあたりの生成時間を
+     増やして優先的に仕上げる。それでも間に合わない場合は爆発側が
+     周回を少し延ばして待つので、代用の絵が出ることはない
+     (発動時に一括生成して画面が固まることもない) */
   ATK.boomAnkhEvo=new Array(24);
   ATK.boomUlt=new Array(24);
   ATK.novaReady={ult:false,ankh:false};
   ATK.novaProgress=0;
+  ATK.boostNova=()=>{};
   {
     const jobs=[
-      {key:"ult",weight:0.55,gen:novaFrames({kind:"ult",size:448,
-        frames:24,seed:21.3,rays:24,rayPow:5.0,rot:-1.6,emblem:40,
-        pal:["#ffffff","#fff7d6","#ffd23d","#e89a1c","#c99aff","#8a4dff",
-          "#46247f","#7a6ab0","#423064","#ffffff","#5e2ea6"]},ATK.boomUlt)},
-      {key:"ankh",weight:0.45,gen:novaFrames({kind:"ankh",size:512,
+      {key:"ankh",weight:0.52,gen:novaFrames({kind:"ankh",size:512,
         frames:24,seed:13.7,rays:18,rayPow:4.2,rot:1.1,emblem:24,
         pal:["#ffffff","#fff2b8","#f2c14e","#dd9420","#a86a12","#6a3fb8",
           "#4a2a8a","#7a6a94","#463a5e"]},ATK.boomAnkhEvo)},
+      {key:"ult",weight:0.48,gen:novaFrames({kind:"ult",size:448,
+        frames:24,seed:21.3,rays:24,rayPow:5.0,rot:-1.6,emblem:40,
+        pal:["#ffffff","#fff7d6","#ffd23d","#e89a1c","#c99aff","#8a4dff",
+          "#46247f","#7a6ab0","#423064","#ffffff","#5e2ea6"]},ATK.boomUlt)},
     ];
-    let jobIdx=0,baseProgress=0;
-    const schedule=()=>{
-      if(window.requestIdleCallback)
-        requestIdleCallback(step,{timeout:60});
-      else setTimeout(()=>step(null),16);
+    let jobIdx=0,baseProgress=0,urgent=false,scheduled=false;
+    /* 進化アンクの爆発が近づいたら生成を優先する。
+       アンク分が仕上がったら通常の速さに戻る */
+    ATK.boostNova=()=>{
+      if(ATK.novaReady.ankh)return;
+      urgent=true;schedule();
     };
-    const step=deadline=>{
+    const schedule=()=>{
+      if(scheduled||jobIdx>=jobs.length)return;
+      scheduled=true;
+      if(window.requestAnimationFrame)
+        requestAnimationFrame(step);
+      else setTimeout(step,16);
+    };
+    const step=()=>{
+      scheduled=false;
       const job=jobs[jobIdx];
       if(!job){ATK.novaProgress=1;return}
-      /* 1回で使う時間はアイドルの残りの範囲で最大約12ms。
-         アイドルが来ずタイムアウトした時は短めにして、
-         ゲーム中のフレームを大きく落とさない */
-      let budget=8;
-      if(deadline)budget=deadline.didTimeout?4
-        :Math.max(1,Math.min(12,deadline.timeRemaining()-2));
+      /* 1フレームで使う時間: 通常は約9ms(タイトルやゲームの描画と
+         合わせても60fpsを大きく崩さない範囲)、優先時は約16msまで
+         使って爆発までに仕上げる。どちらも1フレームで全部は
+         焼かないので、画面が固まることはない。時計の進み方が
+         環境によって粗い場合でも生成が止まらないよう、1フレームで
+         最低限の区切り数は必ず進める(通常の速さでは時間予算の
+         範囲内に収まる量にしてある) */
+      const hot=urgent&&job.key==="ankh";
+      const budget=hot?16:9,minNexts=hot?12:6;
       const end=performance.now()+budget;
-      let r;
+      let r,nexts=0;
       do{
-        r=job.gen.next();
+        r=job.gen.next();nexts++;
         if(!r.done&&typeof r.value==="number")
           ATK.novaProgress=baseProgress+job.weight*r.value;
-      }while(!r.done&&performance.now()<end);
+      }while(!r.done&&(nexts<minNexts||performance.now()<end));
       if(r.done){
         ATK.novaReady[job.key]=true;
+        if(job.key==="ankh")urgent=false;
         baseProgress+=job.weight;ATK.novaProgress=baseProgress;
         jobIdx++;
         if(jobIdx>=jobs.length){ATK.novaProgress=1;return}
@@ -4448,8 +4537,8 @@ const ATK={};
   ATK.smokePuff=radialGlow([[0,"#6a5a94",0.55],[0.55,"#463a5e",0.32],
     [1,"#2c2145",0]]);
   /* アンク進化用の煙の塊: 進化前と同じ紫灰の煙 */
-  ATK.smokePuffAnkh=radialGlow([[0,"#7a6a94",0.52],[0.55,"#55456e",0.32],
-    [1,"#3a2c5e",0]]);
+  ATK.smokePuffAnkh=radialGlow([[0,"#8a6cc0",0.55],[0.55,"#5e439e",0.36],
+    [1,"#3a2566",0]]);
   /* 進化黒魔術ドクロの赤黒いオーラの発光 */
   ATK.haloDarkRed=radialGlow([[0,"#ff5a3c",0.55],[0.3,"#d81f3c",0.38],
     [0.62,"#57101f",0.28],[1,"#2a0d14",0]]);
@@ -4457,7 +4546,7 @@ const ATK={};
     fire:radialGlow([[0,"#ffffff",1],[0.22,"#ffd23d",0.85],[0.55,"#ff8a3d",0.38],[1,"#d81f3c",0]]),
     dark:radialGlow([[0,"#ffffff",1],[0.2,"#ffb03d",0.85],[0.52,"#e23b4e",0.4],[1,"#8f1226",0]]),
     gold:radialGlow([[0,"#ffffff",1],[0.24,"#fff2b8",0.88],[0.56,"#e8c15a",0.4],[1,"#9b5de5",0]]),
-    ankhEvo:radialGlow([[0,"#ffffff",1],[0.22,"#fff2b8",0.9],[0.48,"#f2c14e",0.52],[0.74,"#9b5de5",0.34],[1,"#6a3fb8",0]]), /* 進化前と同じく金から紫へ消える閃光 */
+    ankhEvo:radialGlow([[0,"#ffffff",1],[0.18,"#fff2b8",0.9],[0.38,"#f2c14e",0.55],[0.58,"#9b5de5",0.52],[0.82,"#6a3fb8",0.34],[1,"#4a2a8a",0]]), /* 金の芯からすぐ紫へ広がる閃光 */
     ult:radialGlow([[0,"#ffffff",1],[0.2,"#fff7d6",0.92],[0.5,"#ffd23d",0.45],[0.8,"#8a4dff",0.24],[1,"#46247f",0]]),
   };
 })();
@@ -6023,9 +6112,9 @@ const BOOM_PARTS={
     smoke:["#4a2438","#35202e","#241016"],dust:["#8a7a72","#6b5a52"]},
   gold:{ember:["#ffffff","#fff2b8","#e8c15a","#c9a8ff"],debris:"#8a5a14",
     smoke:["#7a6a94","#5e5178","#463a5e"],dust:["#c2b28f","#a08a64"]},
-  ankhEvo:{ember:["#ffffff","#fff2b8","#f2c14e","#e8c15a","#c9a8ff","#9b5de5"],
-    debris:"#8a5f0e",smoke:["#7a6a94","#5e5178","#463a5e"],
-    dust:["#c2b28f","#b8a0c8"]}, /* 進化前と同じ金と紫。火の粉の3分の1が紫 */
+  ankhEvo:{ember:["#ffffff","#fff2b8","#f2c14e","#c9a8ff","#9b5de5","#8a4dff"],
+    debris:"#6a3fb8",smoke:["#8a6cc0","#6a4fa8","#463a7e"],
+    dust:["#b8a0c8","#9a7cc0"]}, /* 金と紫が半々。火の粉・破片・煙・土煙まで紫が混ざる */
   ult:{ember:["#ffffff","#fff7d6","#ffd23d","#c99aff"],debris:"#7b3fd4",
     smoke:["#8a7ab8","#6a5a94","#4a3a6e"],dust:["#d8c9a8","#b8a888"]},
 };
@@ -6054,9 +6143,10 @@ function spawnSmokePuffs(x,y,maxR,kind){
     const a=rand(0,TAU),rr=maxR*rand(0.08,0.62);
     spawnPart(x+Math.cos(a)*rr,y+Math.sin(a)*rr*0.78,
       Math.cos(a)*rand(18,80),-rand(26,88),rand(0.9,1.7),
-      "#55456e",rand(52,128),-18,0.35,"boom",
-      {shape:"smoke",grow:rand(46,86),alpha:rand(0.10,0.22),
-       glow:kind==="ankhEvo"?1:0, /* アンク進化は紫灰の煙の塊 */
+      kind==="ankhEvo"?"#6a4fa8":"#55456e",rand(52,128),-18,0.35,"boom",
+      {shape:"smoke",grow:rand(46,86),
+       alpha:kind==="ankhEvo"?rand(0.13,0.26):rand(0.10,0.22),
+       glow:kind==="ankhEvo"?1:0, /* アンク進化は彩度の高い紫の煙の塊 */
        seed:Math.random()});
   }
 }
@@ -6224,6 +6314,9 @@ function startRun(skipToBoss,test){
 function startWeaponTest(weaponId,evo){
   const def=CFG.weapons.find(w=>w.id===weaponId);
   if(!def){alert2("武器が見つかりません");return}
+  /* 進化アンクのテストは開始から約5秒で全画面爆発が起きるので、
+     専用爆発絵の生成を今から優先して、最初の爆発に間に合わせる */
+  if(evo&&def.behavior==="ankh")ATK.boostNova();
   startRun(false,{weaponId:def.id,evo:!!evo});
 }
 /* 武器テスト開始直後: 周りに敵を置いて、どの武器でもすぐ見た目と当たりを確認できるようにする。
@@ -6655,8 +6748,8 @@ function explodeAnkh(w,s){
   G.booms.push({x:p.x,y:p.y,maxR:visR,t:0,dur:w.evo?1.05:0.85,
     kind:w.evo?"ankhEvo":"gold",flip:Math.random()<0.5,popIdx:0});
   spawnExplosionFx(p.x,p.y,visR,w.evo?"ankhEvo":"gold",w.evo?1.5:1.15);
-  G.rings.push({x:p.x,y:p.y,r:16,maxR:w.evo?radius:Math.min(radius,900),t:0,color:w.evo?"#ffd23d":"#e8c15a",ellipse:w.evo?0.42:0});
-  G.rings.push({x:p.x,y:p.y,r:10,maxR:w.evo?radius*.72:Math.min(radius*.72,660),t:-0.09,color:w.evo?"#b07dff":"#c9a8ff"});
+  G.rings.push({x:p.x,y:p.y,r:16,maxR:w.evo?radius:Math.min(radius,900),t:0,color:w.evo?"#c95da8":"#e8c15a",ellipse:w.evo?0.42:0});
+  G.rings.push({x:p.x,y:p.y,r:10,maxR:w.evo?radius*.72:Math.min(radius*.72,660),t:-0.09,color:w.evo?"#ffd23d":"#c9a8ff"});
   sfx("ult");G.shake=Math.max(G.shake,w.evo?11:6);
   areaDamage(p.x,p.y,radius,dmg,320);
 }
@@ -7020,11 +7113,20 @@ function updateWeapons(dt){
             }
           }
         }
-        if(w.activeT<=0){w.orbs=[];explodeAnkh(w,s);w.cdT=s.cd}
+        if(w.activeT<=0){
+          if(w.evo&&!ATK.novaReady.ankh){
+            /* 専用爆発絵がまだ焼けていない間は、代用の金の爆発を
+               出さず、周回を少し延ばして待つ(充填の粒子も続く)。
+               生成は優先モードで進むので、通常はここには来ない */
+            w.activeT=0.12;ATK.boostNova();
+          }else{w.orbs=[];explodeAnkh(w,s);w.cdT=s.cd}
+        }
       }else{
         w.orbs=[];
         w.cdT-=dt;
-        if(w.cdT<=0)w.activeT=3.2+0.3*(w.lv-1)+(w.evo?1.0:0);
+        if(w.cdT<=0){w.activeT=3.2+0.3*(w.lv-1)+(w.evo?1.0:0);
+          /* 周回が終わる頃の爆発に専用絵が間に合うよう生成を優先する */
+          if(w.evo)ATK.boostNova()}
       }
       continue;
     }
@@ -7609,7 +7711,9 @@ $("rerollBtn").addEventListener("click",()=>{
 });
 function applyChoice(c){
   const p=G.player;
-  if(c.kind==="evo"){const w=G.weapons.find(w=>w.id===c.id);w.evo=true;banner("進化！",weaponById(c.id).evoName);sfx("chest")}
+  if(c.kind==="evo"){const w=G.weapons.find(w=>w.id===c.id);w.evo=true;
+    if(weaponById(c.id).behavior==="ankh")ATK.boostNova();
+    banner("進化！",weaponById(c.id).evoName);sfx("chest")}
   else if(c.kind==="weaponUp")G.weapons.find(w=>w.id===c.id).lv++;
   else if(c.kind==="weaponNew")G.weapons.push({id:c.id,lv:1,evo:false,cdT:0.2,angle:0});
   else if(c.kind==="passiveUp")G.passives.find(x=>x.id===c.id).lv++;
@@ -7655,7 +7759,8 @@ function openChest(){
   b.addEventListener("click",()=>{
     if(c.kind==="coinsN")G.coins+=c.n;
     else if(c.kind==="healFull")G.player.hp=G.player.maxHp;
-    else if(c.kind==="evo")G.weapons.find(w=>w.id===c.id).evo=true;
+    else if(c.kind==="evo"){G.weapons.find(w=>w.id===c.id).evo=true;
+      if(weaponById(c.id).behavior==="ankh")ATK.boostNova()}
     else if(c.kind==="weaponUp")G.weapons.find(w=>w.id===c.id).lv++;
     updateInvHud();updateHud();
     G.choiceOpen=false;$("choiceOverlay").classList.remove("on");
@@ -8477,7 +8582,9 @@ function render(){
     const fi=Math.min(frames.length-1,Math.floor(k*frames.length));
     let spr=frames[fi];
     if(!spr){ /* 事前生成が間に合っていない間は、生成済みの近い
-                 フレーム、それも無ければ金の爆発で代用して止まらない */
+                 フレーム、それも無ければ金の爆発で代用して止まらない。
+                 アンク進化は生成が終わるまで爆発自体を待たせるので
+                 ここには来ない */
       for(let d=1;d<frames.length&&!spr;d++)
         spr=frames[fi-d]||frames[fi+d];
       if(!spr)spr=ATK.boomGold[fi];
