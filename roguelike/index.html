@@ -2389,7 +2389,7 @@ const DRAGON_SPRITE_W=488,DRAGON_BODY_W=448; /* 体長lenに対する表示幅�
    従来の1回ぶんと同じにする */
 const DRAGON_SEGMENTS=6;
 const ANKH_GLOW_PAD=30; /* 発光ブラーの広がりぶん(アンクスプライトのピクセル単位)。ぼんやりした光の裾が縁で切れずに透明へ消えるよう広く取る */
-const BLADE_GLOW_PAD=34; /* 進化大剣(金の剣)の発光ブラーの広がりぶん(剣スプライトのピクセル単位) */
+const BLADE_GLOW_PAD=34; /* 進化大剣(金の棒)の発光ブラーの広がりぶん(棒スプライトのピクセル単位) */
 /* 頭部(顔・たてがみ・角)は歪ませない。ただし止めたままには
    せず、形を一切変えずに首の付け根のうねりに合わせて上下に動き、
    わずかに傾く。焼き込み時は頭部だけをマスクで切り取り、
@@ -3027,7 +3027,7 @@ const ATK={};
   ATK.ankh=[ankh(0,false),ankh(1,false)];
   ATK.ankhEvo=[ankh(0,true),ankh(1,true)]; /* 進化はさらに豪華 */
 
-  /* 大剣のドット絵(残像・軌跡のディザ)で使う固定ハッシュ。
+  /* 大剣のドット絵(棒状の光のディザ)で使う固定ハッシュ。
      旧・太い帯のスプライト生成は回転斬りへの変更で削除した */
   const bandHash=(x,y)=>{
     let h=Math.imul(x|0,374761393)^Math.imul(y|0,668265263)
@@ -3036,63 +3036,50 @@ const ATK={};
     return ((h^(h>>>16))>>>0)/4294967296;
   };
 
-  /* ===== 自機周辺を回る大剣の軌跡・残像(銀/金)24フレーム =====
-     剣本体の絵は出さず、刃の軌跡と残像のエフェクトだけを
-     ドット絵で構成する(判定・回転は従来どおり)。
-     1枚絵を滑らかに回すのではなく、フレームごとに形が変わる:
-     構えでは刃が少ししなって震え、光の筋が刃先へ走る。振りでは
-     刃が後ろへ大きくしなって細く伸び、残像の刃(3枚まで)と
-     扇形の軌跡が後ろに広がる。振り切りでは刃が前へ反って戻り、
-     縁からディザで崩れて消える。角度もフレームごとに段階で進む。
-     軌跡と残像は滑らかな弧や半透明でも線の束でもなく、
-     ドット(点)が密に集まった帯で表す。刃に近いほど点が
-     ほぼ途切れないほど密でレーザーのような光の帯になり、
-     後ろへ行くほど点が間引かれて霧散していく。
-     軸が回転の中心で、軌跡の外縁(軸から268)が回転の判定半径に
+  /* ===== 自機周辺を回る大剣の棒状の光(銀/金)24フレーム =====
+     剣本体の絵は出さず、自機から外へ伸びる細長い棒(レーザーの
+     棒)の形の光が自機の周りを一周回る。棒は滑らかな面や線では
+     なく、ドット(点)が密に集まってできている: 芯は白い点が
+     ほぼ途切れずに詰まり、縁へ行くほど点が間引かれて霧散する。
+     棒の後ろには、回転で置いていかれた点が短く尾を引いて
+     ランダムに霧散する(扇形の帯にはしない)。
+     軸が回転の中心で、棒の先端(軸から268)が回転の判定半径に
      届く。フレームの時刻uは構え0-0.40/振り0.40-0.78/振り切り
-     0.78-1で、形(しなり・残像・軌跡・崩れ)の段階を表す。
+     0.78-1で、形(霧散の尾・崩れ)の段階を表す。
      自機を一周する回転の角度そのものは描画側で回し、振りの
-     速さに応じてuを選ぶので、速い時ほど残像と軌跡が広がる。
+     速さに応じてuを選ぶので、速い時ほど霧散の尾が長くなる。
      銀と金は形が同じで色だけ違うので、形(色番号の格子)を
      1回だけ焼いて、銀/金の色表で2通りに色付けする */
   const SWING_FRAMES=24,SWING_W=340,SWING_H=332,SWING_AX=46,SWING_AY=278;
   const swingParams=fr=>{
     const u=(fr+0.5)/SWING_FRAMES;
-    if(u<0.40){ /* 構え: 後ろへ振りかぶり、刃がしなって震える */
+    if(u<0.40){ /* 構え(溜め中は描かれない。棒は細く短い尾だけ) */
       const k=u/0.40;
       return{u,off:-2.05-0.70*(1-Math.pow(1-k,3)),
-        flex:0.12+0.38*k*k+(k>0.7?0.10*Math.sin(fr*2.6):0),
-        trail:0.10+0.30*k,tdens:0.22+0.25*k,ghosts:[],
-        sheen:50+190*k,dissolve:0,speed:0.15*k};
+        trail:0.06+0.14*k,tdens:0.22+0.25*k,
+        dissolve:0,speed:0.15*k};
     }
-    if(u<0.78){ /* 振り: 加速して振り抜く。残像と軌跡が広がる */
+    if(u<0.78){ /* 振り: 棒が一周回る。速い時ほど霧散の尾が伸びる */
       const k=(u-0.40)/0.38,swept=2.75*Math.pow(k,1.7);
       const speed=clamp(1.7*Math.pow(k,0.7),0,1);
-      let flex=0.50+0.62*Math.sin(Math.PI*Math.min(1,k*1.12))*(1-k*0.55);
-      if(k>0.8)flex*=1-(k-0.8)/0.2*0.75; /* 届く直前に刃が真っ直ぐに戻る */
-      const ghosts=[];
-      for(const [ga,gd] of [[-0.15-0.22*speed,0.34],
-          [-0.36-0.42*speed,0.22],[-0.68-0.55*speed,0.13]])
-        if(-ga<swept+0.05)ghosts.push([ga,gd]); /* まだ通っていない所には出さない */
-      return{u,off:-2.75+swept,flex,
-        trail:Math.min(1.55,0.22+swept*0.80),tdens:0.62,ghosts,
-        sheen:210+60*k,dissolve:0,speed};
+      return{u,off:-2.75+swept,
+        trail:0.14+0.40*speed,tdens:0.62,
+        dissolve:0,speed};
     }
-    /* 振り切り: 減速して刃が前へ反り、軌跡と一緒に崩れて消える */
+    /* 振り切り: 棒の点が間引かれて崩れ、霧散して消える */
     const k=(u-0.78)/0.22,kt=Math.min(1,k*0.30/0.13);
     return{u,off:0.88*(1-Math.pow(1-kt,2.4)),
-      flex:-0.58*Math.sin(Math.PI*Math.min(1,k*1.25))*(1-k*0.4),
-      trail:1.55*(1-k*0.55),tdens:0.55*(1-k*0.85),
-      ghosts:k<0.55?[[-0.34,0.20*(1-k)]]:[],
-      sheen:-999,dissolve:clamp((k-0.42)/0.58,0,1)*0.8,speed:0.3*(1-k)};
+      trail:0.54*(1-k*0.55),tdens:0.55*(1-k*0.85),
+      dissolve:clamp((k-0.30)/0.70,0,1)*0.85,speed:0.3*(1-k)};
   };
-  /* 刃の半分の太さ: 鍔(x=30)から刃先(x=268)へ、先端で尖る。
-     速く振るほど細く見える(伸びの表現) */
-  const swingHalf=(x,speed)=>{
-    const t=(x-30)/238;
-    if(t<0||t>1.06)return 0;
-    let half=15.5*(1-t*0.22)*(1-0.16*speed);
-    if(t>0.80){const q=(t-0.80)/0.20;half*=Math.sqrt(Math.max(0,1-q*q))}
+  /* 棒の半分の太さ: 根本(x=10)から先端(x=272)へ細長く伸び、
+     先端と根本は丸く閉じる。速く振るほど少し細く見える */
+  const rodHalf=(x,speed)=>{
+    if(x<8||x>272)return 0;
+    const t=clamp((x-10)/262,0,1);
+    let half=(11-4*t)*(1-0.16*speed);
+    if(x>246){const q=(x-246)/26;half*=Math.sqrt(Math.max(0,1-q*q))}
+    if(x<28){const q=(28-x)/20;half*=Math.sqrt(Math.max(0.12,1-q*q*0.88))}
     return half;
   };
   /* 色表: 形の格子に入れる色番号と、銀/金それぞれの色。
@@ -3150,86 +3137,63 @@ const ATK={};
     swingHashD[i]=bandHash(x+497,y-213);
     swingHashN[i]=bandHash((x>>1)+91,(y>>1)-39);
   }
-  const swingHalfTable=new Float32Array(274);
-  for(let gx=0;gx<274;gx++)swingHalfTable[gx]=swingHalf(gx,0);
-  /* 形を焼く: 色番号の格子を返す。軌跡→残像の順に重ねる。
-     剣本体(刃・鍔・柄)は描かない */
+  /* 形を焼く: 色番号の格子を返す。霧散の尾→棒の順に重ねる。
+     剣本体(刃・鍔・柄)は描かず、棒状の光だけを出す */
   const swingShape=fr=>{
-    const p=swingParams(fr),flex=p.flex,speed=p.speed;
+    const p=swingParams(fr),speed=p.speed;
     const shape=new Int16Array(SWING_W*SWING_H),filled=[];
-    const ghosts=p.ghosts.map(([ga,gd])=>
-      [Math.cos(ga),Math.sin(ga),gd]);
-    const tilt=flex*0.10,tiltC=Math.cos(tilt),tiltS=Math.sin(tilt);
-    /* 刃は列ごとに中心線の寄り・太さ・光の筋が決まる */
-    const colDy=new Float32Array(SWING_W),colHalf=new Float32Array(SWING_W),
-          colSheen=new Float32Array(SWING_W),colT=new Float32Array(SWING_W);
-    for(let x=SWING_AX+28;x<=SWING_AX+272&&x<SWING_W;x++){
-      const lx=x-SWING_AX,t=clamp((lx-30)/238,0,1);
-      colT[x]=t;colDy[x]=flex*27*t*t;
-      colHalf[x]=swingHalf(lx,speed);
-      colSheen[x]=Math.max(0,1-Math.abs(lx-p.sheen)/26)*0.55;
-    }
+    const dens=p.tdens/0.62; /* 振り最中の濃さを1とする */
+    const keep=1-p.dissolve; /* 振り切りで点が間引かれて崩れる */
     for(let y=SWING_AY-272;y<=SWING_AY+34;y++){
       const ly=y-SWING_AY,row=y*SWING_W;
       const x0=ly<-40?SWING_AX+1:SWING_AX-42;
       for(let x=x0;x<=SWING_AX+284;x++){
         const lx=x-SWING_AX;
         let col=0;
-        /* 軌跡: ドットが密に集まった帯。線は使わず2pxの点の
-           集まりで、刃のすぐ後ろは点が9割超まで詰まって
-           レーザーのような光の帯になり、後ろへ行くほど点が
-           間引かれて霧散する。銀/金の点に深い青を約4割混ぜ、
-           刃に一番近い所だけ白い芯の点が増える */
+        /* 霧散の尾: 棒の後ろ(回転と反対側)に置いていかれた点。
+           棒のすぐ後ろでもまばらで、後ろへ行くほど速く間引かれて
+           霧散する(扇形の帯にはしない)。銀/金の点に深い青を
+           約4割混ぜる */
         if(lx>0&&ly<0&&p.trail>0.03){
           const r=swingRad[row+x];
-          if(r>36&&r<266){
+          if(r>30&&r<270){
             const ang=swingAng[row+x];
-            if(ang>=-p.trail&&ang<=-0.012){
-              const af=1-Math.abs(ang)/p.trail; /* 1=刃のすぐ後ろ */
-              const rf=Math.min(1,(r-36)/46)*Math.min(1,(266-r)/20);
-              const outer=0.45+0.55*Math.min(1,Math.max(0,(r-70)/180));
-              const dens=p.tdens/0.62; /* 振り最中の濃さを1とする */
-              const I=dens*(0.10+0.90*Math.pow(af,1.35))*rf*outer;
-              /* 点の密度: 刃のすぐ後ろだけほぼ途切れない帯にし、
-                 後ろへ行くほど速く間引いて霧散させる(扇全体を
-                 埋めず、回る光の帯として見えるように) */
-              const fillP=Math.min(0.96,
-                dens*(0.03+0.92*Math.pow(af,3.2))*(0.30+0.70*rf)
-                *(0.55+0.45*outer));
-              const h=swingHashT[row+x]; /* 2px格子の点 */
-              if(h<fillP){
+            if(ang>=-p.trail&&ang<=-0.03){
+              const af=1-Math.abs(ang)/p.trail; /* 1=棒のすぐ後ろ */
+              const rf=Math.min(1,(r-30)/40)*Math.min(1,(270-r)/18);
+              const fillP=dens*keep*0.24*Math.pow(af,2.1)*rf;
+              if(swingHashT[row+x]<fillP){ /* 2px格子の点 */
                 const h2=swingHashG[row+x];
-                if(af>0.80&&h2>0.62)col=SWI.trail[0]; /* 芯の白い点 */
-                else if(h2<0.32)col=SWI.blue[h2<0.14?0:1]; /* 深い青 */
-                else col=SWI.trail[I>0.55?1:I>0.28?2:3];
-              }else if(af<0.75
-                &&swingHashD[row+x]<dens*0.10*rf*outer){
-                /* 帯の外へ霧散した1pxの粒 */
+                col=h2<0.38?SWI.blue[h2<0.16?0:1]
+                  :SWI.trail[af>0.72?1:af>0.4?2:3];
+              }else if(swingHashD[row+x]<dens*keep*0.07*af*rf){
+                /* 尾の外へ霧散した1pxの粒 */
                 col=swingHashG[row+x]<0.38?SWI.blue[1]:SWI.trail[3];
               }
-              if(r>252&&af>0.5
-                &&h<Math.min(0.95,dens*(0.12+0.62*af)))
-                /* 刃先の通った跡: 点が密に詰まった縁 */
-                col=af>0.75?SWI.trail[0]
-                  :(swingHashG[row+x]<0.38?SWI.blue[0]:SWI.trail[1]);
             }
           }
         }
-        /* 残像の刃: 少し前の角度の刃の形を、面でも線でもなく
-           点が密に集まった形で重ねる。中心ほど点が密で、
-           縁へ行くほど間引かれて霧散する(古いものほど薄い)。
-           銀/金の点に深い青も混ぜる */
-        if(lx>0&&ly<10&&ghosts.length
-          &&(ly>=0||(swingRad[row+x]<270&&swingAng[row+x]>-1.45)))
-          for(const [gc,gs,gd] of ghosts){
-          const gx=lx*gc+ly*gs;
-          if(gx<24||gx>266)continue;
-          const gy=-lx*gs+ly*gc;
-          const half=swingHalfTable[Math.min(273,Math.max(0,gx|0))]*0.94;
-          if(half<=0||Math.abs(gy)>half)continue;
-          const rel=Math.abs(gy)/half; /* 0=中心線 1=刃の縁 */
-          if(swingHashT[row+x]<Math.min(0.82,gd*(1.55-0.75*rel)))
-            col=swingHashG[row+x]<0.32?SWI.blue[1]:SWI.ghost;
+        /* 棒状の光: 自機から外へ伸びる細長い棒。芯は白い点が
+           ほぼ途切れずに詰まってレーザーの棒になり、縁へ行くほど
+           点が間引かれて霧散する。銀/金の点に深い青を約4割混ぜ、
+           芯だけ白を多めにする */
+        if(lx>=8&&lx<=272&&Math.abs(ly)<=16){
+          const half=rodHalf(lx,speed);
+          if(half>0){
+            const rel=Math.abs(ly)/half; /* 0=芯 1=棒の縁 */
+            let fillP=0;
+            if(rel<0.72)fillP=0.97;
+            else if(rel<1)fillP=0.97-0.68*((rel-0.72)/0.28);
+            else if(rel<1.4)fillP=0.15*(1.4-rel)/0.4;
+            fillP*=keep;
+            const h=rel<1?swingHashT[row+x]:swingHashD[row+x];
+            if(h<fillP){
+              const h2=swingHashG[row+x];
+              if(rel<0.38&&h2>0.35)col=SWI.trail[0]; /* 芯の白い点 */
+              else if(h2<0.38)col=SWI.blue[h2<0.16?0:1]; /* 深い青 */
+              else col=SWI.trail[rel<0.62?1:rel<0.92?2:3];
+            }
+          }
         }
         if(col){shape[row+x]=col;filled.push(row+x)}
       }
@@ -3239,7 +3203,7 @@ const ATK={};
   /* 形に色を付けてキャンバスにする。閃きと散るドットも
      フレームごとに位置が変わる */
   const swingCanvas=(shapeObj,palette,fr)=>{
-    const p=swingParams(fr),flex=p.flex;
+    const p=swingParams(fr);
     const c=document.createElement("canvas");
     c.width=SWING_W;c.height=SWING_H;
     const x=c.getContext("2d"),img=x.createImageData(SWING_W,SWING_H);
@@ -3265,18 +3229,17 @@ const ATK={};
       x.fillStyle="#ffffff";
       x.fillRect(Math.round(cx)-1,Math.round(cy)-1,3,3);
     };
-    if(p.u<0.40){ /* 構え: 光が刃の上を刃先へ走る */
-      const k=p.u/0.40,sx=50+190*k,t=clamp((sx-30)/238,0,1);
-      sparkle(SWING_AX+sx,
-        SWING_AY-flex*27*t*t-swingHalf(sx,0),3+5*k,trailCols[1]);
-      if(k>0.55)sparkle(SWING_AX+70,SWING_AY-24,3,trailCols[2]);
-    }else if(p.u<0.78){ /* 振り: 刃先の閃きと弧から散るドット */
+    if(p.u<0.40){ /* 構え: 光が棒の上を先端へ走る */
+      const k=p.u/0.40,sx=50+190*k;
+      sparkle(SWING_AX+sx,SWING_AY,3+5*k,trailCols[1]);
+      if(k>0.55)sparkle(SWING_AX+70,SWING_AY-10,3,trailCols[2]);
+    }else if(p.u<0.78){ /* 振り: 棒の先端の閃きと後ろへ散るドット */
       const k=(p.u-0.40)/0.38;
-      if(k<0.3)sparkle(SWING_AX+258,SWING_AY-flex*27+6,7,trailCols[1]);
-      /* 弧の後ろへ散る細かい粒(1〜2px)。密度を上げ、
-         位置はランダムに、深い青も混ぜる */
-      for(let i=0;i<56;i++){
-        const a=-0.04-bandHash(i+31,fr*17+7)*1.2-0.2*k,
+      if(k<0.3)sparkle(SWING_AX+262,SWING_AY,7,trailCols[1]);
+      /* 棒の後ろへ霧散する細かい粒(1〜2px)。位置はランダムに、
+         深い青も混ぜる。棒のすぐ後ろに寄せて扇には広げない */
+      for(let i=0;i<46;i++){
+        const a=-0.03-Math.pow(bandHash(i+31,fr*17+7),1.6)*0.50,
           rr=64+bandHash(i+211,fr*23+1)*200;
         x.fillStyle=bandHash(i+307,fr*29+3)<0.38
           ?blueCols[i%2]:trailCols[i%3?2:1];
@@ -3284,17 +3247,17 @@ const ATK={};
         x.fillRect(Math.round(SWING_AX+Math.cos(a)*rr),
           Math.round(SWING_AY+Math.sin(a)*rr),ds,ds);
       }
-    }else{ /* 振り切り: 落ちていくドット */
+    }else{ /* 振り切り: 棒から霧散していくドット */
       const k=(p.u-0.78)/0.22;
-      /* 霧散して落ちていく細かい粒(1〜2px)。密度を上げ、
+      /* 棒のあった場所から散って落ちる細かい粒(1〜2px)。
          位置はランダムに、深い青も混ぜる */
-      for(let i=0;i<40;i++){
+      for(let i=0;i<44;i++){
         if(bandHash(i+637,fr-273)<=k*0.75)continue;
         x.fillStyle=bandHash(i+701,fr-311)<0.38
           ?blueCols[i%2]:trailCols[i%3?2:1];
         const ds=i%3?1:2;
-        x.fillRect(Math.round(SWING_AX+30+bandHash(i+809,fr-401)*240),
-          Math.round(SWING_AY+8+k*36+bandHash(i+907,fr-503)*46),ds,ds);
+        x.fillRect(Math.round(SWING_AX+24+bandHash(i+809,fr-401)*246),
+          Math.round(SWING_AY+(bandHash(i+907,fr-503)-0.62)*(10+44*k)),ds,ds);
       }
     }
     return c;
@@ -5713,16 +5676,17 @@ function greatswordSwingHit(bd,t0,t1){
     bd.swingBossHit=true;damageBoss(bd.dmg);
   }
 }
-/* 大剣の描画: 回転開始の瞬間に軌跡・残像が現れて一周→振り切り
-   (溜め中は描かない)。剣本体の絵はなく、残像・軌跡は全部ドット絵の
-   24フレーム(ATK.bladeFrames/bladeEvoFrames)で、形は振りの速さに
-   応じて選び、回転の角度は段階(1/44回転刻み)で進める。
-   刃先が判定半径(swingR)に届く大きさで、ドットを補間せずに
-   そのまま出す。進化時は金の剣の下に滑らかな発光ブラーを敷く
+/* 大剣の描画: 回転開始の瞬間に棒状の光が現れて一周→振り切り
+   (溜め中は描かない)。剣本体の絵はなく、自機から外へ伸びる
+   細長い棒の光と、その後ろで霧散する点だけを、全部ドット絵の
+   24フレーム(ATK.bladeFrames/bladeEvoFrames)で出す。形は振りの
+   速さに応じて選び、回転の角度は段階(1/44回転刻み)で進める。
+   棒の先端が判定半径(swingR)に届く大きさで、ドットを補間せずに
+   そのまま出す。進化時は金の棒の下に滑らかな発光ブラーを敷く
    (龍・アンクと同じ普通のエフェクトとしての発光) */
 function drawGreatswordSwing(bd){
   /* 溜め中は何も出さない(溜め粒子だけ)。回転が始まる瞬間に
-     軌跡・残像が現れる。進化時の発光は軌跡側に残る */
+     棒状の光が現れる。進化時の発光は棒側に残る */
   if(bd.t<bd.charge)return;
   const cur=greatswordSwingAt(bd,bd.t);
   if(!cur||cur.alpha<=0)return;
@@ -5732,7 +5696,7 @@ function drawGreatswordSwing(bd){
   const C=bd.charge,spin=bd.spin||0.38;let u;
   if(bd.t<C)u=0.40*clamp(bd.t/Math.max(0.01,C*0.72),0,1);
   else if(bd.t<C+spin){
-    /* 速い時ほど振りフレームの後半(しなり・残像・軌跡が大きい)を使う */
+    /* 速い時ほど振りフレームの後半(霧散の尾が長い)を使う */
     const k=(bd.t-C)/spin,speed=clamp(6*k*(1-k)/1.5,0,1);
     u=0.40+0.38*speed;
   }else u=0.78+0.22*clamp((bd.t-C-spin)/0.30,0,1);
