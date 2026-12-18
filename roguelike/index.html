@@ -970,7 +970,7 @@ function builtinConfig(){return {
      evoName:"金色の巨大斬撃",evoDesc:"斬撃が金色になって巨大化し、威力と範囲が大幅アップ",
      evoPassive:"sword"},
     {id:"dark",name:"黒魔術",icon:"炎",iconKey:"dark",behavior:"dark",
-     desc:"炎の弾を素早くランダムな敵へ次々と飛ばす。常に1発で、レベルアップで発射速度が上がる",
+     desc:"炎の弾を素早く一番近くの敵へ次々と飛ばす。常に1発で、レベルアップで発射速度が上がる",
      dmg:9,cd:0.36,count:1,speed:430,pierce:0,area:78,
      evoName:"赤黒い黒魔術",evoDesc:"炎が赤黒くなり、着弾時に爆発して範囲ダメージ",
      evoPassive:"grimoire"},
@@ -1488,6 +1488,16 @@ function migrateCfg(cfg){
       if(w.evoDesc==="溜めが短くなり、大剣を連発できるようになる")w.evoDesc="溜めが短くなり、太くなって発光する大剣を連発できるようになる";
     });
     cfg.version=34;cfg._migrated=true;
+  }
+  if((cfg.version||0)<35){
+    /* 黒魔術: 狙いをランダムな敵から一番近くの敵に変更(挙動側の変更で、
+       発射の速さ・威力・進化の爆発やデバッグで変えた数値は残す)。
+       旧初期値の説明文だけ新しくする */
+    (cfg.weapons||[]).forEach(w=>{
+      if(w.behavior==="dark"&&w.desc==="炎の弾を素早くランダムな敵へ次々と飛ばす。常に1発で、レベルアップで発射速度が上がる")
+        w.desc="炎の弾を素早く一番近くの敵へ次々と飛ばす。常に1発で、レベルアップで発射速度が上がる";
+    });
+    cfg.version=35;cfg._migrated=true;
   }
   return cfg;
 }
@@ -2597,7 +2607,8 @@ const ATK={};
      右端から左端へ描かれていき、全体が現れたら上下に同じスウッシュ
      形の残像線が離れて広がり、本体が細くなってディザで崩れながら
      薄れる。
-     描画側は敵の位置に置き、自機を中心に放射状の角度で、横向きを
+     描画側は弧の真ん中が敵の中心を通るよう絵の中心をずらして置き
+     (slashCenter)、自機を中心に放射状の角度で、横向きを
      基準にして-90度回してフレームを切り替える(敵が真上・真下なら
      横向きで左から右へ流れ、真横なら縦向きになる。弧は自機と
      反対側へ深く膨らみ、自機の周りを時計回りに掃く)。
@@ -4420,7 +4431,7 @@ $("debugBody").addEventListener("click",e=>{
     case "resetCfg":
       if(dbgResetArm!=="cfg"){dbgResetArm="cfg";renderDebug();break} // 誤タップ防止の確認
       dbgResetArm=null;
-      CFG=defaultConfig();pzResetState("skill");pzResetState("dbg");saveCfg();renderDebug();alert2("設定を初期化しました");break;
+      CFG=migrateCfg(defaultConfig());delete CFG._migrated;pzResetState("skill");pzResetState("dbg");saveCfg();renderDebug();alert2("設定を初期化しました");break;
     case "resetSave":
       if(dbgResetArm!=="save"){dbgResetArm="save";renderDebug();break} // 誤タップ防止の確認
       dbgResetArm=null;
@@ -4971,7 +4982,7 @@ function gainExp(n){
 }
 /* ---- 武器(自動攻撃) ----
    斬撃=銀の平たいスウッシュ形が敵の位置に直接現れる。レベルで連続攻撃回数アップ→進化で金色・巨大化
-   黒魔術=炎の弾を素早くランダムな敵へ1発ずつ。レベルで発射速度アップ→進化で赤黒く着弾爆発
+   黒魔術=炎の弾を素早く一番近くの敵へ1発ずつ。レベルで発射速度アップ→進化で赤黒く着弾爆発
    拳=小さい半透明の衝撃を扇型に0.1秒間隔で5回連続→休止→進化で長い龍1匹を約1.8秒間隔で速く遠距離まで飛ばし、頭から尾まで6区間で多段ヒット
    アンク=周回して終わりに爆発→進化で全画面爆発
    大剣=溜めの粒子が集まってからずどーんと出る太い範囲攻撃を1本。レベルで太さアップ→進化で連発 */
@@ -5030,8 +5041,26 @@ function areaDamage(x,y,radius,dmg,knock){
     damageBoss(dmg);
 }
 
+/* 斬撃の絵の中心: スプライトの中心を標的の敵に置くと、弧の軸
+   (中心線)はスプライト座標で約49下(自機と反対側)を通り、標的
+   そのものに当たらない。そこで弧の真ん中(s=0.5)の点が標的の敵の
+   中心を通るよう、絵の中心をその点のぶんだけ逆向きにずらす。
+   描画・判定・進化の粒子はすべてこの中心を使うので、絵と判定の
+   一致は保たれたまま、標的が弧の帯の真ん中に来る。通常・進化とも
+   同じで、進化は表示サイズ(r)ぶんだけずらし量も大きくなる。
+   形・向き・威力・連続回数は変えない */
+function slashCenter(tx,ty,ang,r){
+  const wdt=Math.max(16,Math.round(r*5/4)*4),sc=wdt/200;
+  const th=(ang||0)-Math.PI/2,cosT=Math.cos(th),sinT=Math.sin(th);
+  /* s=0.5 の弧の点(スプライト中心からのずれ。slashDamageの軌跡と同じ式) */
+  const ax=(85-172*0.5)*sc;
+  const ay=(128+34*Math.sin(Math.PI*Math.pow(0.5,0.8))
+    -112*Math.pow(0.5,3)-98)*sc;
+  return{x:tx-(ax*cosT-ay*sinT),y:ty-(ax*sinT+ay*cosT)};
+}
 /* 斬撃の判定: 描かれているスウッシュ形の弧そのものに沿わせる。
-   絵は敵の位置を中心に、放射状の角度-90度で回して描かれ、弧は
+   x,yはslashCenterでずらした絵の中心で、放射状の角度-90度で回して
+   描かれ、弧は
    スプライト座標で s=0(右端で低く沈む)から s=1(左端で跳ね上がる)へ
    slashPathY と同じ式で深くカーブする(横反転済み)。その軌跡を
    64区間に分け、各区間から敵の中心までの距離が、帯の半分の厚み
@@ -5339,19 +5368,22 @@ function updateWeapons(dt){
              0.32秒で再生する。向きは自機を中心に放射状の角度で決め、
              横向きを基準にして描画側で-90度回す(傾きの上限なし。敵が
              真上・真下なら横向きで左から右へ流れ、真横なら縦向きに
-             なる。弧は自機と反対側へ深く膨らんで時計回りに掃く。
-             位置は敵のまま)。
+             なる。弧は自機と反対側へ深く膨らんで時計回りに掃く)。
+             絵の中心はslashCenterでずらし、弧の真ん中が標的の敵の
+             中心を通るようにする(描画・判定・進化の粒子とも同じ
+             中心を使うので絵と判定はずれない)。
              (進化後の金色も同じ形・同じ速さ・同じ向きの決め方。威力・
              連続回数・クールタイムは従来通り) */
           const sang=Math.atan2(t.y-p.y,t.x-p.x);
-          G.slashes.push({x:t.x,y:t.y,
+          const ctr=slashCenter(t.x,t.y,sang,s.area);
+          G.slashes.push({x:ctr.x,y:ctr.y,
             ang:sang,
             t:0,dur:0.32,r:s.area,evo:w.evo,
             partAcc:0,partLeft:w.evo?30:0}); /* 進化時のみ弧に沿う金色粒子(1回30個まで) */
           particles(t.x,t.y,6,w.evo?"#ffe9a3":"#d7dee8",170,4);
           /* 判定は絵の弧に沿わせる(slashDamage)。敵中心の円形判定では
              弧の内側の空白にいる敵に当たり、弧にかかった敵に当たらない */
-          slashDamage(t.x,t.y,sang,s.area,s.dmg);
+          slashDamage(ctr.x,ctr.y,sang,s.area,s.dmg);
           w.chainLeft--;w.chainT=w.evo?0.10:0.13;
           if(w.chainLeft<=0)w.cdT=s.cd;
         }
@@ -5392,12 +5424,10 @@ function updateWeapons(dt){
       w.chainLeft=s.count;w.chainT=0;
     }else if(def.behavior==="dark"){
       sfx("shoot");
-      /* 常に1発だけ。対象は範囲内の敵から毎回ランダムに選んで素早く次々と出す */
-      const range=740*s.areaMul,pool=[];
-      for(const e of G.enemies)if(!e.dead&&dist2(p.x,p.y,e.x,e.y)<range*range)pool.push(e);
-      if(G.boss&&!G.boss.dead&&dist2(p.x,p.y,G.boss.x,G.boss.y)<range*range)pool.push(G.boss);
-      const t=pool.length?pool[randi(0,pool.length-1)]:tgt;
-      const a=Math.atan2(t.y-(p.y-14),t.x-p.x)+rand(-0.03,0.03);
+      /* 常に1発だけ。対象は一番近くの敵(tgt。範囲740*areaMul内で
+         nearestTargetが選んだ敵。ボス含む)へ素早く次々と出す。
+         発射の速さ・威力・進化の爆発は従来通り */
+      const a=Math.atan2(tgt.y-(p.y-14),tgt.x-p.x)+rand(-0.03,0.03);
       G.pbullets.push({kind:"darkfire",x:p.x,y:p.y-14,vx:Math.cos(a)*s.speed,vy:Math.sin(a)*s.speed,
         dmg:s.dmg,pierce:0,r:(w.evo?13:10)*s.areaMul,area:s.area,life:2.0,travel:0,
         maxTravel:760*s.areaMul,evo:w.evo,t:rand(0,TAU),hitSet:new Set()});
@@ -6467,7 +6497,8 @@ function render(){
   // 細く尖って低く始まり、太くなりながら大きくカーブして上がって
   // 先端が跳ね上がる平たいスウッシュ形が描かれ、上下に残像線が
   // 離れて薄れる過程が絵の中に描き込まれている。
-  // 位置は今までどおり敵の位置で、向きは自機を中心に放射状の角度で
+  // 位置はslashCenterでずらした絵の中心で(弧の真ん中が標的の敵の
+  // 中心を通る)、向きは自機を中心に放射状の角度で
   // 決め、横向きを基準にして-90度回す(傾きの上限なし。敵が真上・
   // 真下なら横向きで左から右へ流れ、真横なら縦向きになる。弧は
   // 自機と反対側へ深く膨らみ、時計回りに掃く)。
