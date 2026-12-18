@@ -803,7 +803,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     <div id="titleHead">
       <h1 id="gameTitle">ローグライクシューティング</h1>
       <div id="gameSub">道中5分 → ボス戦 ／ 武器を育てて生き延びろ</div>
-      <div id="gameVer">ver.1.17</div>
+      <div id="gameVer">ver.1.18</div>
       <div id="coinBar"><span><img class="coinImg" data-ic="coin" alt=""> <span id="coinCount">0</span></span><span id="clearCount"></span></div>
     </div>
     <div id="tabBar">
@@ -961,7 +961,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
    自機は立ち絵5人から選択(初期武器はキャラごとに決まる)、敵は提供画像100体(48x48、白背景だけ透明化し描き足しなし)、弾は32x32ドット絵スプライトを使用
    ================================================================ */
 const $=id=>document.getElementById(id);
-const GAME_VERSION="1.17"; /* 更新のたびに上げる(タイトル画面に表示) */
+const GAME_VERSION="1.18"; /* 更新のたびに上げる(タイトル画面に表示) */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -6105,7 +6105,9 @@ const ATK={};
     }
   }
   /* 吸血: 歯だけ(歯茎なし)を384x192の高解像度で描く。
-     犬歯は太く尖らせて強調し歯先は少しだけ長く、中切歯は平たい刃先、側切歯・
+     根元(歯頸部)は現実の歯のように歯冠の最大幅より細くくびれさせ、
+     歯冠は根元から少し下で最も膨らむ。犬歯は太く尖らせて強調し
+     歯先は少しだけ長く、中切歯は平たい刃先、側切歯・
      小臼歯は丸い先と、歯種ごとに形を変える。エナメルは
      象牙色の連続階調で、丸みの拡散光・犬歯の稜線と側面の
      ファセット・切歯の縦溝・横縞(周波条)・細いひび・
@@ -6139,10 +6141,10 @@ const ATK={};
       return s-Math.floor(s);};
     /* [中心x,付け根y,歯先y,幅,歯先の寄せ,傾き,種類]
        種類 0=小臼歯 1=犬歯 2=側切歯 3=中切歯。犬歯は太く尖り歯先が少しだけ長く、他は短く */
-    const teeth=[[18,21,28,11,0,-1.2,0],[30,14,28.5,15,2,-0.6,1],
+    const teeth=[[18,21,28,11,0,-1.2,0],[30,14,28.5,16.5,2,-0.6,1],
       [44,13,27.5,10,0,0.5,2],[54.5,12,26.5,10.5,0,0.2,3],
       [65,12,27,10.5,0,-0.2,3],[75.5,12,26.5,10.5,0,-0.5,2],
-      [86,13,27.5,10,0,-0.5,2],[98,14,28.5,15,-2,0.6,1],
+      [86,13,27.5,10,0,-0.5,2],[98,14,28.5,16.5,-2,0.6,1],
       [110,21,28,11,0,1.2,0]];
     const backTeeth=[[24,17,26,9,0,-0.8,0],[37,13,23.5,8,0,0.4,2],
       [49,12,22.5,8,0,0.2,3],[60,12,22.5,8,0,0,3],[70.5,12,22.5,8,0,-0.2,3],
@@ -6152,11 +6154,17 @@ const ATK={};
     const toothPx=t=>{
       const cx=t[0],base=t[1],tip=t[2],wd=t[3],shift=t[4],
         tilt=t[5],kind=t[6],out=[];
+      /* 根元(歯頸部)の細さ: 現実の歯のように歯冠の最大幅より
+         細くくびれ、根元から歯冠の1/3あたりで最も膨らむ */
+      const neckW=kind===1?0.64:kind>=2?0.68:0.72;
+      const f0=kind===1?0.905:kind>=2?0.90:0.92; /* v=0での素の幅 */
       for(let y=Math.floor((base-3)*S);y<=tip*S;y++){
         const v=(y/S-base)/(tip-base);
         let f;
-        if(v<0)f=0.88*Math.sqrt(Math.max(0,1-Math.pow(v*(tip-base)/3.2,2)));
-        else if(kind===1) /* 犬歯: 付け根近くが最も太く、細って尖る */
+        if(v<0) /* 根の先: 根元の幅から丸く細る */
+          f=f0*neckW*Math.sqrt(Math.max(0,
+            1-Math.pow(v*(tip-base)/3.4,2)));
+        else if(kind===1) /* 犬歯: 膨らんでから細って尖る */
           f=Math.pow(1-v,0.58)*(0.80+0.20*Math.exp(-Math.pow((v-0.16)/0.20,2)));
         else if(kind>=2){ /* 切歯: ほぼ平行な側面と平たい刃先 */
           f=0.90+0.10*Math.min(1,v/0.25)-0.08*v;
@@ -6165,6 +6173,10 @@ const ATK={};
         }else /* 小臼歯: 丸く尖る */
           f=Math.sqrt(Math.max(0,1-Math.pow(v,2.6)))
             *(0.92+0.08*Math.min(1,v/0.20));
+        if(v>=0){ /* 根元のくびれ: v=0でneckW倍、v=0.34で膨らみ切る */
+          const nk=Math.min(1,v/0.34);
+          f*=neckW+(1-neckW)*(nk*nk*(3-2*nk));
+        }
         const hw=wd/2*f*S;
         if(hw<0.5)continue;
         const ccx=(cx+shift*Math.pow(Math.max(v,0),1.6)
