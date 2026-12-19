@@ -635,6 +635,27 @@ input,select,textarea{font-family:inherit}
 .choice .tag{color:#9fd8e8}
 .choice.evoC .tag{color:var(--goldbright)}
 .choice .ds{color:var(--parchdim)}
+/* レベルアップ選択は5枠(ランダム4枠+5枠目にHP回復を常時表示) */
+#choiceOverlay.level5 .modal{width:min(880px,100%)}
+.choiceRow.levelCount5{grid-template-columns:repeat(5,1fr);gap:8px}
+.choiceRow.levelCount4{grid-template-columns:repeat(4,1fr);gap:8px}
+.choiceRow.levelCount5 .choice,.choiceRow.levelCount4 .choice{padding:14px 7px 24px}
+.choiceRow.levelCount5 .ic,.choiceRow.levelCount4 .ic{width:48px;height:48px}
+.choiceRow.levelCount5 .ic img,.choiceRow.levelCount4 .ic img{width:40px;height:40px}
+.choiceRow.levelCount5 .nm,.choiceRow.levelCount4 .nm{font-size:13.5px}
+.choiceRow.levelCount5 .ds,.choiceRow.levelCount4 .ds{font-size:11px}
+@media(max-width:560px){
+  #choiceOverlay.level5 .modal{padding:14px 12px}
+  .choiceRow.levelCount5,.choiceRow.levelCount4{grid-template-columns:1fr;gap:7px}
+  .choiceRow.levelCount5 .choice,.choiceRow.levelCount4 .choice{
+    display:grid;grid-template-columns:48px 1fr;column-gap:11px;row-gap:1px;
+    grid-template-areas:"ic tag" "ic nm" "ic ds";
+    text-align:left;align-items:center;padding:9px 12px 15px}
+  .choiceRow.levelCount5 .ic,.choiceRow.levelCount4 .ic{grid-area:ic;width:48px;height:48px}
+  .choiceRow.levelCount5 .tag,.choiceRow.levelCount4 .tag{grid-area:tag}
+  .choiceRow.levelCount5 .nm,.choiceRow.levelCount4 .nm{grid-area:nm}
+  .choiceRow.levelCount5 .ds,.choiceRow.levelCount4 .ds{grid-area:ds}
+}
 .resultGrid{color:var(--parch)}
 .resultGrid b{color:var(--goldbright)}
 /* ---------- 会話: 羊皮紙の巻物 ---------- */
@@ -803,7 +824,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     <div id="titleHead">
       <h1 id="gameTitle">ローグライクシューティング</h1>
       <div id="gameSub">道中5分 → ボス戦 ／ 武器を育てて生き延びろ</div>
-      <div id="gameVer">ver.1.26</div>
+      <div id="gameVer">ver.1.28</div>
       <div id="coinBar"><span><img class="coinImg" data-ic="coin" alt=""> <span id="coinCount">0</span></span><span id="clearCount"></span></div>
     </div>
     <div id="tabBar">
@@ -961,7 +982,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
    自機は立ち絵5人から選択(初期武器はキャラごとに決まる)、敵は提供画像100体(48x48、白背景だけ透明化し描き足しなし)、弾は32x32ドット絵スプライトを使用
    ================================================================ */
 const $=id=>document.getElementById(id);
-const GAME_VERSION="1.27"; /* 更新のたびに上げる(タイトル画面に表示) */
+const GAME_VERSION="1.28"; /* 更新のたびに上げる(タイトル画面に表示) */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -9791,21 +9812,20 @@ function spawnUltFx(x,y){
 }
 function newGame(noStartBonus){
   const st=computeStatsNoG();
-  /* 上・最後「先行強化」: 開始時にレベルアップボーナスを獲得する
-     (レベルもそのぶん上がり、選択画面が開始直後に出る。
+  /* 上・最後「先行強化」: 開始時にレベルアップボーナスの選択を獲得する
+     (レベル表示・次レベルまでの経験値はLv.1のまま。選択画面が開始直後に出る。
       武器テストとボススキップでは出さない) */
   const startBonus=noStartBonus?0:Math.max(0,Math.round(st.startBonus||0));
   return {
     t:0,stageT:0,mode:"stage",over:false,paused:false,dlgOpen:false,choiceOpen:false,
     player:{x:0,y:0,hp:CFG.player.maxHp+st.hpBonus,maxHp:CFG.player.maxHp+st.hpBonus,
-      level:1+startBonus,exp:0,
-      expNext:startBonus?Math.round(6+(1+startBonus)*3.4+Math.pow(1+startBonus,1.55)):6,
+      level:1,exp:0,expNext:6,
       invulnT:0,face:1,walkT:0,moving:false,moveX:1,moveY:0,ult:0,revives:st.revive,endures:st.endure,hurtT:0,mechBarrierT:0},
     weapons:[{id:startWeaponId(),lv:1,evo:false,cdT:0.3,angle:0}],
     passives:[],rerolls:3+st.reroll,coins:0,kills:0,graze:0,
     enemies:[],ebullets:[],pbullets:[],gems:[],items:[],parts:[],floats:[],lasers:[],rings:[],orbitBlades:[],slashes:[],booms:[],flames:[],healZones:[],lightBeams:[],mechPulses:[],cats:[],cosmos:[],tarotFx:[],vampireFx:[],
     spawnAcc:{},rushDone:{},eliteDone:{},
-    cam:{x:0,y:0,zoom:1},boss:null,shake:0,pendingLevels:startBonus,rewarded:false,test:null,
+    cam:{x:0,y:0,zoom:1},boss:null,shake:0,pendingLevels:startBonus,startBonusPending:startBonus,rewarded:false,test:null,
     keys:{},joy:null,grid:new Map(),bossIntroDone:false,clearBonus:0,
   };
 }
@@ -13005,19 +13025,23 @@ function buildChoices(){
   if(G.passives.length<5)CFG.passives.forEach(def=>{
     if(!G.passives.some(p=>p.id===def.id))
       pool.push({kind:"passiveNew",id:def.id,icon:def.icon,iconKey:def.iconKey,tag:"新しいパッシブ",name:def.name,desc:passiveDesc(def)})});
-  pool.push({kind:"heal",icon:"回",iconKey:"heart",tag:"回復",name:"おにぎり",desc:"HPを40回復する"});
-  pool.push({kind:"coins",icon:"金",iconKey:"coin",tag:"コイン",name:"小判袋",desc:"コイン+30"});
-  // evolution first, then shuffle rest
+  // evolution first, then shuffle rest。コインは出さない。
+  // ランダム4枠のあと、5枠目にHP回復を常時表示する
   const evos=pool.filter(c=>c.evo),rest=pool.filter(c=>!c.evo);
   for(let i=rest.length-1;i>0;i--){const j=randi(0,i);[rest[i],rest[j]]=[rest[j],rest[i]]}
-  return evos.concat(rest).slice(0,3);
+  return evos.concat(rest).slice(0,4).concat([
+    {kind:"heal",icon:"回",iconKey:"heart",tag:"回復",name:"おにぎり",desc:"HPを40回復する"}]);
 }
 let curChoices=[];
 function openLevelUp(){
   hideChestFx();
   G.choiceOpen=true;audio();sfx("level");
-  $("choiceTitle").textContent="レベルアップ！ Lv."+G.player.level;
-  $("choiceSub").textContent="武器枠 "+G.weapons.length+"/5　パッシブ枠 "+G.passives.length+"/5";
+  const isStartBonus=(G.startBonusPending||0)>0;
+  $("choiceTitle").textContent=isStartBonus?"先行強化！"
+    :"レベルアップ！ Lv."+G.player.level;
+  $("choiceSub").textContent=(isStartBonus?"開始時ボーナス（Lv.1から開始）　":"")
+    +"武器枠 "+G.weapons.length+"/5　パッシブ枠 "+G.passives.length+"/5";
+  $("choiceOverlay").classList.add("level5");
   curChoices=buildChoices();renderChoices();
   $("rerollBtn").style.display="";
   $("rerollBtn").textContent="リロール（残り"+G.rerolls+"回）";
@@ -13025,6 +13049,7 @@ function openLevelUp(){
   $("choiceOverlay").classList.add("on");
 }
 function renderChoices(){
+  $("choiceRow").className="choiceRow levelCount"+curChoices.length;
   $("choiceRow").innerHTML="";
   curChoices.forEach(c=>{
     const b=document.createElement("button");
@@ -13051,11 +13076,11 @@ function applyChoice(c){
   else if(c.kind==="passiveUp")G.passives.find(x=>x.id===c.id).lv++;
   else if(c.kind==="passiveNew")G.passives.push({id:c.id,lv:1});
   else if(c.kind==="heal")p.hp=clamp(p.hp+40,0,p.maxHp);
-  else if(c.kind==="coins")G.coins+=30;
   // maxHp may have grown
   const st=computeStats(),newMax=CFG.player.maxHp+st.hpBonus;
   if(newMax>p.maxHp){p.hp+=newMax-p.maxHp;p.maxHp=newMax}
   updateInvHud();updateHud();sfx("gem");
+  if((G.startBonusPending||0)>0)G.startBonusPending--;
   G.pendingLevels--;
   if(G.pendingLevels>0){openLevelUp()}
   else{G.choiceOpen=false;$("choiceOverlay").classList.remove("on")}
@@ -13142,7 +13167,7 @@ function applyChestItems(items){
 function hideChestFx(){
   $("chestFx").className="";
   $("chestClaimBtn").className="bigBtn";
-  $("choiceOverlay").classList.remove("chest3","chest5");
+  $("choiceOverlay").classList.remove("chest3","chest5","level5");
   $("choiceRow").className="choiceRow";
 }
 function openChest(){
@@ -13159,6 +13184,7 @@ function openChest(){
     :"アイテムが"+count+"つ飛び出した！";
   $("rerollBtn").style.display="none";
   const overlay=$("choiceOverlay");
+  overlay.classList.remove("level5");
   overlay.classList.toggle("chest3",count===3);
   overlay.classList.toggle("chest5",count===5);
   /* 開封演出: 蓋が開いて光が吹き出し、カードが宝箱から飛び出す。
