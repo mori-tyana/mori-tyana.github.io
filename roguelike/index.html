@@ -186,6 +186,24 @@ input,select,textarea{font-family:inherit}
   border:1px solid var(--line);background:var(--panel);color:var(--dim)}
 #debugNav button.on{color:#fff;border-color:var(--gold);background:var(--panel2)}
 #debugBody{flex:1;overflow-y:auto;padding:14px}
+/* デバッグ中はタイトル・サブ・コイン表示を消し、余白も詰めて作業域を広げる。
+   あそぶ/スキルへ戻れば元に戻る(:hasで自動切替) */
+#titleScreen:has(#debugPage.on) #titleHead{display:none}
+#titleScreen:has(#debugPage.on) #tabBar{padding:6px 8px 0}
+#titleScreen:has(#debugPage.on) .tabBtn{min-height:40px;padding:6px 22px;font-size:15px}
+#titleScreen:has(#debugPage.on) #debugTab{top:6px;min-height:36px}
+#tabBody:has(#debugPage.on){margin:0 6px calc(6px + var(--bottom-pad))}
+#titleScreen:has(#debugPage.on) #debugNav{padding:8px 10px}
+#titleScreen:has(#debugPage.on) #debugNav button{min-height:36px;padding:5px 11px;font-size:13px}
+#titleScreen:has(#debugPage.on) #debugBody{padding:10px}
+#titleScreen:has(#debugPage.on) .placeLeft{max-height:calc(100dvh - 150px)}
+@media(max-width:760px){
+  #titleScreen:has(#debugPage.on) #debugBody{padding:8px}
+  #titleScreen:has(#debugPage.on) .placeLeft{max-height:calc(100dvh - 170px)}
+}
+@media(max-width:560px){
+  #titleScreen:has(#debugPage.on) .tabBtn{padding:6px 16px}
+}
 .dbgCard{background:#100d26;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
 .dbgCard>h3{margin:0 0 10px;font-size:16px;color:var(--gold)}
 .dbgGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 12px}
@@ -887,7 +905,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     <div id="titleHead">
       <h1 id="gameTitle">ローグライクシューティング</h1>
       <div id="gameSub">道中5分 → ボス戦 ／ 武器を育てて生き延びろ</div>
-      <div id="gameVer">ver.1.32</div>
+      <div id="gameVer">ver.1.33</div>
       <div id="coinBar"><span><img class="coinImg" data-ic="coin" alt=""> <span id="coinCount">0</span></span><span id="clearCount"></span></div>
     </div>
     <div id="tabBar">
@@ -1045,7 +1063,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
    自機は立ち絵5人から選択(初期武器はキャラごとに決まる)、敵は提供画像100体(48x48、白背景だけ透明化し描き足しなし)、弾は32x32ドット絵スプライトを使用
    ================================================================ */
 const $=id=>document.getElementById(id);
-const GAME_VERSION="1.32"; /* 更新のたびに上げる(タイトル画面に表示) */
+const GAME_VERSION="1.33"; /* 更新のたびに上げる(タイトル画面に表示) */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
