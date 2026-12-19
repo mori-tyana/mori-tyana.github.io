@@ -803,7 +803,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     <div id="titleHead">
       <h1 id="gameTitle">ローグライクシューティング</h1>
       <div id="gameSub">道中5分 → ボス戦 ／ 武器を育てて生き延びろ</div>
-      <div id="gameVer">ver.1.19</div>
+      <div id="gameVer">ver.1.20</div>
       <div id="coinBar"><span><img class="coinImg" data-ic="coin" alt=""> <span id="coinCount">0</span></span><span id="clearCount"></span></div>
     </div>
     <div id="tabBar">
@@ -961,7 +961,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
    自機は立ち絵5人から選択(初期武器はキャラごとに決まる)、敵は提供画像100体(48x48、白背景だけ透明化し描き足しなし)、弾は32x32ドット絵スプライトを使用
    ================================================================ */
 const $=id=>document.getElementById(id);
-const GAME_VERSION="1.19"; /* 更新のたびに上げる(タイトル画面に表示) */
+const GAME_VERSION="1.20"; /* 更新のたびに上げる(タイトル画面に表示) */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -5970,134 +5970,476 @@ const ATK={};
       }
     }
   }));
-  /* ===== 占術: タロットカード4種(月・太陽・星・死神)56x84 =====
-     金の縁取り+深い藍の地に星屑を散らし、絵柄は画素単位の
-     多段階陰影+ディザで描く。進化版は縁が明るい金になり、
-     宝石と星屑が増える。アイコンもこの絵そのものを使う */
+  /* ===== 占術: タロットカード4種(月・太陽・星・死神)168x252 =====
+     実物のタロット(ライダー版の古典的な構図)を、古い版画の
+     ように描く。羊皮紙の縁にローマ数字と英名、絵柄は
+     落ち着いた色とインクの輪郭・陰影の線で、月は塔と
+     犬・狼・ザリガニ、太陽は向日葵と白馬、星は水を注ぐ
+     女、死神は旗を持つ骸骨。進化版は金の箔押しの縁になる。
+     アイコンもこの絵そのものを使う(縮小表示するので
+     描画側は補間を有効にする) */
   ATK.tarotCards=[];ATK.tarotCardsEvo=[];
   {
-    const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
-    const pick=(ramp,t,x,y)=>ramp[clamp(Math.round(
-      (t+(BAYER[(y&3)*4+(x&3)]/16-0.5)*0.09)*(ramp.length-1)),
-      0,ramp.length-1)];
-    const GOLD=["#5e3f08","#8a5f10","#c98f1d","#e8c15a","#ffe9a3","#ffffff"];
-    const FIELD=["#0d0a2e","#17124a","#241a63","#33237d","#45309b"];
-    const makeCard=(motif,evo)=>atkCanvas(56,84,P=>{
-      for(let y=0;y<84;y++)for(let x=0;x<56;x++){
-        /* 角を丸く落とす */
-        const cx=x<7?7:x>48?48:x,cy=y<7?7:y>76?76:y;
-        if(Math.hypot(x-cx,y-cy)>7)continue;
-        const d=Math.min(x,y,55-x,83-y);
-        if(d<3){ /* 金の縁(左上が明るい) */
-          let t=(evo?0.72:0.58)-x*0.004-y*0.002+(d===0?-0.18:0);
-          P.set(x,y,pick(GOLD,t,x,y));
-        }else if(d===3)P.set(x,y,"#2a1a08");
-        else if(d===4)P.set(x,y,pick(GOLD,evo?0.85:0.68,x,y));
-        else if(d===5)P.set(x,y,"#17124a");
-        else{ /* 藍の地: 上から下へ深くなり、中央がほのかに光る */
-          const glow=Math.exp(-(Math.pow((x-28)/20,2)
-            +Math.pow((y-42)/28,2)));
-          let t=0.62-y*0.006+glow*0.30;
-          P.set(x,y,pick(FIELD,t,x,y));
-          /* 星屑(決定的な配置) */
-          const h=(x*37+y*91+motif*53+(evo?17:0))%89;
-          if(h===0)P.set(x,y,"#ffffff");
-          else if(h===1)P.set(x,y,"#c9b8ff");
-          else if(evo&&h===2)P.set(x,y,"#ffe9a3");
+    const INK="#2b2118";
+    const hash2=(x,y,s)=>{
+      let h=(Math.imul(x,374761393)+Math.imul(y,668265263)
+        +Math.imul(s||0,974634211))>>>0;
+      h=Math.imul(h^(h>>>13),1274126177)>>>0;
+      return ((h^(h>>>16))&0xffff)/65535;};
+    const mixC=(c1,c2,t)=>{
+      const a=hexRgb(c1),b=hexRgb(c2);
+      return "#"+a.map((v,i)=>Math.round(v+(b[i]-v)*t)
+        .toString(16).padStart(2,"0")).join("");};
+    /* 刻み文字(0..6 x 0..10の格子に引く線)で数字と英名を書く */
+    const FONT={
+      I:[[[3,0],[3,10]],[[1,0],[5,0]],[[1,10],[5,10]]],
+      V:[[[0,0],[3,10]],[[6,0],[3,10]]],
+      X:[[[0,0],[6,10]],[[6,0],[0,10]]],
+      T:[[[0,0],[6,0]],[[3,0],[3,10]]],
+      H:[[[0,0],[0,10]],[[6,0],[6,10]],[[0,5],[6,5]]],
+      E:[[[6,0],[0,0],[0,10],[6,10]],[[0,5],[4.5,5]]],
+      M:[[[0,10],[0,0],[3,6],[6,0],[6,10]]],
+      O:[[[1,0],[5,0],[6,2],[6,8],[5,10],[1,10],[0,8],[0,2],[1,0]]],
+      N:[[[0,10],[0,0],[6,10],[6,0]]],
+      S:[[[6,1.5],[4,0],[1.5,0.5],[0.5,3],[2,5],[4.5,5.5],
+          [5.8,7.5],[4.5,10],[1,10],[0,8.5]]],
+      U:[[[0,0],[0,8],[1.5,10],[4.5,10],[6,8],[6,0]]],
+      A:[[[0,10],[3,0],[6,10]],[[1.2,6.5],[4.8,6.5]]],
+      R:[[[0,10],[0,0],[4,0],[6,2],[5.5,4.5],[0,5]],[[3.5,5],[6,10]]],
+      D:[[[0,10],[0,0],[3.5,0],[6,3],[6,7],[3.5,10],[0,10]]],
+      " ":[]};
+    const cardText=(P,s,cx,cy,scale,wd)=>{
+      const x0=cx-(s.length*8*scale-2*scale)/2;
+      [...s].forEach((ch,i)=>{
+        for(const stroke of FONT[ch]||[])
+          P.curve(stroke.map(pt=>[x0+i*8*scale+pt[0]*scale,
+            cy-5*scale+pt[1]*scale]),wd,INK);});};
+    const makeCard=(motif,evo)=>atkCanvas(168,252,P=>{
+      /* 羊皮紙の本体(角を丸く落とし、縁ほど濃く、染みを散らす) */
+      for(let y=0;y<252;y++)for(let x=0;x<168;x++){
+        const cx=x<10?10:x>157?157:x,cy=y<10?10:y>241?241:y;
+        if(Math.hypot(x-cx,y-cy)>10)continue;
+        const d=Math.min(x,y,167-x,251-y);
+        const grain=hash2(x,y,motif*7+(evo?3:0));
+        let c;
+        if(d<2)c=evo?"#6a4d14":"#3a2c1c";
+        else if(d<9){
+          c=mixC("#b89a68","#e9dcbc",0.25+0.75*(d/9));
+          if(grain>0.997)c="#a5824f";
+          else if(grain<0.004)c="#cbb287";
+          if(evo&&d>=7)c=mixC(c,"#d8b45e",0.55);
+        }else c="#e9dcbc";
+        P.set(x,y,c);
+      }
+      const frame=(x0,y0,x1,y1,c,wd)=>
+        P.curve([[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]],wd,c);
+      frame(9,9,158,242,INK,2.2);
+      frame(13,13,154,238,evo?"#a87f2e":"#5a4630",1.4);
+      for(const c of [[21,21],[147,21],[21,230],[147,230]]){
+        P.poly([[c[0],c[1]-4],[c[0]+4,c[1]],[c[0],c[1]+4],[c[0]-4,c[1]]],
+          evo?"#a87f2e":"#6a5638");
+        P.set(c[0],c[1],"#e9dcbc");
+      }
+      cardText(P,["XVIII","XIX","XVII","XIII"][motif],84,23,1.15,2.0);
+      cardText(P,["THE MOON","THE SUN","THE STAR","DEATH"][motif],
+        84,229,1.05,1.9);
+      /* 絵の窓と空 */
+      const PX0=16,PY0=34,PX1=151,PY1=214;
+      frame(PX0-2,PY0-2,PX1+2,PY1+2,INK,2.4);
+      const skies=[["#1d2748","#3d4a72"],["#7d94a8","#d9c9a0"],
+        ["#1a2340","#37456e"],["#4a4a58","#9a8f7a"]][motif];
+      const skyAt=y=>mixC(skies[0],skies[1],
+        Math.pow((y-PY0)/(PY1-PY0),1.15));
+      for(let y=PY0;y<=PY1;y++){
+        const c=skyAt(y);
+        for(let x=PX0;x<=PX1;x++){
+          let cc=c;const g=hash2(x,y,99+motif);
+          if((motif===0||motif===2)&&y<150&&g>0.9985)cc="#e8e4d0";
+          else if(g>0.9993)cc=mixC(c,"#2b2118",0.35);
+          P.set(x,y,cc);
         }
       }
-      /* 上下の帯とローマ数字の刻み */
-      P.rect(6,8,44,8,"#24124d");P.rect(6,68,44,8,"#24124d");
-      P.line(6,8,49,8,1.6,"#e8c15a");P.line(6,16,49,16,1.6,"#e8c15a");
-      P.line(6,68,49,68,1.6,"#e8c15a");P.line(6,76,49,76,1.6,"#e8c15a");
-      const ticks=[3,4,5,2][motif];
-      for(let i=0;i<ticks;i++)
-        P.rect(28-(ticks*4-2)/2+i*4,10,2,5,"#ffe9a3");
-      for(let i=0;i<5;i++)P.set(14+i*7,72,i%2?"#c9b8ff":"#ffe9a3");
-      /* 四隅の宝石 */
-      const gemCols=["#7dd8ff","#ffb03d","#ffe9a3","#c07dff"];
-      [[9,21],[46,21],[9,63],[46,63]].forEach(c=>{
-        P.ellipse(c[0],c[1],2.6,2.6,(x,y,nx,ny)=>
-          pick(["#24124d",gemCols[motif],"#ffffff"],
-            0.62-nx*0.25-ny*0.25,x,y));
-        P.set(c[0]-1,c[1]-1,"#ffffff");
-      });
-      if(motif===0){ /* 月: 三日月と星、丘の影 */
-        P.ellipse(26,41,13,16,(x,y,nx,ny)=>
-          pick(["#8a7a3a","#d8c47a","#fff3c4","#ffffff"],
-            0.66-nx*0.22-ny*0.18,x,y));
-        P.ellipse(34,36,11,14,(x,y)=>pick(FIELD,0.55-y*0.004,x,y));
-        P.sparkle(42,28,5,"#ffe9a3");P.sparkle(15,26,3.4,"#c9b8ff");
-        P.sparkle(44,52,3,"#ffffff");
-        P.poly([[6,66],[18,56],[30,63],[42,55],[50,62],[50,68],[6,68]],
-          "#0d0a2e");
-        P.line(6,66,18,56,1.6,"#45309b");P.line(18,56,30,63,1.6,"#45309b");
-        P.line(30,63,42,55,1.6,"#45309b");P.line(42,55,50,62,1.6,"#45309b");
-      }else if(motif===1){ /* 太陽: 光線と顔 */
-        for(let i=0;i<12;i++){
-          const a=i/12*TAU+0.13,long=i%2===0;
-          P.line(28+Math.cos(a)*14,42+Math.sin(a)*14,
-            28+Math.cos(a)*(long?23:19),42+Math.sin(a)*(long?23:19),
-            long?3.4:2.4,i%2?"#f2761a":"#ffb03d");
+      const fp=(pts,c,oc,wd)=>{ /* 塗ってインクで縁取る */
+        P.poly(pts,c);
+        if(oc!==null)P.curve([...pts,pts[0]],wd||2.0,oc||INK);};
+      const star8=(cx,cy,r,c1,c2)=>{ /* 八芒星(面ごとに陰影) */
+        for(let i=0;i<8;i++){
+          const a=-Math.PI/2+i*Math.PI/4;
+          const tip=[cx+Math.cos(a)*r,cy+Math.sin(a)*r];
+          const b1=[cx+Math.cos(a-Math.PI/8)*r*0.30,
+            cy+Math.sin(a-Math.PI/8)*r*0.30];
+          const b2=[cx+Math.cos(a+Math.PI/8)*r*0.30,
+            cy+Math.sin(a+Math.PI/8)*r*0.30];
+          fp([[cx,cy],b1,tip],c1,INK,1.4);
+          fp([[cx,cy],tip,b2],c2,INK,1.4);
+        }};
+      const grass=(gx,gy,c)=>{
+        for(let k=-2;k<=2;k++)
+          P.line(gx,gy,gx+k*2.2,gy-6-Math.abs(k),1.2,c);};
+      if(motif===0){ /* 月: 三日月・二つの塔・犬と狼・ザリガニ */
+        fp([[16,168],[48,146],[78,160],[108,144],[151,162],
+          [151,214],[16,214]],"#26304e",null);
+        const cx=78,cy=82,r=33;
+        P.ellipse(cx,cy,r,r,(x,y,nx,ny)=>mixC("#cbbd97","#f2ead2",
+          clamp(0.75-nx*0.45-ny*0.25,0,1)));
+        for(const m of [[58,64,5],[52,86,4],[62,102,4.5],
+            [70,52,3.4],[48,72,2.6]]){ /* クレーター */
+          P.ellipse(m[0],m[1],m[2],m[2]*0.85,"#b3a37e");
+          P.ellipse(m[0]-1,m[1]-1,m[2]*0.7,m[2]*0.55,"#d8cba6");
         }
-        P.ellipse(28,42,14,14,(x,y,nx,ny)=>
-          pick(["#c95a10","#f2761a","#ffb03d","#ffe9a3","#ffffff"],
-            0.68-nx*0.20-ny*0.20,x,y));
-        P.ellipse(22.5,40,1.8,2.6,"#7a2e08");
-        P.ellipse(33.5,40,1.8,2.6,"#7a2e08");
-        P.set(22,39,"#ffffff");P.set(33,39,"#ffffff");
-        P.curve([[23,47],[26,50],[30,50],[33,47]],2,"#7a2e08");
-        P.ellipse(19,45,2.6,1.8,"#ff8a5a");P.ellipse(37,45,2.6,1.8,"#ff8a5a");
-        P.sparkle(12,24,3.2,"#ffe9a3");P.sparkle(45,60,3,"#ffffff");
-      }else if(motif===2){ /* 星: 八芒星と水面 */
-        const starPts=[];
-        for(let i=0;i<16;i++){
-          const a=-Math.PI/2+i*Math.PI/8,r=i%2?7.5:19;
-          starPts.push([28+Math.cos(a)*r,40+Math.sin(a)*r]);
-        }
-        P.poly(starPts,(x,y)=>pick(
-          ["#8a5f10","#e8c15a","#ffe9a3","#ffffff"],
-          0.70-(x-28)*0.012-(y-40)*0.010,x,y));
-        const inner=[];
-        for(let i=0;i<16;i++){
-          const a=-Math.PI/2+i*Math.PI/8,r=i%2?3.4:9;
-          inner.push([28+Math.cos(a)*r,40+Math.sin(a)*r]);
-        }
-        P.poly(inner,"#fff6d8");P.set(28,40,"#ffffff");
-        P.sparkle(13,25,4,"#c9b8ff");P.sparkle(44,27,3.4,"#ffffff");
-        P.sparkle(45,54,3,"#ffe9a3");P.sparkle(12,52,2.8,"#7dd8ff");
-        for(let row=0;row<3;row++){
+        for(let y=PY0;y<150;y++)for(let x=PX0;x<=PX1;x++)
+          if(Math.hypot(x-(cx+17),y-(cy-7))<29.5)P.set(x,y,skyAt(y));
+        const arc=(ccx,ccy,rr,a0,n,step)=>{
           const pts=[];
-          for(let x=8;x<=48;x+=4)
-            pts.push([x,60+row*3.4+Math.sin(x*0.55+row*1.7)*1.6]);
-          P.curve(pts,1.8,row%2?"#2563eb":"#4fc3ff");
+          for(let i=0;i<n;i++){const a=a0+i*step;
+            pts.push([ccx+rr*Math.cos(a),ccy+rr*Math.sin(a)]);}
+          return pts;};
+        P.curve(arc(cx+17,cy-7,29.5,Math.PI*0.62,26,0.06),2.0,INK);
+        P.curve(arc(cx,cy,r,Math.PI*0.55,28,0.075),2.2,INK);
+        /* 横顔(閉じた目・鼻・唇・顎) */
+        P.curve([[66,58],[60,66],[59,74]],2.0,"#6a5a3a");
+        P.curve([[57,76],[61,78],[65,76.5]],2.0,"#4a3d28");
+        P.curve([[55,80],[52,88],[55,91]],2.0,"#6a5a3a");
+        P.curve([[56,96],[60,97.5],[56,99.5]],1.8,"#6a5a3a");
+        P.curve([[58,104],[64,108],[70,107]],1.8,"#6a5a3a");
+        for(let i=0;i<9;i++){ /* 光線 */
+          const a=Math.PI*0.72+i*0.24;
+          const x2=cx+Math.cos(a)*(r+11),y2=cy+Math.sin(a)*(r+11);
+          if(x2>PX0&&x2<PX1&&y2>PY0)
+            P.line(cx+Math.cos(a)*(r+4),cy+Math.sin(a)*(r+4),
+              x2,y2,1.8,"#c9b57e");
         }
-      }else{ /* 死神: 白いドクロと薔薇 */
-        P.line(12,62,44,22,3,"#6a4a2e"); /* 鎌の柄 */
-        P.curve([[44,22],[38,15],[29,13],[21,16]],3.2,"#c3cfdf");
-        P.curve([[44,22],[38,16],[30,14.5]],1.6,"#ffffff");
-        P.ellipse(28,38,13,14,(x,y,nx,ny)=>
-          pick(["#8a8a9a","#c9c9d4","#f2f2f7","#ffffff"],
-            0.68-nx*0.20-ny*0.18,x,y));
-        P.rect(21,47,14,9,(x,y)=>pick(
-          ["#8a8a9a","#c9c9d4","#f2f2f7"],0.60-(x-28)*0.02,x,y));
-        P.ellipse(22.5,39,3.6,4.4,"#17102a");
-        P.ellipse(33.5,39,3.6,4.4,"#17102a");
-        P.set(21.5,37.5,"#c07dff");P.set(32.5,37.5,"#c07dff");
-        P.poly([[28,43],[25.6,48],[30.4,48]],"#17102a");
-        for(let i=0;i<4;i++)P.line(23.5+i*3.4,50,23.5+i*3.4,55,1.4,"#5a5a6a");
-        [[13,58],[43,58],[16,64],[40,64]].forEach(c=>{
-          P.ellipse(c[0],c[1],3.4,3.4,(x,y,nx,ny)=>
-            pick(["#57101f","#c22a4a","#ff7a9a"],
-              0.62-nx*0.25-ny*0.25,x,y));
-          P.set(c[0],c[1],"#ffe9a3");
-        });
+        for(const d of [[104,58],[118,78],[98,96],[124,104],
+            [110,122],[90,124],[132,64],[84,112]]) /* 落ちる雫 */
+          fp([[d[0],d[1]-4],[d[0]+2.6,d[1]+2],[d[0],d[1]+4.5],
+            [d[0]-2.6,d[1]+2]],"#c9b57e",INK,1.2);
+        for(const tx of [24,122]){ /* 石の塔 */
+          fp([[tx,178],[tx,118],[tx+22,118],[tx+22,178]],"#5a6070");
+          for(let i=0;i<4;i++){
+            P.rect(tx+i*6,110,4,9,"#5a6070");
+            P.curve([[tx+i*6,119],[tx+i*6,110],[tx+i*6+4,110],
+              [tx+i*6+4,119]],1.6,INK);
+          }
+          for(let ry=126;ry<176;ry+=9){
+            P.line(tx+1,ry,tx+21,ry,1.1,"#3d4354");
+            for(let bx=tx+((ry/9|0)%2)*5+4;bx<tx+21;bx+=10)
+              P.line(bx,ry,bx,ry+9,1.0,"#3d4354");
+          }
+          fp([[tx+8,146],[tx+8,134],[tx+11,130],[tx+14,134],
+            [tx+14,146]],"#141824");
+          P.set(tx+11,139,"#d8b45e");
+          for(let yy=119;yy<178;yy++)
+            for(let xx=tx+17;xx<tx+22;xx++)P.set(xx,yy,"#454b5c");
+        }
+        fp([[16,214],[16,182],[60,172],[104,172],[151,182],
+          [151,214]],"#2e3a2e",null);
+        fp([[79,214],[81,198],[77,186],[81,176],[87,176],
+          [89,188],[92,200],[93,214]],"#8a7a56",INK,1.3); /* 小道 */
+        for(const g of [[30,196],[44,204],[118,198],[132,206],
+            [56,190],[112,188]])grass(g[0],g[1],"#46543c");
+        const canine=(bx,by,s,c,flip)=>{ /* 座って吠える犬・狼 */
+          const pts=[[0,0],[2,-14],[6,-24],[3,-30],[7,-36],
+            [13,-40],[15,-34],[11,-30],[13,-22],[16,-12],[19,0],
+            [12,0],[10,-8],[6,0]]
+            .map(pt=>[bx+flip*pt[0]*s,by+pt[1]*s]);
+          fp(pts,c,INK,1.8);
+          fp([[bx+flip*6*s,by-36*s],[bx+flip*4*s,by-43*s],
+            [bx+flip*10*s,by-38*s]],c,INK,1.4);
+          P.curve([[bx+flip*18*s,by-2*s],[bx+flip*25*s,by-4*s],
+            [bx+flip*27*s,by-10*s]],3.2*s,c);
+          P.line(bx+flip*9*s,by-14*s,bx+flip*9*s,by,2.6*s,c);
+          P.set(bx+flip*11*s,by-35*s,INK);
+        };
+        canine(34,196,0.85,"#8a6a42",1);
+        canine(128,196,0.92,"#5c6068",-1);
+        P.ellipse(84,208,34,8,"#1c2c48"); /* 池とザリガニ */
+        for(let i=0;i<3;i++)
+          P.curve([[56+i*6,204+i*4],[72,202+i*4],[88,204+i*4],
+            [104-i*6,203+i*4]],1.3,"#5a7296");
+        for(const sgn of [-1,1]){
+          P.curve([[84+sgn*3,207],[84+sgn*9,202],[84+sgn*12,197]],
+            3.0,"#6e3e2a");
+          fp([[84+sgn*12,197],[84+sgn*17,191],[84+sgn*15,200],
+            [84+sgn*10,200]],"#7a4632",INK,1.3);
+        }
+        P.ellipse(84,208,5,4.2,"#6e3e2a");
+        for(let i=0;i<3;i++)
+          P.line(80,205.5+i*2.6,88,205.5+i*2.6,1.1,"#40261a");
+      }else if(motif===1){ /* 太陽: 古典的な顔・向日葵・白馬と旗 */
+        const cx=84,cy=84;
+        for(let i=0;i<16;i++){ /* 直線と波の光線を交互に */
+          const a=i/16*TAU+0.1;
+          if(i%2===0){
+            fp([[cx+Math.cos(a-0.10)*30,cy+Math.sin(a-0.10)*30],
+              [cx+Math.cos(a)*52,cy+Math.sin(a)*52],
+              [cx+Math.cos(a+0.10)*30,cy+Math.sin(a+0.10)*30]],
+              "#c98f2e",INK,1.6);
+          }else{
+            const pts=[];
+            for(let k=0;k<7;k++){
+              const rr=30+k*3.4,aa=a+Math.sin(k*1.5)*0.055;
+              pts.push([cx+Math.cos(aa)*rr,cy+Math.sin(aa)*rr]);
+            }
+            P.curve(pts,4.6,"#b86a28");
+            P.curve(pts,1.6,"#8a4d1a");
+          }
+        }
+        P.ellipse(cx,cy,31,31,(x,y,nx,ny)=>mixC("#c47a24","#eec25e",
+          clamp(0.72-nx*0.38-ny*0.30,0,1)));
+        const ringPts=rr=>{
+          const pts=[];
+          for(let i=0;i<53;i++){const a=i*0.12;
+            pts.push([cx+rr*Math.cos(a),cy+rr*Math.sin(a)]);}
+          return pts;};
+        P.curve(ringPts(31),2.4,INK);
+        P.curve(ringPts(27.5),1.2,"#8a5a1a");
+        for(const sgn of [-1,1]){ /* 眉とアーモンド型の目 */
+          const ex=cx+sgn*12;
+          P.curve([[ex-7,cy-11],[ex,cy-14],[ex+7,cy-11]],2.2,"#5e3a10");
+          P.curve([[ex-6.5,cy-5],[ex,cy-8.5],[ex+6.5,cy-5],
+            [ex,cy-2.2],[ex-6.5,cy-5]],2.0,"#5e3a10");
+          P.ellipse(ex,cy-5.2,2.6,2.6,"#3a2408");
+          P.curve([[ex-6,cy+1],[ex,cy+3],[ex+6,cy+1]],1.2,"#a86a20");
+        }
+        P.curve([[cx,cy-4],[cx-2.5,cy+8],[cx+3,cy+10]],2.0,"#5e3a10");
+        P.curve([[cx-6,cy+16],[cx,cy+18],[cx+6,cy+16]],2.2,"#5e3a10");
+        P.curve([[cx-4,cy+20.5],[cx,cy+22],[cx+4,cy+20.5]],
+          1.3,"#a86a20");
+        for(let i=0;i<5;i++){ /* 頬の陰影線 */
+          P.line(cx-24+i*3,cy+12+i*2.2,cx-17+i*3,cy+17+i*2.2,
+            1.1,"#b87a28");
+          P.line(cx+24-i*3,cy+12+i*2.2,cx+17-i*3,cy+17+i*2.2,
+            1.1,"#b87a28");
+        }
+        const sunflower=(fx,fy,s)=>{
+          P.curve([[fx,168],[fx+2*s,fy+16*s]],3.2*s,"#3f5a2e");
+          fp([[fx,fy+26*s],[fx-11*s,fy+20*s],[fx-3*s,fy+33*s]],
+            "#4a6636",INK,1.2);
+          fp([[fx+2*s,fy+30*s],[fx+13*s,fy+24*s],[fx+5*s,fy+37*s]],
+            "#415c30",INK,1.2);
+          for(let i=0;i<12;i++){
+            const a=i/12*TAU;
+            P.ellipse(fx+Math.cos(a)*10.5*s,fy+Math.sin(a)*10.5*s,
+              5.2*s,3.4*s,"#d8a832");
+          }
+          P.ellipse(fx,fy,8*s,8*s,"#4a3016");
+          for(let i=0;i<14;i++){
+            const a=hash2(i,fx)*TAU,rr=hash2(i,fy)*6*s;
+            P.set(fx+Math.cos(a)*rr,fy+Math.sin(a)*rr,"#7a5a28");
+          }
+          const pts=[];
+          for(let i=0;i<22;i++){const a=i*0.3;
+            pts.push([fx+8*s*Math.cos(a),fy+8*s*Math.sin(a)]);}
+          P.curve(pts,1.6,INK);
+        };
+        sunflower(34,138,0.9);sunflower(58,130,1.05);
+        sunflower(84,136,0.95);sunflower(110,130,1.05);
+        sunflower(134,138,0.9);
+        fp([[16,180],[16,160],[151,160],[151,180]],"#9a7a5c"); /* 塀 */
+        for(let ry=166;ry<180;ry+=6){
+          P.line(17,ry,150,ry,1.2,"#6a4f38");
+          for(let bx=24+((ry/6|0)%2)*9;bx<150;bx+=18)
+            P.line(bx,ry-6,bx,ry,1.1,"#6a4f38");
+        }
+        P.rect(16,160,135,3,"#b08c66");
+        fp([[16,214],[16,180],[151,180],[151,214]],"#5c6636",null);
+        for(const g of [[26,206],[140,208],[48,212],[132,196]])
+          grass(g[0],g[1],"#46522a");
+        /* 白馬(横向きの全身)と赤い旗を持つ乗り手 */
+        fp([[66,196],[74,186],[96,182],[122,184],[136,190],
+          [138,202],[128,208],[84,208],[70,204]],"#ddd6c4");
+        for(const lx of [78,90,120,132]){ /* 脚 */
+          P.line(lx,204,lx-2,214,5.0,"#ddd6c4");
+          P.line(lx-2,214,lx+3,214,2.6,"#6a5a44");
+        }
+        P.curve([[136,190],[146,196],[147,208]],4.6,"#8a7a5c"); /* 尾 */
+        fp([[74,190],[62,178],[48,176],[38,184],[34,192],
+          [42,197],[56,195],[68,200]],"#e6dfcd"); /* 首と頭 */
+        for(let i=0;i<6;i++) /* たてがみ */
+          P.curve([[72-i*3.4,186-i*1.6],[78-i*3,178-i*1.2],
+            [70-i*3.4,176-i*0.6]],2.6,"#8a7a5c");
+        P.curve([[62,178],[58,169],[66,173]],2.6,"#e6dfcd"); /* 耳 */
+        P.ellipse(52,185,2.2,2.6,INK);
+        P.ellipse(39,191,1.8,1.4,"#6a5a44");
+        P.curve([[37,194],[48,196],[62,194]],1.6,"#7a3a2a"); /* くつわ */
+        P.curve([[84,196],[104,199],[124,196]],1.6,"#a89c80");
+        /* 乗り手 */
+        fp([[98,186],[96,166],[102,156],[112,158],[114,172],
+          [112,186]],"#7a4a3a");
+        P.line(104,184,100,200,5.4,"#5e4632"); /* 脚 */
+        P.ellipse(105,149,5.5,6.5,"#c9a37e");
+        P.curve([[99.5,147],[105,141],[111,147],[110,153]],
+          3.4,"#5a3a22");
+        P.line(110,164,122,152,4.2,"#7a4a3a");
+        P.line(124,206,124,126,2.6,"#4a3420"); /* 旗竿 */
+        fp([[124,126],[146,131],[144,144],[124,141]],"#9a2e26");
+        P.curve([[124,133],[134,135],[144,134]],1.4,"#6e1f1a");
+      }else if(motif===2){ /* 星: 八芒星と水を注ぐ女 */
+        fp([[16,176],[52,156],[96,168],[151,154],[151,214],
+          [16,214]],"#2c3a34",null);
+        star8(84,66,30,"#e6d9a8","#bfa45e");
+        for(const s of [[34,48,9],[132,46,9],[26,84,7],[142,86,7],
+            [52,34,6],[116,32,6],[84,116,6]])
+          star8(s[0],s[1],s[2],"#d8cba0","#a8905a");
+        P.curve([[132,176],[130,150],[134,132]],5,"#3a2c1e"); /* 木 */
+        P.curve([[132,148],[120,136],[112,134]],3,"#3a2c1e");
+        P.curve([[133,142],[144,132],[150,132]],3,"#3a2c1e");
+        for(const lf of [[122,126,13],[140,122,14],[132,112,12],
+            [148,134,10]]){
+          P.ellipse(lf[0],lf[1],lf[2],lf[2]*0.8,"#31452e");
+          for(let i=0;i<10;i++){
+            const a=hash2(i,lf[0])*TAU,rr=hash2(i,lf[1])*lf[2]*0.8;
+            P.set(lf[0]+Math.cos(a)*rr,
+              lf[1]+Math.sin(a)*rr*0.8,"#4a663e");
+          }
+        }
+        fp([[116,134],[120,128],[126,129],[128,133],[122,136]],
+          "#1c1c26",null); /* 枝の鳥 */
+        P.line(122,136,128,140,2,"#1c1c26");
+        P.ellipse(66,202,52,13,"#1e3049"); /* 池 */
+        for(let i=0;i<4;i++)
+          P.curve([[30+i*8,196+i*5],[56,193.5+i*5],[84,196+i*5],
+            [108-i*8,194.5+i*5]],1.3,"#5a7a9c");
+        /* ひざまずく女(衣のひだ付き) */
+        fp([[66,196],[58,178],[60,156],[68,140],[80,136],
+          [90,146],[94,166],[104,186],[108,196]],"#33505e");
+        for(const f of [[70,148,64,192],[78,146,76,194],
+            [86,150,90,192],[66,168,100,182],[62,182,104,190]])
+          P.curve([[f[0],f[1]],[(f[0]+f[2])/2+3,(f[1]+f[3])/2],
+            [f[2],f[3]]],1.5,"#1e323e");
+        P.curve([[68,140],[80,136],[90,146]],2.0,"#c9b57e");
+        P.ellipse(76,128,7,8.5,"#c9a37e");
+        P.curve([[70,122],[76,118],[83,122],[84,132],[88,146],
+          [82,150],[80,136]],4.6,"#4a3220"); /* 長い髪 */
+        P.curve([[69,128],[67,131],[69.5,132.5]],1.6,"#8a6a4a");
+        P.curve([[70,126],[73,125]],1.6,INK);
+        P.curve([[68,148],[54,158],[44,166]],5.0,"#c9a37e");
+        P.curve([[88,150],[100,158],[108,164]],5.0,"#c9a37e");
+        const jug=(jx,jy)=>{
+          fp([[jx-6,jy],[jx-4,jy-9],[jx+4,jy-9],[jx+6,jy],
+            [jx+3,jy+8],[jx-3,jy+8]],"#8a6a42");
+          P.curve([[jx-4,jy-9],[jx,jy-12],[jx+4,jy-9]],2.0,"#5e4526");
+          P.line(jx-5,jy+2,jx+5,jy+2,1.3,"#5e4526");};
+        jug(42,172);jug(112,170);
+        for(let k=0;k<3;k++){ /* 水の筋 */
+          P.curve([[38+k*2,178],[36+k*2,188],[38+k*2,197]],
+            1.5,"#9cc4de");
+          P.curve([[116-k*2,176],[120-k*2,186],[124-k*2,194]],
+            1.5,"#9cc4de");
+        }
+        for(const rr of [5,9,13]){
+          const pts=[];
+          for(let i=0;i<19;i++){const a=i*0.35;
+            pts.push([40+rr*Math.cos(a),199+rr*0.28*Math.sin(a)]);}
+          P.curve(pts,1.2,"#7aa4c4");
+        }
+        for(const g of [[124,198],[132,202],[118,204]]){
+          grass(g[0],g[1],"#4a663e");P.set(g[0],g[1]-8,"#c9b57e");}
+        for(const rx of [24,29,34]){ /* 葦 */
+          P.curve([[rx,200],[rx-2,182],[rx+1,170]],1.8,"#3c5232");
+          P.ellipse(rx+1,167,2,5,"#6a5230");
+        }
+      }else{ /* 死神: 旗と鎌を持つ骸骨 */
+        for(const tx of [98,134]){ /* 遠くの塔 */
+          fp([[tx,152],[tx,108],[tx+13,108],[tx+13,152]],"#55565e");
+          for(let i=0;i<3;i++)P.rect(tx+i*5,102,3.4,7,"#55565e");
+          fp([[tx+4,126],[tx+4,118],[tx+6.5,115],[tx+9,118],
+            [tx+9,126]],"#1c1c24");
+        }
+        P.ellipse(122,132,12,12,"#d8c9a0"); /* 塔の間の昇る太陽 */
+        const sunPts=[];
+        for(let i=0;i<26;i++){const a=i*0.25;
+          sunPts.push([122+12*Math.cos(a),132+12*Math.sin(a)]);}
+        P.curve(sunPts,1.8,"#8a7a52");
+        fp([[16,170],[52,152],[92,162],[151,150],[151,214],
+          [16,214]],"#3d4038",null);
+        fp([[112,214],[124,186],[140,168],[151,162],[151,214]],
+          "#44586a",null); /* 川 */
+        for(let i=0;i<4;i++)
+          P.curve([[122+i*4,206-i*9],[134+i*3,202-i*9],
+            [146,204-i*10]],1.3,"#7a96ac");
+        fp([[52,84],[38,110],[34,150],[42,196],[58,206],[62,160],
+          [60,110]],"#26222e"); /* ぼろぼろの外套 */
+        P.curve([[44,120],[42,160],[46,196]],1.6,"#17141f");
+        P.curve([[54,104],[52,150],[56,200]],1.6,"#17141f");
+        const BONE="#ddd6c2",BONE_D="#a89c80";
+        P.line(30,196,104,66,3.4,"#4a3420"); /* 鎌 */
+        P.curve([[104,66],[88,50],[66,46],[50,52]],5.0,"#b9c2cc");
+        P.curve([[104,66],[88,52],[68,49]],2.0,"#e4eaf0");
+        P.ellipse(62,72,15,16,(x,y,nx,ny)=>mixC("#b3a888","#efe8d4",
+          clamp(0.72-nx*0.4-ny*0.3,0,1))); /* 頭蓋骨 */
+        fp([[52,84],[72,84],[70,96],[54,96]],BONE);
+        const skullPts=[];
+        for(let i=0;i<36;i++){const a=i*0.18;
+          skullPts.push([62+15*Math.cos(a),72+16*Math.sin(a)]);}
+        P.curve(skullPts,2.0,INK);
+        P.ellipse(55.5,74,4.6,5.6,"#14101c");
+        P.ellipse(68.5,74,4.6,5.6,"#14101c");
+        fp([[62,80],[58.5,88],[65.5,88]],"#14101c",null);
+        for(let i=0;i<5;i++)
+          P.line(54.5+i*3.8,88,54.5+i*3.8,95,1.5,"#6a604a");
+        P.line(52,88,72,88,1.6,"#6a604a");
+        P.curve([[52,60],[58,56],[64,58]],1.4,"#8a7e62"); /* ひび */
+        P.curve([[64,58],[66,63],[63,67]],1.2,"#8a7e62");
+        P.curve([[48,70],[50,80]],1.6,BONE_D);
+        P.line(62,98,64,140,4.4,BONE); /* 背骨と肋骨 */
+        for(let i=0;i<6;i++){
+          const ry=104+i*6.4,rw=17-i*1.1;
+          P.curve([[64,ry],[64-rw,ry+3],[64-rw+2,ry+9],[64,ry+11]],
+            2.8,BONE);
+          P.curve([[64,ry],[64+rw,ry+3],[64+rw-2,ry+9],[64,ry+11]],
+            2.8,BONE);
+          P.curve([[64,ry+1.6],[64-rw+3,ry+5]],1.1,BONE_D);
+        }
+        fp([[48,142],[80,142],[76,156],[66,152],[62,152],[52,156]],
+          BONE); /* 骨盤 */
+        P.ellipse(56,149,4.4,4.4,"#3d4038");
+        P.ellipse(72,149,4.4,4.4,"#3d4038");
+        const bone=(x1,y1,x2,y2)=>{
+          P.line(x1,y1,x2,y2,4.6,BONE);
+          P.ellipse(x1,y1,3.4,3.4,BONE);
+          P.ellipse(x2,y2,3.4,3.4,BONE);
+          P.line(x1,y1+1.6,x2,y2+1.6,1.2,BONE_D);};
+        bone(50,104,38,126);bone(38,126,44,148);
+        bone(78,104,94,118);bone(94,118,102,100);
+        for(let i=0;i<3;i++)
+          P.line(102,100+i*3,108,98+i*3,1.8,BONE);
+        bone(56,154,46,178);bone(46,178,42,202);
+        bone(72,154,86,174);bone(86,174,96,194);
+        P.line(42,202,52,204,3.4,BONE);
+        P.line(96,194,106,196,3.4,BONE);
+        P.line(106,196,106,58,3.0,"#3a2a18"); /* 黒い旗と白薔薇 */
+        fp([[106,58],[142,64],[140,96],[106,92]],"#1e1a26");
+        P.curve([[106,74],[124,78],[140,79]],1.4,"#3a3448");
+        for(let i=0;i<5;i++){
+          const a=i/5*TAU-1.57;
+          P.ellipse(123+Math.cos(a)*6,76+Math.sin(a)*6,4.6,4.6,
+            "#e8e2d2");
+        }
+        P.ellipse(123,76,3.6,3.6,"#c9bfa4");
+        P.set(123,76,"#8a7e62");
+        fp([[24,202],[26,192],[31,198],[36,190],[41,198],[46,192],
+          [47,202]],"#c9a83e"); /* 落ちた王冠 */
+        P.set(35,198,"#9a2e26");
+        P.line(88,208,116,200,3.0,"#b9c2cc"); /* 折れた剣 */
+        P.line(86,204,90,212,3.4,"#6a4a26");
+        for(const f of [[28,212],[58,210],[100,212],[70,206]]){
+          for(let i=0;i<5;i++){
+            const a=i/5*TAU;
+            P.ellipse(f[0]+Math.cos(a)*2.6,f[1]+Math.sin(a)*2.6,
+              2.0,2.0,"#e8e2d2");
+          }
+          P.set(f[0],f[1],"#c9a83e");
+        }
       }
-      if(evo){ /* 進化: 縁の内側に金の星屑を増やす */
-        [[12,20],[43,20],[12,64],[43,64],[28,19],[28,65]]
-          .forEach(c=>P.sparkle(c[0],c[1],2.8,"#ffe9a3"));
+      /* 絵の縁の経年(染みと焼け) */
+      for(let y=PY0;y<=PY1;y++)for(let x=PX0;x<=PX1;x++){
+        const g=hash2(x,y,7+motif);
+        const edge=Math.min(x-PX0,PX1-x,y-PY0,PY1-y);
+        if((edge<3&&g>0.94)||g>0.9992)P.set(x,y,"#6a5638");
       }
-    },"#1b1030");
+      if(evo)frame(PX0-5,PY0-5,PX1+5,PY1+5,"#b8912e",1.6);
+    },"#241a10");
     for(let m=0;m<4;m++){
       ATK.tarotCards.push(makeCard(m,false));
       ATK.tarotCardsEvo.push(makeCard(m,true));
@@ -6733,7 +7075,7 @@ const ATK={};
     lighter(x,0.85);put(x,ATK.haloViolet,48,48,104,104);normal(x);
     [[0,-0.30,30],[2,0.30,66],[1,0,48]].forEach(cfg=>{
       x.save();x.translate(cfg[2],50);x.rotate(cfg[1]);
-      crisp(x);x.drawImage(ATK.tarotCards[cfg[0]],-21,-32,42,63);
+      smooth(x);x.drawImage(ATK.tarotCards[cfg[0]],-21,-32,42,63);
       x.restore();
     });
     dots(x,[[10,14,3,"#c9b8ff"],[84,18,3,"#ffe9a3"],[88,76,2,"#ffffff"],
@@ -6747,7 +7089,7 @@ const ATK={};
     lighter(x,0.55);put(x,ATK.haloViolet,48,48,96,96);normal(x);
     [[3,-0.30,30],[0,0.30,66],[1,0,48]].forEach(cfg=>{
       x.save();x.translate(cfg[2],50);x.rotate(cfg[1]);
-      crisp(x);x.drawImage(ATK.tarotCardsEvo[cfg[0]],-21,-32,42,63);
+      smooth(x);x.drawImage(ATK.tarotCardsEvo[cfg[0]],-21,-32,42,63);
       x.restore();
     });
     lighter(x,0.85);
@@ -6762,10 +7104,10 @@ const ATK={};
     const[c,x]=mk();
     lighter(x,0.8);put(x,ATK.haloGold,48,48,104,104);normal(x);
     x.save();x.translate(42,48);x.rotate(-0.10);
-    crisp(x);x.drawImage(ATK.tarotCards[3],-25,-38,50,75);
+    smooth(x);x.drawImage(ATK.tarotCards[3],-25,-38,50,75);
     x.restore();
     x.save();x.translate(66,54);x.rotate(0.16);
-    crisp(x);x.drawImage(ATK.tarotCards[2],-19,-29,38,57);
+    smooth(x);x.drawImage(ATK.tarotCards[2],-19,-29,38,57);
     x.restore();
     smooth(x);x.drawImage(SPR.coin,58,60,34,34);
     dots(x,[[12,14,3,"#ffe9a3"],[84,20,2,"#ffffff"],[16,82,2,"#c9b8ff"]]);
@@ -11532,7 +11874,7 @@ function drawTarotFx(){
       const spr=(fx.evo?ATK.tarotCardsEvo:ATK.tarotCards)[i%4];
       ctx.save();ctx.globalAlpha=0.92*fade;
       ctx.translate(x,y);ctx.rotate(a+Math.PI/2);
-      ctx.imageSmoothingEnabled=false;
+      ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
       ctx.drawImage(spr,-17,-26,34,51);
       ctx.restore();
     }
@@ -11556,7 +11898,7 @@ function drawTarotFx(){
       ctx.translate(card.x,card.y-lt*26);
       ctx.rotate(Math.sin(card.seed+lt*3.2)*0.14);
       ctx.scale(flip,1);
-      ctx.imageSmoothingEnabled=false;
+      ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
       ctx.drawImage(spr,-wdt/2,-hgt/2,wdt,hgt);
       ctx.restore();
     }
@@ -11590,7 +11932,7 @@ function drawTarotPlayerCard(){
     ctx.translate(pl.x,cy);
     ctx.rotate(Math.sin(fx.seed+fx.t*2.2)*0.05);
     ctx.scale(flip*(0.85+0.15*Math.min(1,fx.t/0.16)),1);
-    ctx.imageSmoothingEnabled=false;
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
     ctx.drawImage(spr,-wdt/2,-hgt/2,wdt,hgt);
     ctx.restore();
   }
@@ -13072,17 +13414,25 @@ function update(dt){
   for(const fx of G.vampireFx||[]){
     fx.t+=dt;
     if(fx.evo)spawnVampireEvoMotes(fx,dt); /* 進化は滴り・吸い寄せ・浮遊の粒 */
-    /* 歯が閉じた瞬間に血が大量に飛び散り、少し遅れて
-       もう一度噴き出す */
-    if(!fx.blood&&fx.t>=fx.biteT){
-      fx.blood=true;
+    /* 歯が閉じた瞬間ごとに血が飛び散る(進化は三連続で噛むので
+       3回。1回目が一番大きく、2・3回目は少し抑えて軽くする)。
+       最後に噛んで少し遅れて、もう一度噴き出す */
+    const biteTimes=vampireBiteTimes(fx);
+    fx.biteIdx=fx.biteIdx||0;
+    while(fx.biteIdx<biteTimes.length&&fx.t>=biteTimes[fx.biteIdx]){
+      const first=fx.biteIdx===0;
+      fx.biteIdx++;fx.blood=true;
       for(const b of fx.bites||[{x:fx.x,y:fx.y}])
-        bloodBurst(b.x,b.y,fx.evo?26:64);
-      if(fx.evo){bloodBurst(fx.x,fx.y,80);spawnVampireEvoBurst(fx);
-        G.shake=Math.max(G.shake,3.5)}
+        bloodBurst(b.x,b.y,fx.evo?(first?26:14):64);
+      if(fx.evo){
+        bloodBurst(fx.x,fx.y,first?80:48);
+        if(first)spawnVampireEvoBurst(fx);
+        G.shake=Math.max(G.shake,first?3.5:2.6);
+      }
       sfx("hit");
     }
-    if(fx.blood&&!fx.blood2&&fx.t>=fx.biteT+0.14){
+    if(fx.blood&&!fx.blood2
+        &&fx.t>=biteTimes[biteTimes.length-1]+0.14){
       fx.blood2=true;
       for(const b of fx.bites||[{x:fx.x,y:fx.y}])
         bloodBurst(b.x,b.y,fx.evo?10:28);
@@ -14084,21 +14434,46 @@ function bloodBurst(x,y,n){
    判定・威力・範囲は変えない */
 const VAMPIRE_BLOOD=["#5e0a1a","#7a0f22","#c21835","#e23b4e","#ff5a6e"];
 const VAMPIRE_SPARK=["#ffffff","#ffb3bc","#ff5a6e","#c99aff","#9b5de5"];
+/* 進化歯の噛み付き時刻と開き具合。進化は開いた状態から
+   閉じて開いてを繰り返し、三連続で噛む(0.28/0.60/0.92秒)。
+   通常は1回だけ噛む。判定・威力は変えず、演出だけ三連続にする */
+function vampireBiteTimes(fx){
+  return fx.evo?[fx.biteT,fx.biteT+0.32,fx.biteT+0.64]:[fx.biteT];
+}
+function vampireOpenAt(fx){
+  if(!fx.evo){
+    const bk=clamp(fx.t/fx.biteT,0,1);
+    let open=1-bk*bk;
+    if(fx.t>fx.biteT)
+      open+=0.035*Math.sin(clamp((fx.t-fx.biteT)/0.18,0,1)*Math.PI);
+    return open;
+  }
+  const bites=vampireBiteTimes(fx);
+  if(fx.t<bites[0]){const bk=fx.t/bites[0];return 1-bk*bk;}
+  for(let i=0;i<2;i++){
+    if(fx.t<bites[i+1]){
+      const lt=fx.t-bites[i]; /* 噛んだ直後から開き直して、次を噛む */
+      if(lt<0.17){const k=lt/0.17;return 0.95*(1-(1-k)*(1-k));}
+      const k=(lt-0.17)/0.15;return 0.95*(1-k*k);
+    }
+  }
+  return 0.035*Math.sin(clamp((fx.t-bites[2])/0.18,0,1)*Math.PI);
+}
 function spawnVampireEvoMotes(fx,dt){
   const w=clamp(fx.r*1.15,270,400);
-  const bk=clamp(fx.t/fx.biteT,0,1),open=fx.t<fx.biteT?1-bk*bk:0.04;
+  const open=vampireOpenAt(fx),lastBite=vampireBiteTimes(fx)[2];
   fx.partAcc=(fx.partAcc||0)+dt*115;
   while(fx.partAcc>=1){
     fx.partAcc-=1;
     if(G.parts.length>=950)break;
     const roll=Math.random();
-    if(roll<0.34&&fx.t<fx.biteT){ /* 上の犬歯の先から血が滴る */
+    if(roll<0.34&&fx.t<lastBite){ /* 上の犬歯の先から血が滴る */
       const side=Math.random()<0.5?-1:1;
       spawnPart(fx.x+side*w*0.266+rand(-7,7),
         fx.y-open*w*0.30+rand(-3,9),rand(-14,14),rand(25,85),
         rand(0.45,0.85),VAMPIRE_BLOOD[randi(1,4)],
         rand(1.8,3.8),560,0.55,"vampire",{fine:true,alpha:0.95});
-    }else if(roll<0.62&&fx.t<fx.biteT){ /* 周りの粒が口へ吸い寄せられる */
+    }else if(roll<0.62&&fx.t<lastBite){ /* 周りの粒が口へ吸い寄せられる */
       const a=rand(0,TAU),rr=w*rand(0.42,0.62),sp=rand(170,330);
       spawnPart(fx.x+Math.cos(a)*rr,fx.y+Math.sin(a)*rr*0.46,
         -Math.cos(a)*sp,-Math.sin(a)*sp*0.46,rand(0.24,0.44),
@@ -14188,14 +14563,14 @@ function spawnVampireEvoAfter(fx){
 }
 function fireVampire(w,s,p){
   if(w.evo){
-    /* 一番近い敵(ボス含む)を中心に範囲攻撃し、大きな歯が出る */
+    /* 一番近い敵(ボス含む)を中心に範囲攻撃し、大きな歯が三連続で噛む */
     const c=nearestTarget(p.x,p.y,s.area);
     if(!c)return false;
     const targets=G.enemies.filter(e=>!e.dead
       &&dist2(c.x,c.y,e.x,e.y)<Math.pow(s.area+e.size*0.3,2));
     const bites=targets.slice(0,12).map(e=>({x:e.x,y:e.y}));
     if(!bites.length)bites.push({x:c.x,y:c.y});
-    G.vampireFx.push({x:c.x,y:c.y,r:s.area,t:0,dur:0.78,evo:true,
+    G.vampireFx.push({x:c.x,y:c.y,r:s.area,t:0,dur:1.20,evo:true,
       seed:rand(0,99),biteT:0.28,blood:false,bites});
     areaDamage(c.x,c.y,s.area,s.dmg,130);
     const kills=targets.filter(e=>e.dead).length;
@@ -14246,17 +14621,18 @@ function drawVampireRift(fx,w,open,alpha,tilt){
 function drawVampireFx(){
   for(const fx of G.vampireFx||[]){
     const k=clamp(fx.t/fx.dur,0,1);
-    const alpha=clamp(fx.t/0.06,0,1)*Math.pow(1-clamp((k-0.62)/0.38,0,1),0.7);
+    /* 進化は三回目まで薄くならないよう、消え始めを遅らせる */
+    const fadeFrom=fx.evo?0.82:0.62;
+    const alpha=clamp(fx.t/0.06,0,1)
+      *Math.pow(1-clamp((k-fadeFrom)/(1-fadeFrom),0,1),0.7);
     if(alpha<=0)continue;
-    /* 開いた歯→加速して閉じる→噛んだあと少し緩む */
-    const bk=clamp(fx.t/fx.biteT,0,1);
-    let open=1-bk*bk;
-    if(fx.t>fx.biteT)
-      open+=0.035*Math.sin(clamp((fx.t-fx.biteT)/0.18,0,1)*Math.PI);
-    const pop=0.82+0.18*Math.min(1,fx.t/0.09)
-      +(fx.t>fx.biteT?0.07*Math.exp(-(fx.t-fx.biteT)*14):0);
+    /* 開いた歯→加速して閉じる。進化は開き直して三連続で噛む */
+    const open=vampireOpenAt(fx);
+    let pop=0.82+0.18*Math.min(1,fx.t/0.09);
+    for(const bt of vampireBiteTimes(fx))
+      if(fx.t>bt)pop+=0.07*Math.exp(-(fx.t-bt)*14);
     const bites=fx.bites||[{x:fx.x,y:fx.y}];
-    /* 閉じたあとの血の跡(粒子は噛んだ瞬間に飛び散る) */
+    /* 閉じたあとの血の跡(粒子は噛んだ瞬間ごとに飛び散る) */
     if(fx.t>fx.biteT){
       const sk=clamp((fx.t-fx.biteT)/0.3,0,1);
       ctx.save();ctx.fillStyle="rgba(122,15,34,"+(0.50*(1-sk)*alpha)+")";
