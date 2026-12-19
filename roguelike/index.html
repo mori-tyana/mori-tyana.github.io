@@ -803,7 +803,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     <div id="titleHead">
       <h1 id="gameTitle">ローグライクシューティング</h1>
       <div id="gameSub">道中5分 → ボス戦 ／ 武器を育てて生き延びろ</div>
-      <div id="gameVer">ver.1.20</div>
+      <div id="gameVer">ver.1.21</div>
       <div id="coinBar"><span><img class="coinImg" data-ic="coin" alt=""> <span id="coinCount">0</span></span><span id="clearCount"></span></div>
     </div>
     <div id="tabBar">
@@ -961,7 +961,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
    自機は立ち絵5人から選択(初期武器はキャラごとに決まる)、敵は提供画像100体(48x48、白背景だけ透明化し描き足しなし)、弾は32x32ドット絵スプライトを使用
    ================================================================ */
 const $=id=>document.getElementById(id);
-const GAME_VERSION="1.20"; /* 更新のたびに上げる(タイトル画面に表示) */
+const GAME_VERSION="1.21"; /* 更新のたびに上げる(タイトル画面に表示) */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -14459,6 +14459,24 @@ function vampireOpenAt(fx){
   }
   return 0.035*Math.sin(clamp((fx.t-bites[2])/0.18,0,1)*Math.PI);
 }
+/* 進化歯の傾き。噛むごとに角度を変え、開き直す間に
+   次の角度へ回して、閉じる時はその角度で止める */
+function vampireTiltAt(fx){
+  if(!fx.evo)return (Math.floor(fx.seed||0)%2?-1:1)*0.11;
+  const tilts=[[-0.30,0.08,0.32],[0.32,-0.06,-0.30],
+    [-0.10,0.32,-0.28],[0.12,-0.32,0.28]][Math.floor(fx.seed||0)%4];
+  const bites=vampireBiteTimes(fx);
+  if(fx.t<bites[0])return tilts[0];
+  for(let i=0;i<2;i++){
+    if(fx.t<bites[i+1]){
+      const lt=fx.t-bites[i];
+      if(lt>=0.17)return tilts[i+1];
+      const k=lt/0.17,s=k*k*(3-2*k);
+      return tilts[i]+(tilts[i+1]-tilts[i])*s;
+    }
+  }
+  return tilts[2];
+}
 function spawnVampireEvoMotes(fx,dt){
   const w=clamp(fx.r*1.15,270,400);
   const open=vampireOpenAt(fx),lastBite=vampireBiteTimes(fx)[2];
@@ -14469,8 +14487,10 @@ function spawnVampireEvoMotes(fx,dt){
     const roll=Math.random();
     if(roll<0.34&&fx.t<lastBite){ /* 上の犬歯の先から血が滴る */
       const side=Math.random()<0.5?-1:1;
-      spawnPart(fx.x+side*w*0.266+rand(-7,7),
-        fx.y-open*w*0.30+rand(-3,9),rand(-14,14),rand(25,85),
+      const tilt=vampireTiltAt(fx),dx=side*w*0.266,dy=-open*w*0.30;
+      spawnPart(fx.x+dx*Math.cos(tilt)-dy*Math.sin(tilt)+rand(-7,7),
+        fx.y+dx*Math.sin(tilt)+dy*Math.cos(tilt)+rand(-3,9),
+        rand(-14,14),rand(25,85),
         rand(0.45,0.85),VAMPIRE_BLOOD[randi(1,4)],
         rand(1.8,3.8),560,0.55,"vampire",{fine:true,alpha:0.95});
     }else if(roll<0.62&&fx.t<lastBite){ /* 周りの粒が口へ吸い寄せられる */
@@ -14644,7 +14664,7 @@ function drawVampireFx(){
       }
       ctx.restore();
     }
-    const tilt=(Math.floor(fx.seed||0)%2?-1:1)*0.11; /* 少し斜めに噛む */
+    const tilt=vampireTiltAt(fx); /* 進化は噛むごとに角度が変わる */
     if(fx.evo){
       /* 中心の敵のところに大きな歯だけが噛み付く
          (範囲表示や敵ごとの歯は出さない)。歯の周りは
