@@ -961,7 +961,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
    自機は立ち絵5人から選択(初期武器はキャラごとに決まる)、敵は提供画像100体(48x48、白背景だけ透明化し描き足しなし)、弾は32x32ドット絵スプライトを使用
    ================================================================ */
 const $=id=>document.getElementById(id);
-const GAME_VERSION="1.22"; /* 更新のたびに上げる(タイトル画面に表示) */
+const GAME_VERSION="1.23"; /* 更新のたびに上げる(タイトル画面に表示) */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -13854,6 +13854,26 @@ function drawParts(under){
       :1-pk)*(pt.alpha==null?1:pt.alpha);
     ctx.globalAlpha=baseAlpha;
     ctx.fillStyle=pt.color;
+    if(pt.shape==="rainbowBullet"){
+      /* 虹色の弾: 色の玉+白い芯+後ろへ伸びる尾。最後に薄れる */
+      const r=pt.size*(0.75+0.25*Math.min(1,pt.t/0.08))*(1-pk*0.25);
+      const ba=clamp(pt.t/0.06,0,1)*clamp((1-pk)/0.3,0,1)
+        *(pt.alpha==null?0.88:pt.alpha);
+      const sp=Math.hypot(pt.vx,pt.vy)||1,ux=pt.vx/sp,uy=pt.vy/sp;
+      ctx.globalAlpha=ba*0.35;ctx.strokeStyle=pt.color;
+      ctx.lineWidth=r*0.9;ctx.lineCap="round";
+      ctx.beginPath();
+      ctx.moveTo(pt.x-ux*r*3.2,pt.y-uy*r*3.2);
+      ctx.lineTo(pt.x,pt.y);ctx.stroke();
+      ctx.lineCap="butt";
+      ctx.globalAlpha=ba;ctx.fillStyle=pt.color;
+      ctx.beginPath();ctx.arc(pt.x,pt.y,r,0,TAU);ctx.fill();
+      ctx.globalAlpha=ba*0.95;ctx.fillStyle="#ffffff";
+      ctx.beginPath();ctx.arc(pt.x,pt.y,r*0.45,0,TAU);ctx.fill();
+      ctx.globalAlpha=ba*0.5;ctx.strokeStyle="#ffffff";ctx.lineWidth=1.4;
+      ctx.beginPath();ctx.arc(pt.x,pt.y,r*0.78,0,TAU);ctx.stroke();
+      continue;
+    }
     if(pt.shape==="coin"||pt.shape==="bill"){
       /* 威光進化の金貨と紙幣。出た直後に濃くなり、最後に薄れる */
       const moneyAlpha=clamp(pt.t/0.08,0,1)
@@ -14356,29 +14376,42 @@ function gloryAngles(w,s){
 }
 /* 進化の金貨・紙幣パーティクル(見た目だけ。拾えるコインではない) */
 function spawnGloryMoney(x,y,vx,vy,bill,ride){
-  if(bill)spawnPart(x,y,vx,vy,ride?rand(0.55,0.9):rand(0.9,1.4),
-    "#e7efcf",rand(25,36),55,ride?0.55:0.18,"glory",
+  if(bill)spawnPart(x,y,vx,vy,ride?rand(0.9,1.5):rand(1.1,1.7),
+    "#e7efcf",rand(27,39),55,ride?0.55:0.18,"glory",
     {shape:"bill",alpha:0.90,ang:rand(0,TAU),
       angV:rand(-2.6,2.6),glow:randi(0,2),ride:!!ride});
-  else spawnPart(x,y,vx,vy,ride?rand(0.5,0.85):rand(0.65,1.05),
-    "#f2c94c",rand(6.5,9.5),ride?120:320,ride?0.78:0.42,"glory",
+  else spawnPart(x,y,vx,vy,ride?rand(0.85,1.35):rand(0.9,1.4),
+    "#f2c94c",rand(7,10.5),ride?120:320,ride?0.78:0.42,"glory",
     {shape:"coin",alpha:0.95,ang:rand(-0.5,0.5),
       angV:rand(-1.6,1.6),glow:0,ride:!!ride});
+}
+/* 虹色の弾: 白い芯を持つ七色の玉が波面から外へ飛ぶ(見た目だけ) */
+const GLORY_BULLET_COLORS=["#ff5a7a","#ffb03d","#ffe93d","#5fe08a",
+  "#3dc8ff","#7a5aff","#ff5ad2"];
+function spawnGloryBullet(x,y,vx,vy){
+  spawnPart(x,y,vx,vy,rand(0.7,1.15),
+    GLORY_BULLET_COLORS[randi(0,GLORY_BULLET_COLORS.length-1)],
+    rand(5,8.5),0,0.55,"glory",
+    {shape:"rainbowBullet",alpha:0.88,glow:randi(0,6)});
 }
 function spawnGloryWave(w,s,p){
   const wave={x:p.x,y:p.y-14,r:0,prevR:0,
     maxR:Math.max(80,s.area),t:0,
-    dur:clamp(s.area/680,0.55,1.05),seed:rand(0,99),
-    hit:new Set(),bossHit:false,partAcc:0,sparkAcc:0,moneyN:0};
+    dur:clamp(s.area/680,0.55,1.05),linger:1.15,seed:rand(0,99),
+    hit:new Set(),bossHit:false,partAcc:0,sparkAcc:0,bulletAcc:0,moneyN:0};
   (w.gloryWaves||(w.gloryWaves=[])).push(wave);
   /* 金貨と紙幣は自機の周りではなく、広がる波面に沿って出す
      (updateGloryEvo側で波面の円周上に発生させる) */
-  /* 放つ瞬間の白虹色のきらめき */
-  for(let i=0;i<18;i++){
-    const a=rand(0,TAU),sp=rand(160,420);
+  /* 放つ瞬間の白虹色のきらめきと虹色の弾 */
+  for(let i=0;i<36;i++){
+    const a=rand(0,TAU),sp=rand(160,460);
     spawnPart(wave.x,wave.y,Math.cos(a)*sp,Math.sin(a)*sp-rand(0,60),
-      rand(0.3,0.6),GLORY_RAINBOW[randi(0,GLORY_RAINBOW.length-1)],
-      rand(1.6,3.2),0,0.25,"glory",{fine:true,alpha:0.50});
+      rand(0.35,0.75),GLORY_RAINBOW[randi(0,GLORY_RAINBOW.length-1)],
+      rand(1.8,3.8),0,0.25,"glory",{fine:true,alpha:0.58});
+  }
+  for(let i=0;i<14;i++){
+    const a=i/14*TAU+rand(-0.12,0.12),sp=rand(280,540);
+    spawnGloryBullet(wave.x,wave.y,Math.cos(a)*sp,Math.sin(a)*sp);
   }
 }
 function updateGloryEvo(w,s,p,dt){
@@ -14398,55 +14431,69 @@ function updateGloryEvo(w,s,p,dt){
     wave.t+=dt;
     const k=clamp(wave.t/wave.dur,0,1);
     wave.prevR=wave.r;
-    wave.r=wave.maxR*(1-Math.pow(1-k,1.35));
-    if(k<1&&wave.r>24){
+    wave.r=k<1?wave.maxR*(1-Math.pow(1-k,1.35))
+      :wave.maxR*(1+0.05*clamp((wave.t-wave.dur)/(wave.linger||1),0,1));
+    if(wave.r>24){
+      const expanding=k<1;
       /* 金貨・紙幣は波面の円周上にまんべんなく発生し、
-         衝撃波の広がる速さに乗って外へ飛ぶ */
-      wave.partAcc+=dt*46;
+         衝撃波の広がる速さに乗って外へ飛ぶ。広がりきった後も
+         残る波から少しずつこぼれ続ける */
+      wave.partAcc+=dt*(expanding?95:30);
       const waveSpeed=wave.maxR*1.35*Math.pow(1-k,0.35)/wave.dur;
       while(wave.partAcc>=1){
         wave.partAcc-=1;
-        if(G.parts.length>=1000)break;
+        if(G.parts.length>=1150)break;
         const n=wave.moneyN++;
         const a=wave.seed+n*2.399963+rand(-0.06,0.06);
         const rr=wave.r+rand(-9,9);
-        const out=waveSpeed*rand(0.84,0.98),tan=rand(-34,34);
+        const out=waveSpeed*rand(0.84,0.98)+(expanding?0:rand(18,55)),
+          tan=rand(-34,34);
         spawnGloryMoney(wave.x+Math.cos(a)*rr,wave.y+Math.sin(a)*rr,
           Math.cos(a)*out-Math.sin(a)*tan,
           Math.sin(a)*out+Math.cos(a)*tan-rand(0,22),
           n%5===2||n%5===4,true);
       }
-      wave.sparkAcc+=dt*22;
+      wave.sparkAcc+=dt*(expanding?48:22);
       while(wave.sparkAcc>=1){
         wave.sparkAcc-=1;
-        if(G.parts.length>=1000)break;
+        if(G.parts.length>=1150)break;
         const a=rand(0,TAU),rr=wave.r+rand(-24,14);
         spawnPart(wave.x+Math.cos(a)*rr,wave.y+Math.sin(a)*rr,
           Math.cos(a)*rand(45,150),Math.sin(a)*rand(45,150)-rand(0,35),
-          rand(0.3,0.65),
+          rand(0.4,0.85),
           GLORY_RAINBOW[randi(0,GLORY_RAINBOW.length-1)],
-          rand(1.4,3.0),0,0.3,"glory",{fine:true,alpha:0.46});
+          rand(1.6,3.4),0,0.3,"glory",{fine:true,alpha:0.55});
+      }
+      /* 虹色の弾も波面に沿って外へ飛び出す */
+      wave.bulletAcc=(wave.bulletAcc||0)+dt*(expanding?34:12);
+      while(wave.bulletAcc>=1){
+        wave.bulletAcc-=1;
+        if(G.parts.length>=1150)break;
+        const a=rand(0,TAU),rr=wave.r+rand(-16,10);
+        const sp=expanding?waveSpeed*rand(0.88,1.02):rand(50,130);
+        spawnGloryBullet(wave.x+Math.cos(a)*rr,wave.y+Math.sin(a)*rr,
+          Math.cos(a)*sp,Math.sin(a)*sp-rand(0,18));
       }
     }
     for(const e of[...G.enemies]){
       if(e.dead||wave.hit.has(e))continue;
       const dx=e.x-wave.x,dy=e.y-wave.y,d=Math.hypot(dx,dy);
       const rad=e.size*0.3;
-      if(d>wave.r+rad||d<wave.prevR-rad-30)continue;
+      if(k>=1||d>wave.r+rad||d<wave.prevR-rad-30)continue;
       wave.hit.add(e);anyHit=true;
       damageEnemy(e,dmg,dx/(d||1)*170,dy/(d||1)*170);
       spawnFineBurst(e.x,e.y,["#ffffff","#ffe9a3","#ffd6e8","#bde7ff"],
-        5,165,0.38,2.5,60,"glory",0.22);
+        9,185,0.45,2.8,60,"glory",0.3);
     }
     if(G.boss&&!G.boss.dead&&!wave.bossHit){
       const dx=G.boss.x-wave.x,dy=G.boss.y-wave.y;
       const d=Math.hypot(dx,dy),rad=CFG.boss.size*0.36;
-      if(d<=wave.r+rad&&d>=wave.prevR-rad-30){
+      if(k<1&&d<=wave.r+rad&&d>=wave.prevR-rad-30){
         wave.bossHit=true;anyHit=true;damageBoss(dmg);
       }
     }
   }
-  w.gloryWaves=w.gloryWaves.filter(wave=>wave.t<wave.dur);
+  w.gloryWaves=w.gloryWaves.filter(wave=>wave.t<wave.dur+(wave.linger||0));
   if(anyHit&&Math.random()<0.35)sfx("graze");
 }
 function updateGlory(w,s,p,dt){
@@ -14513,8 +14560,13 @@ function updateGlory(w,s,p,dt){
 }
 function drawGloryWave(wave){
   const k=clamp(wave.t/wave.dur,0,1);
-  if(wave.r<4||k>=1)return;
-  const fade=clamp(k/0.08,0,1)*Math.pow(1-k,0.45);
+  const linger=wave.linger||0;
+  const lk=linger>0?clamp((wave.t-wave.dur)/linger,0,1):1;
+  if(wave.r<4||wave.t>=wave.dur+linger)return;
+  /* 広がる間は濃く保ち、広がりきった後は画面に残って徐々に消える */
+  const fade=clamp(k/0.08,0,1)
+    *(k<1?1-0.22*k:0.78*Math.pow(1-lk,1.35));
+  if(fade<=0.003)return;
   ctx.save();
   ctx.globalCompositeOperation="lighter";
   ctx.lineCap="round";
@@ -14523,32 +14575,32 @@ function drawGloryWave(wave){
     const grad=ctx.createRadialGradient(wave.x,wave.y,wave.r*0.52,
       wave.x,wave.y,wave.r);
     grad.addColorStop(0,"rgba(255,255,255,0)");
-    grad.addColorStop(0.82,"rgba(255,240,214,"+(0.065*fade)+")");
+    grad.addColorStop(0.78,"rgba(255,240,214,"+(0.11*fade)+")");
     grad.addColorStop(1,"rgba(255,255,255,0)");
     ctx.fillStyle=grad;
     ctx.beginPath();ctx.arc(wave.x,wave.y,wave.r,0,TAU);ctx.fill();
   }
   /* 後ろに残る二重の残響リング */
-  for(const echo of [[46,0.55],[92,0.30]]){
+  for(const echo of [[40,0.8],[82,0.55],[126,0.34]]){
     const rr=wave.r-echo[0];
     if(rr<=8)continue;
-    ctx.strokeStyle="rgba(255,255,255,"+(0.15*echo[1]*fade)+")";
-    ctx.lineWidth=15;
+    ctx.strokeStyle="rgba(255,255,255,"+(0.20*echo[1]*fade)+")";
+    ctx.lineWidth=19;
     ctx.beginPath();ctx.arc(wave.x,wave.y,rr,0,TAU);ctx.stroke();
-    ctx.strokeStyle="rgba(216,204,255,"+(0.12*echo[1]*fade)+")";
-    ctx.lineWidth=6;
+    ctx.strokeStyle="rgba(216,204,255,"+(0.16*echo[1]*fade)+")";
+    ctx.lineWidth=8;
     ctx.beginPath();ctx.arc(wave.x,wave.y,rr-9,0,TAU);ctx.stroke();
-    ctx.strokeStyle="rgba(189,231,255,"+(0.12*echo[1]*fade)+")";
+    ctx.strokeStyle="rgba(189,231,255,"+(0.16*echo[1]*fade)+")";
     ctx.beginPath();ctx.arc(wave.x,wave.y,rr+9,0,TAU);ctx.stroke();
   }
   /* 白を基調に、淡い虹色の帯を重ねた半透明の衝撃波 */
-  const bands=[[-30,"rgba(167,139,250,",0.095,16],
-    [-19,"rgba(125,211,252,",0.115,12],
-    [-9,"rgba(134,239,172,",0.125,10],
-    [0,"rgba(255,255,255,",0.10,56],
-    [9,"rgba(255,182,213,",0.125,10],
-    [19,"rgba(255,214,165,",0.115,12],
-    [30,"rgba(216,204,255,",0.095,16]];
+  const bands=[[-34,"rgba(167,139,250,",0.15,20],
+    [-22,"rgba(125,211,252,",0.18,15],
+    [-11,"rgba(134,239,172,",0.19,13],
+    [0,"rgba(255,255,255,",0.14,68],
+    [11,"rgba(255,150,200,",0.19,13],
+    [22,"rgba(255,200,130,",0.18,15],
+    [34,"rgba(216,204,255,",0.15,20]];
   for(const band of bands){
     const rr=wave.r+band[0];
     if(rr<=2)continue;
@@ -14557,8 +14609,8 @@ function drawGloryWave(wave){
     ctx.beginPath();ctx.arc(wave.x,wave.y,rr,0,TAU);ctx.stroke();
   }
   /* 波面を回る虹色の弧の帯(外側と内側で逆向きにゆっくり回る) */
-  const arcBands=[[48,0,18,0.27,wave.t*0.35,7],
-    [36,-38,10,0.18,-wave.t*0.55,5]];
+  const arcBands=[[56,0,22,0.38,wave.t*0.35,8],
+    [42,-42,13,0.26,-wave.t*0.55,6]];
   for(const ab of arcBands){
     const seg=ab[0],baseR=wave.r+ab[1];
     if(baseR<=14)continue;
@@ -14576,32 +14628,32 @@ function drawGloryWave(wave){
   }
   ctx.globalAlpha=1;
   /* 波面の外側に並ぶ小さな光の泡 */
-  const bubbles=28;
+  const bubbles=44;
   for(let i=0;i<bubbles;i++){
     const sd=wave.seed+i*23.7;
     const h1=((Math.sin(sd*91.3)*24634.6)%1+1)%1;
     const a=i/bubbles*TAU-wave.t*0.22+wave.seed*0.01;
     const rr=wave.r+19+7*Math.sin(i*3.1+wave.t*7);
     const br=2.6+4.2*h1;
-    ctx.globalAlpha=(0.09+0.16*h1)*fade;
+    ctx.globalAlpha=(0.13+0.22*h1)*fade;
     ctx.strokeStyle=GLORY_RAINBOW[(i+3)%GLORY_RAINBOW.length];
-    ctx.lineWidth=1.6;
+    ctx.lineWidth=2;
     ctx.beginPath();
     ctx.arc(wave.x+Math.cos(a)*rr,wave.y+Math.sin(a)*rr,br,0,TAU);
     ctx.stroke();
   }
   ctx.globalAlpha=1;
   /* 白い芯は二重にして、強すぎない濃さに抑える */
-  ctx.strokeStyle="rgba(255,255,255,"+(0.52*fade)+")";
-  ctx.lineWidth=4.5;
+  ctx.strokeStyle="rgba(255,255,255,"+(0.60*fade)+")";
+  ctx.lineWidth=5.5;
   ctx.beginPath();ctx.arc(wave.x,wave.y,wave.r,0,TAU);ctx.stroke();
   if(wave.r>10){
-    ctx.strokeStyle="rgba(255,243,196,"+(0.28*fade)+")";
-    ctx.lineWidth=2.4;
+    ctx.strokeStyle="rgba(255,243,196,"+(0.36*fade)+")";
+    ctx.lineWidth=3;
     ctx.beginPath();ctx.arc(wave.x,wave.y,wave.r-4,0,TAU);ctx.stroke();
   }
   /* 波面のドット・放射状の筋・十字のきらめき(seed固定) */
-  const n=clamp(Math.round(wave.r/6),32,108);
+  const n=clamp(Math.round(wave.r/4.5),40,140);
   for(let i=0;i<n;i++){
     const sd=wave.seed+i*17.31;
     const h1=((Math.sin(sd*127.1)*43758.5453)%1+1)%1;
@@ -14610,13 +14662,13 @@ function drawGloryWave(wave){
     const a=i/n*TAU+wave.seed*0.01;
     const rr=wave.r+(h1-0.5)*40;
     const px=wave.x+Math.cos(a)*rr,py=wave.y+Math.sin(a)*rr;
-    const sz=h2>0.82?4.2:2.6;
-    ctx.globalAlpha=(0.24+0.34*h1)*fade;
+    const sz=h2>0.82?4.6:3;
+    ctx.globalAlpha=(0.32+0.40*h1)*fade;
     ctx.fillStyle=GLORY_RAINBOW[i%GLORY_RAINBOW.length];
     ctx.fillRect(px-sz/2,py-sz/2,sz,sz);
     if(i%3===0){
       const ln=18+26*h2;
-      ctx.globalAlpha=0.18*fade;
+      ctx.globalAlpha=0.26*fade;
       ctx.strokeStyle=GLORY_RAINBOW[(i+2)%GLORY_RAINBOW.length];
       ctx.lineWidth=2;
       ctx.beginPath();
@@ -14628,7 +14680,7 @@ function drawGloryWave(wave){
     }
     if(i%9===0){
       const cl=5+5*h1;
-      ctx.globalAlpha=0.34*fade;
+      ctx.globalAlpha=0.42*fade;
       ctx.strokeStyle="#ffffff";ctx.lineWidth=1.6;
       ctx.beginPath();
       ctx.moveTo(px-cl,py);ctx.lineTo(px+cl,py);
