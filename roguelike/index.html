@@ -961,7 +961,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
    自機は立ち絵5人から選択(初期武器はキャラごとに決まる)、敵は提供画像100体(48x48、白背景だけ透明化し描き足しなし)、弾は32x32ドット絵スプライトを使用
    ================================================================ */
 const $=id=>document.getElementById(id);
-const GAME_VERSION="1.26"; /* 更新のたびに上げる(タイトル画面に表示) */
+const GAME_VERSION="1.27"; /* 更新のたびに上げる(タイトル画面に表示) */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -4877,7 +4877,7 @@ const ATK={};
   const mechGear=(fr,evo)=>atkCanvas(96,96,P=>{
     const cx=47.5,cy=47.5,off=fr/4*(TAU/24);
     const BRASS=["#4a3208","#7a520a","#a87a16","#c9973f","#e8c15a","#ffe9a3","#ffffff"];
-    const TEAL=["#073a42","#0e7a8a","#18a8b8","#5fe8e0","#b8fbff","#ffffff"];
+    const TEAL=["#052830","#0a5563","#12707e","#2a9aa8","#6fc4cc","#a8dde2"];
     for(let y=0;y<96;y++)for(let x=0;x<96;x++){
       const dx=x-cx,dy=y-cy,r=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)-off;
       const tooth=((ang/(TAU/12))%1+1)%1;
@@ -4904,16 +4904,16 @@ const ATK={};
       const bx=cx+Math.cos(a)*32.5,by=cy+Math.sin(a)*32.5;
       P.ellipse(bx,by,2.6,2.6,(x,y,nx,ny)=>
         nwPick(evo?TEAL:BRASS,0.80-nx*0.22-ny*0.22,x,y));
-      P.set(bx-0.8,by-1,"#ffffff");
+      P.set(bx-0.8,by-1,evo?"#a8dde2":"#ffffff");
     }
-    P.ellipse(cx-4,cy-5,5,3.4,"#ffffff");
-  },evo?"#073a42":"#3a2806");
+    P.ellipse(cx-4,cy-5,5,3.4,evo?"#6fc4cc":"#ffffff");
+  },evo?"#052830":"#3a2806");
   ATK.mechGear=Array.from({length:4},(_,fr)=>mechGear(fr,false));
   ATK.mechGearEvo=Array.from({length:4},(_,fr)=>mechGear(fr,true));
   /* --- メカニックの円形発動/範囲: 歯車の歯を持つ大きな円環 --- */
   const mechRing=evo=>atkCanvas(192,192,P=>{
     const cx=95.5,cy=95.5;
-    const pal=evo?["#073a42","#0e7a8a","#18a8b8","#5fe8e0","#b8fbff","#ffffff"]
+    const pal=evo?["#052830","#0a5563","#12707e","#2a9aa8","#6fc4cc","#a8dde2"]
       :["#4a3208","#7a520a","#a87a16","#c9973f","#e8c15a","#ffe9a3","#ffffff"];
     for(let y=0;y<192;y++)for(let x=0;x<192;x++){
       const dx=x-cx,dy=y-cy,r=Math.hypot(dx,dy),ang=Math.atan2(dy,dx);
@@ -4936,7 +4936,7 @@ const ATK={};
       const gx=cx+Math.cos(a)*76.5,gy=cy+Math.sin(a)*76.5;
       P.poly([[gx,gy-6],[gx+5,gy],[gx,gy+6],[gx-5,gy]],pal[1]);
       P.poly([[gx,gy-4.2],[gx+3.4,gy],[gx,gy+4.2],[gx-3.4,gy]],pal[4]);
-      P.set(gx-1,gy-1.8,"#ffffff");
+      P.set(gx-1,gy-1.8,evo?"#a8dde2":"#ffffff");
     }
   },null);
   ATK.mechRing=mechRing(false);
@@ -4944,7 +4944,7 @@ const ATK={};
   /* --- メカニック進化のバリア: 六角形の盾の輪+歯車の歯 --- */
   ATK.mechBarrier=atkCanvas(144,144,P=>{
     const cx=71.5,cy=71.5;
-    const TEAL=["#073a42","#0e7a8a","#18a8b8","#5fe8e0","#b8fbff","#ffffff"];
+    const TEAL=["#052830","#0a5563","#12707e","#2a9aa8","#6fc4cc","#a8dde2"];
     for(let y=0;y<144;y++)for(let x=0;x<144;x++){
       const dx=x-cx,dy=y-cy,r=Math.hypot(dx,dy),ang=Math.atan2(dy,dx);
       const hexR=Math.max(Math.abs(dx),
@@ -4965,9 +4965,9 @@ const ATK={};
     for(let i=0;i<6;i++){ /* 六角形の頂点の節 */
       const a=i*Math.PI/3;
       const gx=cx+Math.cos(a)*64.5,gy=cy+Math.sin(a)*64.5;
-      P.poly([[gx,gy-5.5],[gx+4.5,gy],[gx,gy+5.5],[gx-4.5,gy]],"#0e7a8a");
-      P.poly([[gx,gy-3.8],[gx+3,gy],[gx,gy+3.8],[gx-3,gy]],"#b8fbff");
-      P.set(gx-0.8,gy-1.6,"#ffffff");
+      P.poly([[gx,gy-5.5],[gx+4.5,gy],[gx,gy+5.5],[gx-4.5,gy]],"#0a5563");
+      P.poly([[gx,gy-3.8],[gx+3,gy],[gx,gy+3.8],[gx-3,gy]],"#6fc4cc");
+      P.set(gx-0.8,gy-1.6,"#a8dde2");
     }
   },null);
 
@@ -5676,10 +5676,10 @@ const ATK={};
   ATK.necroEvoGlow=makeGlow(ATK.necroFlameEvo[0],"#2563eb",7.5,26,2);
   ATK.necroSkullGlow=makeGlow(ATK.necroSkull[2],"#4fc3ff",5.5,22,2);
   ATK.mechGlow=makeGlow(ATK.mechGear[0],"#c9973f",6.5,26,2);
-  ATK.mechEvoGlow=makeGlow(ATK.mechGearEvo[0],"#18a8b8",7,26,2);
+  ATK.mechEvoGlow=makeGlow(ATK.mechGearEvo[0],"#0e7a8a",6,26,2);
   ATK.mechRingGlow=makeGlow(ATK.mechRing,"#c9973f",8,28,1);
-  ATK.mechRingEvoGlow=makeGlow(ATK.mechRingEvo,"#18a8b8",8.5,28,1);
-  ATK.barrierGlow=makeGlow(ATK.mechBarrier,"#18a8b8",8,28,1);
+  ATK.mechRingEvoGlow=makeGlow(ATK.mechRingEvo,"#0e7a8a",7.5,28,1);
+  ATK.barrierGlow=makeGlow(ATK.mechBarrier,"#0e7a8a",7,28,1);
   /* 進化大剣: 金の剣に龍と同じ金色3層(外側の深い金色を2回・
      中間・内側の明るい金色)の発光ブラーを1枚に重ねて用意する。
      通常の大剣には付けない。発光の形も剣のフレームに追随するよう
@@ -6769,7 +6769,9 @@ const ATK={};
 
   /* メカニック: 後光+円環の発光+外側の円環+内側の円環を1枚に。
      幅=半径の2.66倍(円環の発光の幅)に対する比率で焼く。
-     発動時用と、広がっている間の範囲表示用(暗め)がある */
+     発動時用と、広がっている間の範囲表示用(暗め)がある。
+     進化は多段ヒットで重なって眩しくなるため、通常より
+     暗く抑える(威力・判定・大きさは変えない) */
   const mechComp=(evo,alphas)=>bakeComp(768,768,x=>{
     const ring=evo?ATK.mechRingEvo:ATK.mechRing;
     const ringGlow=evo?ATK.mechRingEvoGlow:ATK.mechRingGlow;
@@ -6786,9 +6788,9 @@ const ATK={};
     x.restore();
   });
   ATK.mechPulseComp=[mechComp(false,[0.42,0.95,1,0.55]),
-    mechComp(true,[0.42,0.95,1,0.55])];
+    mechComp(true,[0.16,0.38,0.62,0.30])];
   ATK.mechRangeComp=[mechComp(false,[0.10,0.20,0.48,0.23]),
-    mechComp(true,[0.10,0.20,0.48,0.23])];
+    mechComp(true,[0.05,0.10,0.32,0.16])];
 })();
 
 /* ===== 武器・パッシブのアイコン合成 =====
@@ -10164,13 +10166,13 @@ function damagePlayer(dmg,sx,sy){
     p.mechBarrierT=0;
     p.invulnT=Math.max(p.invulnT||0,CFG.player.invuln);
     triggerMechanicOnDamage(true);
-    G.rings.push({x:p.x,y:p.y,r:10,maxR:92,t:0,color:"#5fe8e0",fine:true,seed:rand(0,99)});
+    G.rings.push({x:p.x,y:p.y,r:10,maxR:92,t:0,color:"#12707e",fine:true,seed:rand(0,99)});
     for(let i=0;i<42;i++){
       const a=rand(0,TAU),sp=rand(90,320);
       spawnPart(p.x+Math.cos(a)*34,p.y+Math.sin(a)*34,
         Math.cos(a)*sp,Math.sin(a)*sp-rand(0,50),rand(0.3,0.7),
-        i%3?"#5fe8e0":"#ffffff",rand(1.4,3.2),120,0.16,"mech",
-        {fine:true,alpha:0.95});
+        i%3?"#2a9aa8":"#6fc4cc",rand(1.4,3.2),120,0.16,"mech",
+        {fine:true,alpha:0.65});
     }
     floatText(p.x,p.y-52,"バリア！","#5fe8e0");
     sfx("barrier");G.shake=Math.max(G.shake,2.5);
@@ -10703,7 +10705,7 @@ function mechanicPulse(w,radius,dmg,evo,chain){
     evo:!!evo,seed:rand(0,TAU),rot:rand(0,TAU)});
   if(G.mechPulses.length>14)G.mechPulses.splice(0,G.mechPulses.length-14);
   /* 円周に沿う細かい粒と、放射状の短い光の筋 */
-  const cols=evo?["#ffffff","#b8fbff","#5fe8e0","#18a8b8","#e8c15a"]
+  const cols=evo?["#6fc4cc","#2a9aa8","#12707e","#0a5563","#c9973f"]
     :["#ffffff","#ffe9a3","#e8c15a","#c9973f","#5fe8e0"];
   /* 多段ヒットの2回目以降は粒子を減らす(円環が重なって
      見分けが付かないぶん。1回目は従来通り) */
@@ -10720,8 +10722,8 @@ function mechanicPulse(w,radius,dmg,evo,chain){
       Math.random()<0.24?rand(2.6,4):rand(1.2,2.6),
       90,0.16,"mech",
       Math.random()<0.26
-        ?{shape:"streak",len:rand(18,44),fine:true,alpha:0.9}
-        :{fine:true,alpha:0.95});
+        ?{shape:"streak",len:rand(18,44),fine:true,alpha:evo?0.55:0.9}
+        :{fine:true,alpha:evo?0.6:0.95});
   }
   spawnFineBurst(p.x,p.y,cols,evo?(chain?16:34):26,260,0.55,3,80,"mech",0.3);
   areaDamage(p.x,p.y,radius,dmg,300);
@@ -10730,9 +10732,9 @@ function mechanicPulse(w,radius,dmg,evo,chain){
 function grantMechBarrier(){
   const p=G.player;
   p.mechBarrierT=5; /* 一度だけ攻撃を防ぐバリア(5秒間) */
-  G.rings.push({x:p.x,y:p.y,r:8,maxR:84,t:0,color:"#5fe8e0",
+  G.rings.push({x:p.x,y:p.y,r:8,maxR:84,t:0,color:"#12707e",
     fine:true,seed:rand(0,99)});
-  spawnFineBurst(p.x,p.y,["#ffffff","#b8fbff","#5fe8e0","#18a8b8"],
+  spawnFineBurst(p.x,p.y,["#6fc4cc","#2a9aa8","#12707e","#0a5563"],
     38,230,0.65,3,-20,"mech",0.24);
   floatText(p.x,p.y-54,"バリア獲得","#5fe8e0");
   sfx("barrier");
@@ -11224,10 +11226,10 @@ function buildCatIcons(){
     [[22,26,2],[36,16,2],[64,20,2],[78,34,2],[16,52,2],[84,62,2],
      [28,76,2],[58,82,2],[44,30,3],[72,74,3]].forEach(d=>
       x.fillRect(d[0],d[1],d[2],d[2]));
-    halo(x,ATK.haloGold,0.45);
+    halo(x,ATK.haloGold,0.28);
     x.globalCompositeOperation="lighter";x.imageSmoothingEnabled=true;
     [[16,16],[80,14],[88,52],[12,58],[48,8],[70,84],[24,86]].forEach((o,i)=>{
-      x.globalAlpha=0.85;
+      x.globalAlpha=0.6;
       x.drawImage(ATK.dragonRainbowOrbs[i%7],o[0]-11,o[1]-11,22,22)});
     x.globalCompositeOperation="source-over";x.globalAlpha=1;
     frame(x,0,2,0,6,96);
@@ -11275,13 +11277,14 @@ function catExplode(c,s,scale,ox,oy){
         bm===oldCatBooms[oldCatBooms.length-1]);
   }
   G.booms.push({x,y,maxR:radius*(c.evo?0.48:0.66),t:0,dur:c.evo?0.62:0.55,
-    kind:c.evo?"gold":"charge",flip:Math.random()<0.5,popIdx:0,glow:c.evo?0.65:0.85,
+    kind:c.evo?"gold":"charge",flip:Math.random()<0.5,popIdx:0,glow:c.evo?0.32:0.85,
     catEvo:!!c.evo});
   /* 連続爆発の2回目以降は粒子を減らす(1回目は従来通り。重なった
      粒子はもともと見分けが付かない) */
   spawnExplosionFx(x,y,radius*(c.evo?0.48:0.66),c.evo?"gold":"charge",
-    c.evo?(chain?0.45:0.8):0.85);
-  spawnFineBurst(x,y,["#ffffff","#ffe9a3","#ffb03d","#f2761a"],
+    c.evo?(chain?0.26:0.45):0.85);
+  spawnFineBurst(x,y,c.evo?["#e8c15a","#d98a2e","#b85a1e","#8a5fd0"]
+    :["#ffffff","#ffe9a3","#ffb03d","#f2761a"],
     c.evo?(chain?24:40):32,340,0.6,3.2,200,"cat",0.3);
   if(c.evo){ /* 七色の光の玉と細い光 */
     for(let i=0;i<(chain?8:14);i++){
@@ -11291,8 +11294,8 @@ function catExplode(c,s,scale,ox,oy){
         Math.cos(a)*spd,Math.sin(a)*spd-rand(0,40),
         orb?rand(0.55,0.95):rand(0.34,0.62),"#ffffff",
         orb?rand(14,28):rand(4.5,8),0,rand(0.10,0.28),"cat",
-        orb?{shape:"rainbowOrb",glow:randi(0,6),alpha:rand(0.55,0.9)}
-          :{shape:"rainbow",glow:randi(0,6),len:rand(34,80),alpha:rand(0.65,1)});
+        orb?{shape:"rainbowOrb",glow:randi(0,6),alpha:rand(0.3,0.52)}
+          :{shape:"rainbow",glow:randi(0,6),len:rand(34,80),alpha:rand(0.36,0.6)});
     }
   }
   if(!c.evo) /* 進化は宇宙に境目の輪を描かない */
@@ -11310,7 +11313,7 @@ function updateCat(w,s,p,dt){
       if(G.parts.length>=1150)break;
       spawnPart(c.x+rand(-26,26),c.y+rand(-30,6),rand(-24,24),-rand(26,74),
         rand(0.4,0.8),"#ffffff",rand(3.5,6.5),-30,0.3,"cat",
-        {shape:"rainbowOrb",glow:randi(0,6),alpha:rand(0.5,0.85),fine:true});
+        {shape:"rainbowOrb",glow:randi(0,6),alpha:rand(0.28,0.52),fine:true});
     }
   }
   /* ホーミング移動: 今向いている方向(c.ang)から、目標の方へ
@@ -11420,14 +11423,15 @@ function updateCat(w,s,p,dt){
    描画用に512pxへ縮小してから、回転・拡大・フェードだけにして
    軽くする。敵や猫より下(背景の
    すぐ上)に描くので、範囲内でも敵が見えなくならない。
+   眩しくないよう星雲・星・中心の光・惑星は全体に暗く抑える。
    境目は作らない: 外側へ行くほど星空が薄くなって消えていき、
    時間でも徐々に消える。濃い中心部がおおよそダメージ範囲 */
 let COSMOS_SPRS=null;
 function cosmosSprites(){
   if(COSMOS_SPRS)return COSMOS_SPRS;
   COSMOS_SPRS=[];
-  const nebCols=["124,58,237","56,130,246","217,70,180","34,190,220","99,72,230"];
-  const starCols=["#ffffff","#cfe6ff","#ffe9a3","#ffc7e8","#a8f0ff"];
+  const nebCols=["86,38,170","32,80,180","150,40,120","20,120,150","64,48,170"];
+  const starCols=["#d8e2f2","#a9c4e8","#e3d29a","#d8a8c8","#8fc8dd"];
   for(let v=0;v<3;v++){
     const S=640,C=S/2,R=300;
     const c=document.createElement("canvas");c.width=c.height=S;
@@ -11435,20 +11439,20 @@ function cosmosSprites(){
     const rnd=i=>hash2(v*7919+i*131,17+i*37);
     /* 外側の淡い光 */
     let gr=x.createRadialGradient(C,C,R*0.6,C,C,C);
-    gr.addColorStop(0,"rgba(88,60,220,0.20)");
-    gr.addColorStop(0.78,"rgba(46,32,140,0.14)");
+    gr.addColorStop(0,"rgba(52,34,130,0.10)");
+    gr.addColorStop(0.78,"rgba(28,20,88,0.07)");
     gr.addColorStop(1,"rgba(20,16,80,0)");
     x.fillStyle=gr;x.beginPath();x.arc(C,C,C,0,TAU);x.fill();
     /* 宇宙の地: 中心は濃く、外側へ行くほど薄くなって消える
        (円で切り取らないので境目ができない) */
     x.save();
     gr=x.createRadialGradient(C,C,0,C,C,R);
-    gr.addColorStop(0,"rgba(40,30,96,0.96)");
-    gr.addColorStop(0.34,"rgba(17,19,60,0.96)");
-    gr.addColorStop(0.55,"rgba(10,13,46,0.88)");
-    gr.addColorStop(0.72,"rgba(8,11,40,0.62)");
-    gr.addColorStop(0.86,"rgba(7,9,36,0.34)");
-    gr.addColorStop(0.96,"rgba(6,8,32,0.12)");
+    gr.addColorStop(0,"rgba(22,16,58,0.96)");
+    gr.addColorStop(0.34,"rgba(11,12,40,0.96)");
+    gr.addColorStop(0.55,"rgba(7,9,32,0.88)");
+    gr.addColorStop(0.72,"rgba(5,7,28,0.62)");
+    gr.addColorStop(0.86,"rgba(5,6,25,0.34)");
+    gr.addColorStop(0.96,"rgba(4,5,22,0.12)");
     gr.addColorStop(1,"rgba(6,8,32,0)");
     x.fillStyle=gr;x.fillRect(0,0,S,S);
     x.globalCompositeOperation="lighter";
@@ -11458,8 +11462,8 @@ function cosmosSprites(){
       const nx=C+Math.cos(a)*d,ny=C+Math.sin(a)*d;
       const nr=R*(0.26+0.34*rnd(i+80)),col=nebCols[(i+v)%nebCols.length];
       gr=x.createRadialGradient(nx,ny,0,nx,ny,nr);
-      gr.addColorStop(0,"rgba("+col+",0.32)");
-      gr.addColorStop(0.6,"rgba("+col+",0.14)");
+      gr.addColorStop(0,"rgba("+col+",0.18)");
+      gr.addColorStop(0.6,"rgba("+col+",0.08)");
       gr.addColorStop(1,"rgba("+col+",0)");
       x.fillStyle=gr;x.beginPath();x.arc(nx,ny,nr,0,TAU);x.fill();
     }
@@ -11475,12 +11479,12 @@ function cosmosSprites(){
           const dr=13+24*rnd(idx+500);
           gr=x.createRadialGradient(px,py,0,px,py,dr);
           const col=nebCols[(arm+v)%nebCols.length];
-          gr.addColorStop(0,"rgba("+col+",0.22)");
+          gr.addColorStop(0,"rgba("+col+",0.12)");
           gr.addColorStop(1,"rgba("+col+",0)");
           x.fillStyle=gr;x.beginPath();x.arc(px,py,dr,0,TAU);x.fill();
         }
         const ss=rnd(idx+700)<0.08?5.4:rnd(idx+700)<0.32?3.8:2.5;
-        x.globalAlpha=0.7+0.3*rnd(idx+1100);
+        x.globalAlpha=0.45+0.3*rnd(idx+1100);
         x.fillStyle=starCols[Math.floor(rnd(idx+1300)*starCols.length)%starCols.length];
         x.fillRect(px-ss/2,py-ss/2,ss,ss);
       }
@@ -11491,16 +11495,16 @@ function cosmosSprites(){
       const rr=R*0.98*Math.sqrt(rnd(idx+300));
       const px=C+Math.cos(a)*rr,py=C+Math.sin(a)*rr;
       const ss=rnd(idx+600)<0.06?4.4:rnd(idx+600)<0.3?3.0:2.0;
-      x.globalAlpha=0.5+0.5*rnd(idx+900);
+      x.globalAlpha=0.32+0.38*rnd(idx+900);
       x.fillStyle=starCols[Math.floor(rnd(idx+1200)*starCols.length)%starCols.length];
       x.fillRect(px-ss/2,py-ss/2,ss,ss);
     }
     x.globalAlpha=1;
     /* 銀河の中心の光 */
     gr=x.createRadialGradient(C,C,0,C,C,R*0.42);
-    gr.addColorStop(0,"rgba(255,250,230,0.95)");
-    gr.addColorStop(0.18,"rgba(255,224,160,0.55)");
-    gr.addColorStop(0.5,"rgba(190,140,255,0.22)");
+    gr.addColorStop(0,"rgba(255,240,200,0.45)");
+    gr.addColorStop(0.18,"rgba(230,190,130,0.26)");
+    gr.addColorStop(0.5,"rgba(140,100,210,0.12)");
     gr.addColorStop(1,"rgba(140,90,255,0)");
     x.fillStyle=gr;x.beginPath();x.arc(C,C,R*0.42,0,TAU);x.fill();
     /* 惑星(ドット絵): 星空・銀河の中に、輪のある惑星・縞の
@@ -11559,8 +11563,8 @@ function cosmosSprites(){
                 if(((rx-b.bx)/b.rx)**2+((ry-b.by)/b.ry)**2<1)col=pal.land;
               /* 雲の帯と極の氷 */
               const cloudBand=Math.abs(((ry/pr+0.7)%0.45+0.45)%0.45-0.22)<0.07;
-              if(cloudBand&&checker)col="#eaf4ff";
-              if(Math.abs(ry)>pr*0.80)col="#eaf4ff";
+              if(cloudBand&&checker)col="#aebfd0";
+              if(Math.abs(ry)>pr*0.80)col="#aebfd0";
             }else{
               const bi=Math.max(0,Math.min(5,Math.floor((ry/pr+1)*3)));
               col=bi%2?pal.band[bi%pal.band.length]:pal.base;
@@ -11568,21 +11572,21 @@ function cosmosSprites(){
                 ((ry-pr*0.30)/(pr*0.17))**2<1)col=pal.spot;
             }
             /* 明暗4段階。境目は市松ディザで混ぜる */
-            let f=d>0.45?1.20:d>0.05?1.0:d>-0.45?0.70:0.42;
-            if(Math.abs(d-0.45)<0.14&&checker)f=1.20;
-            if(Math.abs(d-0.05)<0.14&&checker)f=1.0;
-            if(Math.abs(d+0.45)<0.14&&checker)f=0.70;
+            let f=d>0.45?0.92:d>0.05?0.78:d>-0.45?0.55:0.34;
+            if(Math.abs(d-0.45)<0.14&&checker)f=0.92;
+            if(Math.abs(d-0.05)<0.14&&checker)f=0.78;
+            if(Math.abs(d+0.45)<0.14&&checker)f=0.55;
             col=shade(col,f);
             /* 輪郭: 昼側は大気の縁の光、夜側は暗い縁 */
-            if(rr>pr-PG*1.15)col=d>0.15?"#bfe4ff":shade(pal.base,0.30);
+            if(rr>pr-PG*1.15)col=d>0.15?"#7fa8cc":shade(pal.base,0.24);
           }else{
             if(pass===0&&ry>=0)continue; /* 後ろ半分 */
             if(pass===2&&ry<0)continue; /* 前半分 */
             const q=Math.hypot(rx/(pr*1.75),ry/(pr*0.52));
-            if(q>0.84&&q<1.14)col=checker?"#e8cf9f":"#d9bc85";
-            else if(q>=1.14&&q<1.30&&checker)col="#c9ab72";
+            if(q>0.84&&q<1.14)col=checker?"#b09464":"#9a7f52";
+            else if(q>=1.14&&q<1.30&&checker)col="#84704a";
             else continue;
-            col=shade(col,d>0?1.05:0.62); /* 夜側の輪は暗く */
+            col=shade(col,d>0?0.88:0.5); /* 夜側の輪は暗く */
           }
           x.fillStyle=col;x.fillRect(gx,gy,PG,PG);
         }
@@ -11595,11 +11599,11 @@ function cosmosSprites(){
           const dx=gx+PG/2-mx,dy=gy+PG/2-my,rr=Math.hypot(dx,dy);
           if(rr>mr)continue;
           const d=(dx*lx+dy*ly)/mr;
-          let col=d>0.3?"#e8e4da":d>-0.3?"#a9a294":"#5d5866";
+          let col=d>0.3?"#b3ada0":d>-0.3?"#7e796e":"#45414e";
           if(Math.hypot(dx+mr*0.3,dy-mr*0.2)<mr*0.28||
              Math.hypot(dx-mr*0.35,dy+mr*0.35)<mr*0.20)
-            col=shade("#a9a294",d>0?0.78:0.5); /* クレーター */
-          if(rr>mr-PG*1.15)col=d>0.15?"#d8e8f8":"#3c3844";
+            col=shade("#7e796e",d>0?0.62:0.4); /* クレーター */
+          if(rr>mr-PG*1.15)col=d>0.15?"#8aa4bc":"#2e2b36";
           x.fillStyle=col;x.fillRect(gx,gy,PG,PG);
         }
       }
@@ -11638,7 +11642,7 @@ function drawCosmos(){
     const R=cm.maxR*(0.10+0.90*expand)*(1+0.025*k);
     const fadeIn=clamp(cm.t/0.07,0,1);
     const fadeOut=1-clamp((k-0.46)/0.54,0,1);
-    const alpha=fadeIn*Math.pow(fadeOut,1.25);
+    const alpha=fadeIn*Math.pow(fadeOut,1.25)*0.92;
     if(alpha<=0.01||R<4)continue;
     const spr=sprs[cm.variant%sprs.length];
     /* スプライト内の半径300/640ぶん。薄い裾がダメージ範囲の
@@ -11660,13 +11664,13 @@ function drawCosmos(){
     if(cm.t<0.28){
       const fk=1-cm.t/0.28;
       const gr=ctx.createRadialGradient(0,0,0,0,0,R*0.55);
-      gr.addColorStop(0,"rgba(255,248,225,"+(0.55*fk*alpha)+")");
-      gr.addColorStop(0.5,"rgba(200,160,255,"+(0.28*fk*alpha)+")");
+      gr.addColorStop(0,"rgba(255,240,205,"+(0.22*fk*alpha)+")");
+      gr.addColorStop(0.5,"rgba(160,120,220,"+(0.12*fk*alpha)+")");
       gr.addColorStop(1,"rgba(150,100,255,0)");
       ctx.fillStyle=gr;ctx.beginPath();ctx.arc(0,0,R*0.55,0,TAU);ctx.fill();
     }
     /* きらめく星(十字) */
-    ctx.fillStyle="#ffffff";
+    ctx.fillStyle="#c9d9ec";
     for(let i=0;i<16;i++){
       const h1=hash2(cm.variant*331+i*17,Math.floor(cm.seed*100)+i);
       const h2=hash2(i*41+7,cm.variant*197+Math.floor(cm.seed*57));
@@ -11675,7 +11679,7 @@ function drawCosmos(){
       const px=Math.cos(a)*rr,py=Math.sin(a)*rr;
       const tw=0.35+0.65*Math.abs(Math.sin(G.t*5+h1*TAU));
       const ss=(3.5+4*h2)*tw;
-      ctx.globalAlpha=0.75*alpha*tw*(1-rr/R*0.55); /* 外側の星ほど薄く */
+      ctx.globalAlpha=0.42*alpha*tw*(1-rr/R*0.55); /* 外側の星ほど薄く */
       ctx.fillRect(px-ss,py-0.8,ss*2,1.6);
       ctx.fillRect(px-0.8,py-ss,1.6,ss*2);
     }
@@ -11698,13 +11702,14 @@ function drawCats(){
     if(winding){ /* 縮んでいく光の輪と強まる後光 */
       ctx.save();ctx.globalCompositeOperation="lighter";
       const gr=ctx.createRadialGradient(c.x,c.y-16,4,c.x,c.y-16,66);
-      const col=c.evo?"190,140,255":"255,176,61";
-      gr.addColorStop(0,"rgba("+col+","+(0.16+0.34*wk)+")");
+      const col=c.evo?"128,92,196":"255,176,61";
+      gr.addColorStop(0,"rgba("+col+","+
+        (c.evo?0.08+0.18*wk:0.16+0.34*wk)+")");
       gr.addColorStop(1,"rgba("+col+",0)");
       ctx.fillStyle=gr;ctx.beginPath();
       ctx.arc(c.x,c.y-16,66,0,TAU);ctx.fill();
-      ctx.globalAlpha=0.25+0.55*wk;
-      ctx.strokeStyle=c.evo?"#c99aff":"#ffb03d";ctx.lineWidth=2.4;
+      ctx.globalAlpha=c.evo?0.16+0.34*wk:0.25+0.55*wk;
+      ctx.strokeStyle=c.evo?"#9678cc":"#ffb03d";ctx.lineWidth=2.4;
       ctx.beginPath();
       ctx.ellipse(c.x,c.y+4,86-44*wk,(86-44*wk)*0.42,0,0,TAU);
       ctx.stroke();ctx.restore();ctx.globalAlpha=1;
@@ -11713,15 +11718,15 @@ function drawCats(){
       const hue=(G.t*150+c.seed*60)%360;
       ctx.save();ctx.globalCompositeOperation="lighter";
       const gr=ctx.createRadialGradient(c.x,c.y-16,4,c.x,c.y-16,74);
-      gr.addColorStop(0,"hsla("+hue+",100%,72%,0.50)");
-      gr.addColorStop(0.55,"hsla("+((hue+90)%360)+",100%,65%,0.22)");
+      gr.addColorStop(0,"hsla("+hue+",88%,54%,0.26)");
+      gr.addColorStop(0.55,"hsla("+((hue+90)%360)+",82%,48%,0.12)");
       gr.addColorStop(1,"hsla("+((hue+180)%360)+",100%,60%,0)");
       ctx.fillStyle=gr;ctx.beginPath();
       ctx.arc(c.x,c.y-16,74,0,TAU);ctx.fill();
-      const cols=["#ff5a7a","#ff9a3d","#ffe93d","#5fe08a","#4fc3ff","#7c5cf0","#ff6ad5"];
+      const cols=["#d94a68","#d97e2e","#d9c93d","#3fb873","#3a9ad9","#6a4fd0","#d94fb8"];
       for(let i=0;i<14;i++){
         const a=G.t*2.2+i/14*TAU;
-        ctx.globalAlpha=0.85;ctx.fillStyle=cols[i%7];
+        ctx.globalAlpha=0.55;ctx.fillStyle=cols[i%7];
         const ds=i%2?3:4.4;
         ctx.fillRect(c.x+Math.cos(a)*52-ds/2,
           c.y-16+Math.sin(a)*38-ds/2,ds,ds);
@@ -12146,10 +12151,11 @@ function updateWeapons(dt){
             Math.cos(a)*rand(18,72)-Math.sin(a)*rand(-46,46),
             Math.sin(a)*rand(18,72)+Math.cos(a)*rand(-46,46)-rand(0,28),
             rand(0.35,0.75),
-            full>0.82&&Math.random()<0.4?"#ffffff"
-              :w.evo?(Math.random()<0.6?"#5fe8e0":"#e8c15a")
+            full>0.82&&!w.evo&&Math.random()<0.4?"#ffffff"
+              :w.evo?(Math.random()<0.6?"#2a9aa8":"#c9973f")
               :(Math.random()<0.6?"#e8c15a":"#5fe8e0"),
-            rand(1.2,2.8),20,0.18,"mech",{fine:true,alpha:0.9});
+            rand(1.2,2.8),20,0.18,"mech",
+            {fine:true,alpha:w.evo?0.6:0.9});
         }
         if(w.mechR>=s.area)triggerMechanic(w,s,s.area,true);
       }
@@ -14057,7 +14063,7 @@ function drawMechanicRanges(){
     if(w.evo&&!hitting&&full<=0.82){
       const mw=s.area*2.11;
       ctx.save();ctx.translate(p.x,p.y);ctx.rotate(-G.t*0.35);
-      ctx.globalAlpha=0.03+0.05*full*full;
+      ctx.globalAlpha=0.02+0.03*full*full;
       ctx.imageSmoothingEnabled=false;
       ctx.drawImage(ATK.mechRingEvo,-mw/2,-mw/2,mw,mw);
       ctx.restore();
@@ -14070,7 +14076,7 @@ function drawMechanicRanges(){
       const wdt=r*2.66;
       ctx.save();ctx.translate(p.x,p.y);
       ctx.rotate(G.t*(w.evo?0.95:0.68));
-      ctx.globalAlpha=0.55+0.45*full;
+      ctx.globalAlpha=w.evo?0.40+0.32*full:0.55+0.45*full;
       ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="low";
       ctx.drawImage(ATK.mechRangeComp[w.evo?1:0],-wdt/2,-wdt/2,wdt,wdt);
       ctx.restore();
@@ -14078,15 +14084,18 @@ function drawMechanicRanges(){
     /* 中心の歯車: 溜まるほど大きく明るくなる */
     const gearW=42+24*full,pulse=1+0.05*Math.sin(G.t*9);
     drawGlowAt(w.evo?ATK.mechEvoGlow:ATK.mechGlow,p.x,p.y,
-      gearW*1.65*pulse,gearW*1.65*pulse,0.16+0.14*full,true);
+      gearW*1.65*pulse,gearW*1.65*pulse,
+      w.evo?0.08+0.07*full:0.16+0.14*full,true);
     ctx.save();ctx.translate(p.x,p.y);ctx.rotate(G.t*(w.evo?1.8:1.25));
-    ctx.globalAlpha=0.55+0.20*full;ctx.imageSmoothingEnabled=false;
+    ctx.globalAlpha=w.evo?0.44+0.16*full:0.55+0.20*full;
+    ctx.imageSmoothingEnabled=false;
     const gear=(w.evo?ATK.mechGearEvo:ATK.mechGear)[Math.floor(G.t*8)%4];
     ctx.drawImage(gear,-gearW/2,-gearW/2,gearW,gearW);
     ctx.restore();
     if(full>0.86&&!hitting){ /* 最大直前は弱く明滅する */
       drawGlowAt(ATK.flash.mech,p.x,p.y,r*1.5,r*1.5,
-        0.05+0.04*Math.sin(G.t*24),true);
+        w.evo?0.02+0.015*Math.sin(G.t*24)
+          :0.05+0.04*Math.sin(G.t*24),true);
     }
   }
   ctx.globalAlpha=1;
@@ -14097,7 +14106,7 @@ function drawMechPulses(){
     const k=clamp(mp.t/mp.dur,0,1);
     const grow=0.52+0.48*(1-Math.pow(1-clamp(k/0.42,0,1),3))
       +0.035*Math.sin(Math.PI*k);
-    const alpha=Math.pow(1-k,0.72);
+    const alpha=Math.pow(1-k,0.72)*(mp.evo?0.68:1); /* 進化は暗く */
     /* 後光・発光・円環2枚は合成済みの1枚を加算で貼る */
     const wdt=mp.r*2.66*grow;
     ctx.save();ctx.translate(mp.x,mp.y);
@@ -14110,7 +14119,7 @@ function drawMechPulses(){
     /* 中心の歯車が回りながら小さくなって消える */
     const gearW=clamp(mp.r*0.44,44,104)*(1-k*0.28);
     drawGlowAt(mp.evo?ATK.mechEvoGlow:ATK.mechGlow,mp.x,mp.y,
-      gearW*1.7,gearW*1.7,0.9*alpha,true);
+      gearW*1.7,gearW*1.7,(mp.evo?0.5:0.9)*alpha,true);
     ctx.save();ctx.translate(mp.x,mp.y);
     ctx.rotate(mp.rot+mp.t*(mp.evo?5.2:-4.0));
     ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=false;
@@ -14126,23 +14135,23 @@ function drawMechBarrier(){
   if(!p||(p.mechBarrierT||0)<=0)return;
   const remain=p.mechBarrierT;
   const blink=remain<=1&&Math.floor(G.t*11)%2===0;
-  const alpha=blink?0.34:0.96;
+  const alpha=blink?0.28:0.78;
   const pulse=1+0.035*Math.sin(G.t*7);
-  drawGlowAt(ATK.haloTeal,p.x,p.y,150*pulse,150*pulse,0.55*alpha,true);
-  drawGlowAt(ATK.barrierGlow,p.x,p.y,132*pulse,132*pulse,0.95*alpha,true);
+  drawGlowAt(ATK.haloTeal,p.x,p.y,150*pulse,150*pulse,0.22*alpha,true);
+  drawGlowAt(ATK.barrierGlow,p.x,p.y,132*pulse,132*pulse,0.42*alpha,true);
   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(G.t*0.55);
   ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=false;
   ctx.drawImage(ATK.mechBarrier,-54*pulse,-54*pulse,108*pulse,108*pulse);
   ctx.rotate(-G.t*1.15);
-  ctx.globalAlpha=0.48*alpha;
+  ctx.globalAlpha=0.34*alpha;
   ctx.drawImage(ATK.mechRingEvo,-39,-39,78,78);
   ctx.restore();
   /* 残り時間: 円周の点が5秒ぶんから減っていく */
   const dotsN=24,left=Math.ceil(remain/5*dotsN);
-  ctx.save();ctx.fillStyle="#b8fbff";
+  ctx.save();ctx.fillStyle="#6fc4cc";
   for(let i=0;i<left;i++){
     const a=-Math.PI/2+i/dotsN*TAU;
-    ctx.globalAlpha=alpha*(i===left-1&&remain<1?0.45:0.95);
+    ctx.globalAlpha=alpha*(i===left-1&&remain<1?0.4:0.8);
     const ds=i%6===0?4:2.6;
     ctx.fillRect(p.x+Math.cos(a)*61-ds/2,p.y+Math.sin(a)*61-ds/2,ds,ds);
   }
