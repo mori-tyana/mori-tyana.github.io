@@ -719,23 +719,27 @@ input,select,textarea{font-family:inherit}
 /* レベルアップ選択は5枠(ランダム4枠+5枠目にHP回復を常時表示) */
 #choiceOverlay.level5 .modal{width:min(880px,100%)}
 .choiceRow.levelCount5{grid-template-columns:repeat(5,1fr);gap:8px}
-.choiceRow.levelCount4{grid-template-columns:repeat(4,1fr);gap:8px}
-.choiceRow.levelCount5 .choice,.choiceRow.levelCount4 .choice{padding:14px 7px 24px}
-.choiceRow.levelCount5 .ic,.choiceRow.levelCount4 .ic{width:48px;height:48px}
-.choiceRow.levelCount5 .ic img,.choiceRow.levelCount4 .ic img{width:40px;height:40px}
-.choiceRow.levelCount5 .nm,.choiceRow.levelCount4 .nm{font-size:13.5px}
-.choiceRow.levelCount5 .ds,.choiceRow.levelCount4 .ds{font-size:11px}
+/* 選択肢が5枠に満たない時は、5枠時と同じカード幅のまま中央揃えにする */
+.choiceRow.levelCount4{grid-template-columns:repeat(4,calc((100% - 32px)/5));gap:8px;justify-content:center}
+.choiceRow.levelCount3{grid-template-columns:repeat(3,calc((100% - 32px)/5));gap:8px;justify-content:center}
+.choiceRow.levelCount2{grid-template-columns:repeat(2,calc((100% - 32px)/5));gap:8px;justify-content:center}
+.choiceRow.levelCount1{grid-template-columns:calc((100% - 32px)/5);gap:8px;justify-content:center}
+.choiceRow[class*="levelCount"] .choice{padding:14px 7px 24px}
+.choiceRow[class*="levelCount"] .ic{width:48px;height:48px}
+.choiceRow[class*="levelCount"] .ic img{width:40px;height:40px}
+.choiceRow[class*="levelCount"] .nm{font-size:13.5px}
+.choiceRow[class*="levelCount"] .ds{font-size:11px}
 @media(max-width:560px){
   #choiceOverlay.level5 .modal{padding:14px 12px}
-  .choiceRow.levelCount5,.choiceRow.levelCount4{grid-template-columns:1fr;gap:7px}
-  .choiceRow.levelCount5 .choice,.choiceRow.levelCount4 .choice{
+  .choiceRow[class*="levelCount"]{grid-template-columns:1fr;gap:7px;justify-items:center}
+  .choiceRow[class*="levelCount"] .choice{
     display:grid;grid-template-columns:48px 1fr;column-gap:11px;row-gap:1px;
-    grid-template-areas:"ic tag" "ic nm" "ic ds";
+    grid-template-areas:"ic tag" "ic nm" "ic ds";width:min(440px,100%);
     text-align:left;align-items:center;padding:9px 12px 15px}
-  .choiceRow.levelCount5 .ic,.choiceRow.levelCount4 .ic{grid-area:ic;width:48px;height:48px}
-  .choiceRow.levelCount5 .tag,.choiceRow.levelCount4 .tag{grid-area:tag}
-  .choiceRow.levelCount5 .nm,.choiceRow.levelCount4 .nm{grid-area:nm}
-  .choiceRow.levelCount5 .ds,.choiceRow.levelCount4 .ds{grid-area:ds}
+  .choiceRow[class*="levelCount"] .ic{grid-area:ic;width:48px;height:48px}
+  .choiceRow[class*="levelCount"] .tag{grid-area:tag}
+  .choiceRow[class*="levelCount"] .nm{grid-area:nm}
+  .choiceRow[class*="levelCount"] .ds{grid-area:ds}
 }
 .resultGrid{color:var(--parch)}
 .resultGrid b{color:var(--goldbright)}
@@ -905,7 +909,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     <div id="titleHead">
       <h1 id="gameTitle">ローグライクシューティング</h1>
       <div id="gameSub">道中5分 → ボス戦 ／ 武器を育てて生き延びろ</div>
-      <div id="gameVer">ver.1.37</div>
+      <div id="gameVer">ver.1.38</div>
       <div id="coinBar"><span><img class="coinImg" data-ic="coin" alt=""> <span id="coinCount">0</span></span><span id="clearCount"></span></div>
     </div>
     <div id="tabBar">
@@ -1063,7 +1067,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
    自機は立ち絵5人から選択(初期武器はキャラごとに決まる)、敵は提供画像100体(48x48、白背景だけ透明化し描き足しなし)、弾は32x32ドット絵スプライトを使用
    ================================================================ */
 const $=id=>document.getElementById(id);
-const GAME_VERSION="1.37"; /* 更新のたびに上げる(タイトル画面に表示) */
+const GAME_VERSION="1.38"; /* 更新のたびに上げる(タイトル画面に表示) */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -13892,11 +13896,16 @@ function buildChoices(){
   if(G.passives.length<5)CFG.passives.forEach(def=>{
     if(!G.passives.some(p=>p.id===def.id))
       pool.push({kind:"passiveNew",id:def.id,icon:def.icon,iconKey:def.iconKey,tag:"新しいパッシブ",name:def.name,desc:passiveDesc(def)})});
-  // evolution first, then shuffle rest。コインは出さない。
-  // ランダム4枠のあと、5枠目にHP回復を常時表示する
+  // evolution first, then shuffle rest。
+  // ランダム4枠のあと、5枠目にHP回復を常時表示する。
+  // 武器・パッシブの新規取得/強化/進化がもう残っていない
+  // (全てのボーナスを獲得した)時は、代わりにコイン+10を出す
   const evos=pool.filter(c=>c.evo),rest=pool.filter(c=>!c.evo);
   for(let i=rest.length-1;i>0;i--){const j=randi(0,i);[rest[i],rest[j]]=[rest[j],rest[i]]}
-  return evos.concat(rest).slice(0,4).concat([
+  const picks=evos.concat(rest).slice(0,4);
+  if(!picks.length)picks.push({kind:"coin10",icon:"金",iconKey:"coin",tag:"ボーナス",
+    name:"コイン+10",desc:"持ち帰りコインが10増える"});
+  return picks.concat([
     {kind:"heal",icon:"回",iconKey:"heart",tag:"回復",name:"おにぎり",desc:"HPを40回復する"}]);
 }
 let curChoices=[];
@@ -13943,6 +13952,8 @@ function applyChoice(c){
   else if(c.kind==="passiveUp")G.passives.find(x=>x.id===c.id).lv++;
   else if(c.kind==="passiveNew")G.passives.push({id:c.id,lv:1});
   else if(c.kind==="heal")p.hp=clamp(p.hp+40,0,p.maxHp);
+  else if(c.kind==="coin10"){G.coins+=10;sfx("coin");
+    floatText(p.x,p.y-44,"コイン+10","#ffe9a3")}
   // maxHp may have grown
   const st=computeStats(),newMax=CFG.player.maxHp+st.hpBonus;
   if(newMax>p.maxHp){p.hp+=newMax-p.maxHp;p.maxHp=newMax}
