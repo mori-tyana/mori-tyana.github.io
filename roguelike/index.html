@@ -917,7 +917,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
     <div id="titleHead">
       <h1 id="gameTitle">ローグライクシューティング</h1>
       <div id="gameSub">道中5分 → ボス戦 ／ 武器を育てて生き延びろ</div>
-      <div id="gameVer">ver.1.43</div>
+      <div id="gameVer">ver.1.44</div>
       <div id="coinBar"><span><img class="coinImg" data-ic="coin" alt=""> <span id="coinCount">0</span></span><span id="clearCount"></span></div>
     </div>
     <div id="tabBar">
@@ -1075,7 +1075,7 @@ img.atkIcon,.dbgCard h3 img.wicon,.weaponTestName img{image-rendering:auto;objec
    自機は立ち絵5人から選択(初期武器はキャラごとに決まる)、敵は提供画像100体(48x48、白背景だけ透明化し描き足しなし)、弾は32x32ドット絵スプライトを使用
    ================================================================ */
 const $=id=>document.getElementById(id);
-const GAME_VERSION="1.43"; /* 更新のたびに上げる(タイトル画面に表示) */
+const GAME_VERSION="1.44"; /* 更新のたびに上げる(タイトル画面に表示) */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -10865,7 +10865,7 @@ function spawnPos(place){
   return{x:p.x+dx*d,y:p.y+dy*d};
 }
 function spawnEnemy(def,x,y,elite){
-  if(G.enemies.length>380&&!elite)return null;
+  if(G.enemies.length>=650&&!elite)return null; /* 画面内の敵上限650体(500体/分でも倒す遅れを吸収。エリートは上限を超えて出る) */
   const stageMul=stageById(G.stageId||SAVE.stage);
   /* HPは出現した時点の経過時間で決める(出現済みの敵は後から増えない):
      ランク初期HP × (1 + 増加率 × 経過分) × ステージの敵HP倍率。
