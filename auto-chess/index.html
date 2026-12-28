@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- 東方オートチェス v0.11.0 GitHub Pages用単一HTML（画像base64埋め込み・セーブはlocalStorage） -->
+<!-- 東方オートチェス v0.12.0 GitHub Pages用単一HTML（画像base64埋め込み・セーブはlocalStorage） -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -1118,6 +1118,23 @@ body.inBattle .unit{will-change:transform}
 .slot.pinHit.sel{box-shadow:0 0 0 3px rgba(232,193,90,.95)}
 .unit.pinHit:not(.sel) .ring{border-color:var(--gold-l);background:rgba(232,193,90,.4);
  box-shadow:0 0 0 3px rgba(232,193,90,.55),0 2px 6px rgba(0,0,0,.5)}
+/* ===== v0.12.0 ボーナスステージ（最初の2ラウンド） ===== */
+.bonusBadge{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:36;
+ pointer-events:none;display:none;white-space:nowrap;max-width:94%;
+ font-family:"Shippori Mincho B1",serif;font-size:15px;font-weight:800;letter-spacing:.12em;
+ color:#4a3200;background:linear-gradient(180deg,#f6dd8f,#e8c15a 55%,#c99a35);
+ border:2px solid #8a6414;border-radius:999px;padding:3px 16px 4px;
+ box-shadow:0 3px 10px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.65)}
+.bonusBadge span{font-family:inherit;font-size:11.5px;font-weight:800;letter-spacing:.04em;
+ margin-left:8px;color:#6b4a08}
+body.inBattle .bonusBadge{top:5px;left:auto;right:8px;transform:none;font-size:13px;padding:2px 12px 3px}
+body.inBattle .bonusBadge span{font-size:10.5px}
+@media(orientation:portrait){
+ .bonusBadge{left:57%;font-size:13px;letter-spacing:.06em;padding:3px 10px 4px}
+
+ .bonusBadge span{font-size:10.5px;margin-left:5px}
+ body.inBattle .bonusBadge{font-size:12px}
+ body.inBattle .bonusBadge span{font-size:10px}}
 @media(orientation:portrait){
  .syn{position:relative}
  .syn .pinBtn{position:absolute;top:1px;right:1px;min-height:21px;padding:0 3px;font-size:11px}}
@@ -1127,7 +1144,7 @@ body.inBattle .unit{will-change:transform}
 <div class="wrap">
  <header>
   <svg class="torii" viewBox="0 0 44 36" aria-hidden="true"><g fill="#c73e2e"><rect x="1" y="2" width="42" height="5" rx="2"/><rect x="5" y="10" width="34" height="4"/><rect x="8" y="7" width="5" height="29"/><rect x="31" y="7" width="5" height="29"/><rect x="20" y="7" width="4" height="7"/></g></svg>
-  <div class="ttl">東方オートチェス<small>v0.11.0</small></div>
+  <div class="ttl">東方オートチェス<small>v0.12.0</small></div>
   <span class="stat" id="stRound">ラウンド <b>1</b></span>
   <span class="stat hp" id="stHp">HP <b>100</b></span>
   <span class="stat gold" id="stGold">金 <b>0</b></span>
@@ -1148,6 +1165,7 @@ body.inBattle .unit{will-change:transform}
     <div class="rowTag tagFoeFront">敵・前衛</div>
     <div class="rowTag tagAllyFront">前衛</div>
     <div class="rowTag tagAllyBack">後衛</div>
+    <div class="bonusBadge" id="bonusBadge">ボーナスステージ<span>敵は星1・攻撃してこない</span></div>
     <div id="units"></div><canvas id="fx"></canvas>
     <div id="spellLabels"></div>
     <div class="summonGauge" id="sgFoe"><span id="sgFoeLabel">敵 召喚ゲージ</span><div class="sgBar"><i id="sgFoeFill"></i></div></div>
@@ -1723,9 +1741,18 @@ var BOSS_TEAMS=[
  ["隠岐奈","ヘカーティア","神奈子","諏訪子","穣子","雛","豊姫","袿姫"],
  ["フラン","パチュリー","魔理沙","アリス","白蓮","成美","霊夢","咲夜"],
  ["わかさぎ姫","赤蛮奇","影狼","ミスティア","ニナ","ヤマメ","雷鼓","メディスン"]];
+/* 最初の2ラウンドはボーナスステージ: 敵は星1のランダムなキャラで、
+   移動も攻撃もスペルもしない（startBattleでpassiveにする）。報酬は通常どおり */
+function isBonusRound(round){return round<=2;}
 function genEnemy(round){
  var boss=round%5===0,units=[];
- if(boss){
+ if(isBonusRound(round)){
+  var bsize=Math.min(MAX_LEVEL,2+Math.floor((round-1)/2)),bguard=0;
+  while(units.length<bsize&&bguard++<400){
+   var bc=rnd(ORDER);
+   if(units.some(function(u){return u.code===bc;}))continue;
+   units.push({code:bc,star:1});}
+ }else if(boss){
   var team=BOSS_TEAMS[Math.floor(round/5-1)%BOSS_TEAMS.length];
   var tier=Math.floor(round/5),n=Math.min(MAX_LEVEL,4+tier);
   for(var i=0;i<n;i++){
@@ -1835,7 +1862,9 @@ function unitEl(u,team,preview,idx,ts){
  return el;}
 function render(){
  syncBoardMode();
- $("stRound").innerHTML="ラウンド <b>"+S.round+"</b>"+(S.round%5===0?"（ボス）":"");
+ $("stRound").innerHTML="ラウンド <b>"+S.round+"</b>"+
+  (isBonusRound(S.round)?"（ボーナス）":S.round%5===0?"（ボス）":"");
+ $("bonusBadge").style.display=isBonusRound(S.round)?"block":"none";
  $("stHp").innerHTML="HP <b>"+Math.max(0,S.hp)+"</b>";
  $("stGold").innerHTML="金 <b>"+S.gold+"</b>";
  var nextXp=S.level>=MAX_LEVEL?"MAX":(S.xp+"/"+XP_REQ[S.level+1]);
@@ -1897,7 +1926,8 @@ function render(){
  $("btnBattle").disabled=phase!=="place"||S.board.length===0;
  $("btnBattle").innerHTML=phase==="battle"?"戦闘中…":
   phase==="result"?"結果表示中":
-  "戦闘開始"+'<span class="battleSub">配置 '+S.board.length+"/"+cap()+"体</span>";
+  "戦闘開始"+'<span class="battleSub">'+(isBonusRound(S.round)?"ボーナスステージ・":"")+
+  "配置 "+S.board.length+"/"+cap()+"体</span>";
  $("btnReroll").disabled=phase!=="place"||S.gold<2;
  $("btnXp").disabled=phase!=="place"||S.gold<4||S.level>=MAX_LEVEL;
  $("btnLock").textContent=shopLock?"固定中":"固定";
@@ -2165,6 +2195,7 @@ function showHelp(){
  "キャラをタップすると選択と情報表示。別のキャラをタップしても入れ替わらず、選択が移るだけです。移動は空きマスや空きベンチをタップするか、ドラッグで配置します。売る時はキャラをドラッグすると左下と右下に売る欄が出るので、どちらかで離してください。<br>"+
  "右上の装備はドラッグでキャラに付けられます（1キャラ最大3個）。タップで効果表示。外す時はキャラの情報の「外す」か、装備アイコンを右上の欄へドラッグ。装備は最初に3個持っていて、ラウンド勝利で1個、ボス勝利で2個もらえます。左下で経験値を買えます。<br>"+
  "同じキャラ3体で星2、星2が3体で星3（自動合成）。シナジーは盤面にいる種類数で数え、発動すると戦闘に反映されます。キャラの横の小さい札がそのキャラのシナジーで、色地が所属、黒地がスタイル、金の縁が付いた札は今発動しているシナジーです。左上のシナジーをタップするとその詳細、「シナジー一覧」ボタンで全23種の一覧（人数・効果・メンバー）が見られます。シナジーの📌を押すとピン留めでき（複数可・セーブに残る）、そのシナジーを持つキャラがショップ・ベンチ・盤面で金枠＋📌で表示されます。もう一度📌を押すと外れます。<br>"+
+ "最初の2ラウンドはボーナスステージで、敵は星1のランダムなキャラが攻撃せずに立っているだけです（報酬は通常どおり）。3ラウンド目から通常の敵編成になります。<br>"+
  "負けると生き残った敵の数と星に応じてHPが減り、0で終了。収入は基本5金＋利息＋連勝連敗＋勝利1金＋人妖の営み＋戦闘中に得た金。経験値は毎ラウンド+2。5ラウンドごとにボス編成。配置は時間制限なしです。<br><br>"+
  "<b>シナジー一覧（23種）</b><br>"+list+
  "<br><br>東方Project二次創作。立ち絵素材：「東方キャラデフォルメ素材」</div>";openInfo();}
@@ -2414,7 +2445,7 @@ function startNewGame(){stopBattle();
  S=newState();phase="place";sel=null;shopLock=false;
  S.enemy=genEnemy(1);refreshShop();
  $("overlay").classList.remove("show");
- closeShop();msg("右下のショップで買って配置しよう");render();resetInfo();}
+ closeShop();msg("ボーナスステージ：右下のショップで買って配置しよう");render();resetInfo();}
 /* ===== 戦闘 ===== */
 var B=null,fidSeq=1;
 /* 向き: f.face=1で右、-1で左を向く。立ち絵は左向きが元で、鷹だけ右向きが元。
@@ -2488,21 +2519,29 @@ function fighterEl(f){
 function startBattle(){
  if(phase!=="place"||S.board.length===0)return;
  phase="battle";sel=null;closeShop();
- var allyTs=teamSynergy(S.board),foeTs=teamSynergy(S.enemy);
+ var bonus=isBonusRound(S.round);
+ var allyTs=teamSynergy(S.board);
+ /* ボーナスステージの敵はシナジーも効かせず、ただ倒されるだけにする */
+ var foeTs=bonus?teamSynergy([]):teamSynergy(S.enemy);
  B={units:[],projectiles:[],particles:[],texts:[],pending:[],effects:[],rings:[],beams:[],
-  time:0,over:false,endT:0,raf:0,last:0,goldGain:0,allyTs:allyTs,foeTs:foeTs,
+  time:0,over:false,endT:0,raf:0,last:0,goldGain:0,allyTs:allyTs,foeTs:foeTs,bonus:bonus,
   gauge:{ally:0,foe:0}};
  /* 都市伝説（命中・攻撃ダウン）と死後の世界（防御ダウン）は発動した側の敵にだけ効く */
  S.board.forEach(function(u){B.units.push(makeFighter(u,"ally",allyTs,foeTs));});
- S.enemy.forEach(function(u){B.units.push(makeFighter(u,"foe",foeTs,allyTs));});
+ S.enemy.forEach(function(u){
+  var f=makeFighter(bonus?{code:u.code,star:1,x:u.x,y:u.y,items:[]}:u,"foe",foeTs,allyTs);
+  if(bonus){f.passive=true;
+   f.revives=0;f.hankonRevives=0;f.shield=0;f.regen=0;f.reflect=0;f.evade=0;f.reduce=0;}
+  B.units.push(f);});
  $("units").innerHTML="";
  B.units.slice().forEach(function(f){fighterEl(f);});
  B.units.slice().forEach(function(f){battleStartUnit(f);});
  var engeiAlly=grantEngei("ally",allyTs);
- grantEngei("foe",foeTs);
+ if(!bonus)grantEngei("foe",foeTs);
  updateSummonGauges();
  $("btnSpeed").style.display="";$("btnSpeed").textContent="倍速 ×"+speedMul;
- msg((S.round%5===0?"ボス編成との戦闘！":"戦闘中")+(engeiAlly?"　宴会芸："+engeiAlly:""));
+ msg((bonus?"ボーナスステージ！敵は攻撃してこない":
+  S.round%5===0?"ボス編成との戦闘！":"戦闘中")+(engeiAlly?"　宴会芸："+engeiAlly:""));
  render();boardSizeDirty=40;prewarmSprites();B.last=performance.now();
  B.raf=requestAnimationFrame(battleFrame);}
 function stopBattle(){
@@ -3049,7 +3088,7 @@ function dealDamage(src,tgt,amount,opt){
   if(absorbed>1)addText(tgt.x,tgt.y-0.95,"盾"+Math.round(absorbed),"#ffe9a8");}
  if(instant)dmg=Math.max(dmg,tgt.hp);
  tgt.hp-=dmg;tgt.hurtT=0.28;
- tgt.mana=Math.min(tgt.maxMana,tgt.mana+(dmg/tgt.maxhp)*58*tgt.manaMul);
+ if(!tgt.passive)tgt.mana=Math.min(tgt.maxMana,tgt.mana+(dmg/tgt.maxhp)*58*tgt.manaMul);
  if(src&&src.code==="尤魔"&&!opt.dot&&!opt.reflect)
   src.hp=Math.min(src.maxhp,src.hp+dmg*0.22);
  if(instant)addText(tgt.x,tgt.y-0.95,"即死！","#ff5ad2",true);
@@ -3065,12 +3104,12 @@ function dealDamage(src,tgt,amount,opt){
   tgt.defDownT=4;
   if(tgt.defDownStacks===1||tgt.defDownStacks===5)
    addText(tgt.x,tgt.y-1.02,"防御ダウン"+tgt.defDownStacks+"層","#ff9e7a");}
- if(tgt.code==="マミゾウ"&&!tgt.dead&&tgt.cloneCd<=0&&dmg>0){
+ if(tgt.code==="マミゾウ"&&!tgt.passive&&!tgt.dead&&tgt.cloneCd<=0&&dmg>0){
   tgt.cloneCd=6;spawnSummon(tgt,"分身",{hpMul:0.4,atkMul:0.45,life:7,sameSprite:true});
   addText(tgt.x,tgt.y-1.0,"分身","#d8b88a");}
  if(tgt.hp<=0&&!tgt.dead)handleDeath(tgt,src);
  /* 防御: 受けたダメージの一部を反射 */
- if(!tgt.dead&&src&&src!==tgt&&!src.dead&&dmg>0&&(tgt.reflect||0)>0&&
+ if(!tgt.dead&&!tgt.passive&&src&&src!==tgt&&!src.dead&&dmg>0&&(tgt.reflect||0)>0&&
     !opt.reflect&&!opt.dot&&!opt.noReflect){
   var rd=dmg*tgt.reflect;
   addText(src.x,src.y-0.98,"反射"+Math.round(rd),"#ffd28a");
@@ -3383,6 +3422,7 @@ function summonBlast(team,tier){
  aliveEnemies(src).slice().forEach(function(e){
   dealDamage(src,e,power,{skill:true,noMiss:true,noEvade:true,noHell:true});});}
 function battleStartUnit(f){
+ if(f.passive)return; /* ボーナスステージの敵は召喚も開始時効果もしない */
  switch(f.code){
   case "紫":
    f.ran=spawnSummon(f,"藍",{hpMul:0.62,atkMul:0.72,linked:true,dist:0.75});
@@ -4134,6 +4174,7 @@ function stepBattle(dt){
      if(f.hp<=0){handleDeath(f,f.dotSrc);continue;}}}
    if(f.dotT<=0){f.dotStacks=0;f.dotDps=0;f.dotTickT=0;}}
   f.animT-=dt;if(f.animT<=0&&f.anim!=="idle")f.anim="idle";
+  if(f.passive)continue; /* ボーナスステージの敵: 移動・攻撃・スペル・オーラなし */
   periodicUnit(f,dt);
   if(isCompanion(f)){updateCompanion(f,dt);continue;}
   if(f.stun>0){f.stun-=dt;
@@ -4170,7 +4211,10 @@ function stepBattle(dt){
   if(dx>0.46||dx<-0.46||dy>0.46||dy<-0.46)continue;
   var dd=Math.hypot(dx,dy);
   if(dd>0.001&&dd<0.46){var push=(0.46-dd)/2,ux=dx/dd,uy=dy/dd;
-   a.x-=ux*push;a.y-=uy*push;b.x+=ux*push;b.y+=uy*push;}}
+   if(a.passive&&b.passive)continue;
+   if(a.passive){b.x+=ux*push*2;b.y+=uy*push*2;}
+   else if(b.passive){a.x-=ux*push*2;a.y-=uy*push*2;}
+   else{a.x-=ux*push;a.y-=uy*push;b.x+=ux*push;b.y+=uy*push;}}}
  B.units.forEach(function(f){
   f.x=Math.max(0.3,Math.min(5.7,f.x));f.y=Math.max(0.3,Math.min(5.7,f.y));});
  /* 弾: 速度ベクトルを目標へ旋回させる。軌道はキャラごとに違う */
@@ -4830,7 +4874,8 @@ function finishBattle(){
  var equipReward=(result==="win"&&S.hp>0)?(S.round%5===0?2:1):0;
  var roundDone=S.round,gameOver=S.hp<=0;
  var html="<h2>"+(gameOver?"敗北…":result==="win"?"勝利！":"敗北")+"</h2>"+
-  "<p class='big'>ラウンド"+roundDone+(roundDone%5===0?"（ボス）":"")+
+  "<p class='big'>ラウンド"+roundDone+
+  (isBonusRound(roundDone)?"（ボーナス）":roundDone%5===0?"（ボス）":"")+
   (result==="win"?"　生存 "+allySurv+"体":"　敵の生存 "+survivors.length+"体")+"</p>"+
   (dmg?"<p>HP -"+dmg+"（残り "+Math.max(0,S.hp)+"）</p>":"")+
   (gameOver?"<p>到達ラウンド "+roundDone+"／勝利 "+S.wins+"回</p>"+compHtml()
@@ -4850,7 +4895,8 @@ function finishBattle(){
   S.enemy=genEnemy(S.round);
   if(!shopLock)refreshShop();shopLock=false;
   phase="place";sel=null;
-  msg("ラウンド"+S.round+(S.round%5===0?"：ボス編成！":"")+
+  msg("ラウンド"+S.round+(isBonusRound(S.round)?"：ボーナスステージ！敵は攻撃してこない":
+   S.round%5===0?"：ボス編成！":"")+
    (got.length?"　装備入手："+got.join("・"):""));
   render();};}
 function compHtml(){
@@ -4978,7 +5024,9 @@ if(!load()||!S.enemy||!S.shop||S.shop.length===0){
 phase="place";
 render();resetInfo();
 msg(migrated?"v0.1のセーブを移行しました（新ロスターにないキャラは外しました）":
- (S.board.length||S.bench.length?"続きから再開":"右下のショップで買って配置しよう"));
+ (S.board.length||S.bench.length?"続きから再開":
+  isBonusRound(S.round)?"ボーナスステージ：右下のショップで買って配置しよう":
+  "右下のショップで買って配置しよう"));
 </script>
 </body>
 </html>
