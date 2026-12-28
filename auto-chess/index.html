@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- 東方オートチェス v0.13.0 GitHub Pages用単一HTML（画像base64埋め込み・セーブはlocalStorage） -->
+<!-- 東方オートチェス v0.13.1 GitHub Pages用単一HTML（画像base64埋め込み・セーブはlocalStorage） -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -1210,7 +1210,7 @@ body.inBattle #shopBtn,body.inBattle #btnBattle{display:none}
 <div class="wrap">
  <header>
   <svg class="torii" viewBox="0 0 44 36" aria-hidden="true"><g fill="#c73e2e"><rect x="1" y="2" width="42" height="5" rx="2"/><rect x="5" y="10" width="34" height="4"/><rect x="8" y="7" width="5" height="29"/><rect x="31" y="7" width="5" height="29"/><rect x="20" y="7" width="4" height="7"/></g></svg>
-  <div class="ttl">東方オートチェス<small>v0.13.0</small></div>
+  <div class="ttl">東方オートチェス<small>v0.13.1</small></div>
   <span class="stat" id="stRound">ラウンド <b>1</b></span>
   <span class="stat hp" id="stHp">HP <b>100</b></span>
   <span class="stat gold" id="stGold">金 <b>0</b></span>
@@ -1515,12 +1515,13 @@ RAW.forEach(function(s){var p=s.split("|");
  var d={code:p[0],name:p[0],cost:+p[1],range:+p[2],syns:p[3].split(","),spell:p[4],type:p[5],
   shape:p[6],color:p[7],sprite:p[8],desc:p[9],spellDesc:SPELL_DESC[p[0]]||""};
  DEFS[d.code]=d;ORDER.push(d.code);});
-/* v0.13.0 コスト間の差を圧縮: コスト3を基準に据え置き、1と5を寄せた。
-   旧 HP620→1950（3.15倍）・攻撃46→148（3.22倍）
-   新 HP850→1480（1.74倍）・攻撃62→108（1.74倍）。各段は約1.15倍ずつ。
+/* v0.13.1 コスト間の差をさらに圧縮: コスト3を基準に据え置き、1と5を寄せた。
+   旧（v0.13.0）HP850→1480（1.74倍）・攻撃62→108（1.74倍）
+   新 HP980→1275（1.30倍）・攻撃72→94（1.31倍）。各段は約1.07倍ずつ。
+   HP÷攻撃の比は全コストでほぼ同じ（約13.6）なので戦闘時間は変わらない。
    近接/遠隔・防御/回復/クリ等の個性倍率は従来どおり残す。
    スペル威力は攻撃力基準なので同じ比率で圧縮され、HPとの釣り合いも保たれる */
-var BASE_HP=[0,850,975,1120,1290,1480],BASE_ATK=[0,62,71,82,94,108];
+var BASE_HP=[0,980,1050,1120,1195,1275],BASE_ATK=[0,72,77,82,88,94];
 function hashCode(c){var h=0;for(var i=0;i<c.length;i++)h=(h*31+c.charCodeAt(i))%997;return h;}
 function baseStats(d,star){
  var melee=d.range<=1,sm=Math.pow(1.8,star-1),ov=(S&&S.overrides&&S.overrides[d.code])||{};
