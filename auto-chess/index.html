@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- 東方オートチェス v0.12.0 GitHub Pages用単一HTML（画像base64埋め込み・セーブはlocalStorage） -->
+<!-- 東方オートチェス v0.13.0 GitHub Pages用単一HTML（画像base64埋め込み・セーブはlocalStorage） -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -1138,13 +1138,79 @@ body.inBattle .bonusBadge span{font-size:10.5px}
 @media(orientation:portrait){
  .syn{position:relative}
  .syn .pinBtn{position:absolute;top:1px;right:1px;min-height:21px;padding:0 3px;font-size:11px}}
+
+/* ===== v0.13.0 戦闘ダメージ量（右列） =====
+   戦闘・結果表示中は右列の装備欄をダメージ欄に切り替える（盤面は隠れない）。
+   ショップ・戦闘開始ボタンは戦闘中使えないので隠して、欄の高さを確保する */
+#dmgPanel{display:none;flex-direction:column;gap:4px;padding:7px 7px 6px;min-height:0;flex:1}
+body.inBattle #dmgPanel{display:flex}
+body.inBattle #equipPanel{display:none}
+body.inBattle #shopBtn,body.inBattle #btnBattle{display:none}
+.dmgHead{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px}
+#dmgPanel h2{margin:0;font-size:14px;text-align:center}
+.dmgLegend{font-size:10px;font-weight:800;color:var(--dim);white-space:nowrap;line-height:1.4}
+.dmgLegend .lgAlly{color:#146c8c}.dmgLegend .lgFoe{color:#b32733}
+#dmgList{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:3px;
+ scrollbar-width:thin;padding-right:1px}
+.dmgRow{flex:none;border:1px solid var(--line);border-radius:6px;padding:2px 5px 4px;
+ background:rgba(255,253,246,.72)}
+.dmgRow.ally{background:rgba(53,182,217,.13)}
+.dmgRow.foe{background:rgba(255,90,99,.13)}
+.dmgTop{display:flex;align-items:baseline;gap:3px;line-height:1.35;min-width:0}
+.dmgName{font-weight:900;font-size:12px;white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis;min-width:0}
+.dmgStars{color:var(--gold);font-size:9.5px;white-space:nowrap;letter-spacing:-.5px}
+.dmgVal{margin-left:auto;font-weight:900;font-size:12px;
+ font-variant-numeric:tabular-nums;white-space:nowrap}
+.dmgRow.ally .dmgVal{color:#146c8c}
+.dmgRow.foe .dmgVal{color:#b32733}
+.dmgBar{height:6px;background:rgba(51,36,26,.15);border-radius:3px;overflow:hidden;margin-top:1px}
+.dmgBar i{display:block;height:100%;width:0;border-radius:3px;transition:width .18s ease}
+.dmgRow.ally .dmgBar i{background:linear-gradient(90deg,#35b6d9,#2f6fd0)}
+.dmgRow.foe .dmgBar i{background:linear-gradient(90deg,#ff8a7a,#d84a38)}
+.dmgRow.dead{opacity:.5}
+@media(prefers-reduced-motion:reduce){.dmgBar i{transition:none}}
+@media(orientation:landscape) and (max-height:600px){
+ /* スマホ横: 戦闘中は左右列を広げて名前と数値を読める幅にする
+    （盤面は高さ基準の幅なので、この範囲では盤面は小さくならない） */
+ body.inBattle{--side:168px}
+ #dmgPanel{padding:5px 5px 4px;gap:3px}
+ #dmgPanel h2{font-size:12.5px}
+ .dmgLegend{font-size:9.5px}
+ .dmgRow{padding:1px 4px 3px}
+ .dmgName,.dmgVal{font-size:11px}
+ .dmgStars{font-size:8.5px}
+ .dmgBar{height:5px}}
+@media(orientation:portrait){
+ /* 縦画面: 戦闘中は右列だけ広げ、シナジー列は細くする。
+    盤面は全幅の行なので大きさは変わらない */
+ body.inBattle .layout{grid-template-columns:52px minmax(0,1fr) 138px}
+ body.inBattle .synHead h2{font-size:10px;letter-spacing:0;white-space:nowrap}
+ #dmgPanel{padding:5px 4px 4px;gap:3px}
+ #dmgPanel h2{font-size:12px;letter-spacing:0;white-space:nowrap}
+ .dmgLegend{font-size:9px}
+ .dmgRow{padding:1px 4px 3px}
+ .dmgName,.dmgVal{font-size:10.5px}
+ .dmgStars{font-size:8.5px}
+ .dmgBar{height:5px}
+ .dmgResultList{max-height:42dvh}}
+/* 結果カード内のダメージ量（全員・多い順） */
+.dmgResult{margin-top:10px;text-align:left;min-width:min(480px,82vw)}
+.dmgResult h3{margin:0 0 5px;text-align:center;font-family:"Shippori Mincho B1",serif;
+ font-size:15px;color:var(--shu-d);letter-spacing:.08em}
+.dmgResultList{display:grid;grid-template-columns:1fr 1fr;gap:3px;
+ max-height:36dvh;overflow-y:auto;padding-right:2px;scrollbar-width:thin}
+@media(orientation:landscape) and (max-height:600px){
+ .dmgResult{margin-top:6px}
+ .dmgResultList{max-height:30dvh}
+ .dmgResult h3{font-size:13.5px;margin-bottom:3px}}
 </style>
 </head>
 <body>
 <div class="wrap">
  <header>
   <svg class="torii" viewBox="0 0 44 36" aria-hidden="true"><g fill="#c73e2e"><rect x="1" y="2" width="42" height="5" rx="2"/><rect x="5" y="10" width="34" height="4"/><rect x="8" y="7" width="5" height="29"/><rect x="31" y="7" width="5" height="29"/><rect x="20" y="7" width="4" height="7"/></g></svg>
-  <div class="ttl">東方オートチェス<small>v0.12.0</small></div>
+  <div class="ttl">東方オートチェス<small>v0.13.0</small></div>
   <span class="stat" id="stRound">ラウンド <b>1</b></span>
   <span class="stat hp" id="stHp">HP <b>100</b></span>
   <span class="stat gold" id="stGold">金 <b>0</b></span>
@@ -1175,6 +1241,11 @@ body.inBattle .bonusBadge span{font-size:10.5px}
    <div class="msg" id="msg"></div>
   </div>
   <div class="rightCol">
+   <div class="panel" id="dmgPanel" aria-label="戦闘ダメージ量">
+    <div class="dmgHead"><h2>ダメージ量</h2>
+     <div class="dmgLegend"><span class="lgAlly">青＝自軍</span>　<span class="lgFoe">赤＝敵</span></div></div>
+    <div id="dmgList"></div>
+   </div>
    <div class="panel" id="equipPanel">
     <h2>装備<small id="equipCount"></small></h2>
     <div class="equipHint">ドラッグでキャラに装着<br>タップで効果</div>
@@ -1444,7 +1515,12 @@ RAW.forEach(function(s){var p=s.split("|");
  var d={code:p[0],name:p[0],cost:+p[1],range:+p[2],syns:p[3].split(","),spell:p[4],type:p[5],
   shape:p[6],color:p[7],sprite:p[8],desc:p[9],spellDesc:SPELL_DESC[p[0]]||""};
  DEFS[d.code]=d;ORDER.push(d.code);});
-var BASE_HP=[0,620,850,1120,1480,1950],BASE_ATK=[0,46,62,82,110,148];
+/* v0.13.0 コスト間の差を圧縮: コスト3を基準に据え置き、1と5を寄せた。
+   旧 HP620→1950（3.15倍）・攻撃46→148（3.22倍）
+   新 HP850→1480（1.74倍）・攻撃62→108（1.74倍）。各段は約1.15倍ずつ。
+   近接/遠隔・防御/回復/クリ等の個性倍率は従来どおり残す。
+   スペル威力は攻撃力基準なので同じ比率で圧縮され、HPとの釣り合いも保たれる */
+var BASE_HP=[0,850,975,1120,1290,1480],BASE_ATK=[0,62,71,82,94,108];
 function hashCode(c){var h=0;for(var i=0;i<c.length;i++)h=(h*31+c.charCodeAt(i))%997;return h;}
 function baseStats(d,star){
  var melee=d.range<=1,sm=Math.pow(1.8,star-1),ov=(S&&S.overrides&&S.overrides[d.code])||{};
@@ -1457,7 +1533,8 @@ function baseStats(d,star){
  var aspd=(melee?0.88:0.76)+(hashCode(d.code)%5)*0.045;
  if(d.syns.indexOf("スピード")>=0)aspd*=1.14;
  var mana=58+(hashCode(d.code+"m")%5)*9;
- if(d.cost>=5)mana+=14; if(d.cost===1)mana-=8;
+ /* マナの重さもコスト差を縮める（旧: コスト1で-8・5で+14 → 新: 1段ごとに3） */
+ mana+=(d.cost-3)*3;
  return{hp:Math.round(hp),atk:Math.round(atk),aspd:aspd,mana:Math.max(42,mana)};
 }
 /* シナジー集計と補正 */
@@ -2480,7 +2557,7 @@ function makeFighter(u,team,ts,foeTs){
   anim:"idle",animT:0,face:team==="foe"?1:-1,dead:false,el:null,sprEl:null,
   hpEl:null,manaEl:null,shieldEl:null,isSummon:false,summonKind:"",owner:null,
   lifeT:0,castCount:0,periodic:1.2,stanceT:0,stance:0,cloneCd:0,auraR:0,
-  goldGain:0,hurtT:0,sister:null,hawk:null,untargetable:false,noHp:false,
+  goldGain:0,hurtT:0,dmgDealt:0,sister:null,hawk:null,untargetable:false,noHp:false,
   hellTier:m.hellTier,hanamiTier:m.hanamiTier,jinyoTier:m.jinyoTier,jinyoGold:m.jinyoGold,
   kamiBonus:m.kamiBonus,unmeiTier:m.unmeiTier,unmeiPer:m.unmeiPer,unmeiStacks:0,
   mahouTier:m.mahouTier,mahouPer:m.mahouPer,mahouStacks:0,reflect:m.reflect,
@@ -2516,6 +2593,59 @@ function fighterEl(f){
  if(f.isSummon){el.style.width=f.summonKind==="紫苑"?"11%":(f.summonKind==="鷹"||f.summonKind==="大ハニワ")?"12%":"10.5%";
   el.style.height="13%";}
  return el;}
+
+/* ===== v0.13.0 ダメージ量パネル（右列・戦闘中リアルタイム／結果でも残る） =====
+   行は戦闘開始時に一度だけ作り、約0.14秒ごとに並び順・数値・バーだけ更新する
+   （毎フレームDOMを作り直さない。軽量化の方針どおり） */
+var dmgRowEls={},lastDmgUi=0;
+function fmtDmg(v){return Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g,",");}
+function sortedDamageUnits(units){
+ return units.filter(function(f){return !f.isSummon;}).slice().sort(function(a,b){
+  return (b.dmgDealt||0)-(a.dmgDealt||0)||
+   (a.team===b.team?0:a.team==="ally"?-1:1)||a.id-b.id;});}
+function initDamagePanel(){
+ dmgRowEls={};lastDmgUi=0;
+ var box=$("dmgList");box.innerHTML="";box.scrollTop=0;
+ if(!B)return;
+ B.units.forEach(function(f){
+  if(f.isSummon)return;
+  var row=document.createElement("div");
+  row.className="dmgRow "+(f.team==="foe"?"foe":"ally");
+  row.innerHTML='<div class="dmgTop"><span class="dmgName"></span>'+
+   '<span class="dmgStars"></span><span class="dmgVal">0</span></div>'+
+   '<div class="dmgBar"><i></i></div>';
+  row.querySelector(".dmgName").textContent=f.d.name;
+  row.querySelector(".dmgStars").textContent=starsHtml(f.star);
+  row.title=(f.team==="foe"?"敵 ":"自軍 ")+f.d.name+" 星"+f.star;
+  dmgRowEls[f.id]={row:row,val:row.querySelector(".dmgVal"),
+   bar:row.querySelector(".dmgBar i"),lastVal:-1,lastPct:-1,lastDead:null};
+  box.appendChild(row);});
+ updateDamagePanel();}
+function updateDamagePanel(){
+ if(!B)return;
+ var list=sortedDamageUnits(B.units);
+ var max=list.length?Math.max(1,list[0].dmgDealt||0):1;
+ var box=$("dmgList");
+ list.forEach(function(f){
+  var r=dmgRowEls[f.id];if(!r)return;
+  box.appendChild(r.row); /* 多い順に並べ替える（既存行の移動だけ） */
+  var v=Math.round(f.dmgDealt||0);
+  if(r.lastVal!==v){r.lastVal=v;r.val.textContent=fmtDmg(v);}
+  var pct=Math.round((f.dmgDealt||0)/max*100);
+  if(r.lastPct!==pct){r.lastPct=pct;r.bar.style.width=pct+"%";}
+  var dead=!!f.dead;
+  if(r.lastDead!==dead){r.lastDead=dead;r.row.classList.toggle("dead",dead);}});}
+function dmgResultHtml(list){
+ if(!list.length)return "";
+ var max=Math.max(1,list[0].dmg);
+ return '<div class="dmgResult"><h3>ダメージ量</h3><div class="dmgResultList">'+
+  list.map(function(e){
+   return '<div class="dmgRow '+(e.team==="foe"?"foe":"ally")+(e.dead?" dead":"")+'">'+
+    '<div class="dmgTop"><span class="dmgName">'+e.name+'</span>'+
+    '<span class="dmgStars">'+starsHtml(e.star)+'</span>'+
+    '<span class="dmgVal">'+fmtDmg(e.dmg)+'</span></div>'+
+    '<div class="dmgBar"><i style="width:'+Math.round(e.dmg/max*100)+'%"></i></div></div>';
+  }).join("")+'</div></div>';}
 function startBattle(){
  if(phase!=="place"||S.board.length===0)return;
  phase="battle";sel=null;closeShop();
@@ -2536,6 +2666,7 @@ function startBattle(){
  $("units").innerHTML="";
  B.units.slice().forEach(function(f){fighterEl(f);});
  B.units.slice().forEach(function(f){battleStartUnit(f);});
+ initDamagePanel();
  var engeiAlly=grantEngei("ally",allyTs);
  if(!bonus)grantEngei("foe",foeTs);
  updateSummonGauges();
@@ -3063,6 +3194,15 @@ function addShield(src,tgt,amount){
   spawnParticles(tgt.x,tgt.y-0.4,"#e8c15a",6,
    {speed:1.1,rise:0.5,grav:0.2,life:0.6,size:0.045,glow:1});
   ringFx(tgt.x,tgt.y-0.3,"#e8c15a",0.62);}}
+/* ダメージ量の集計: 召喚物・相棒の与えた分は本体に付ける。
+   シールドで受け止めた分も数え、残りHP+シールドを超える過剰分は数えない */
+function dmgCreditTarget(src){
+ while(src&&src.isSummon&&src.owner)src=src.owner;
+ return src;}
+function creditDamage(src,tgt,amount){
+ if(!src||!tgt||src===tgt||!(amount>0))return;
+ var c=dmgCreditTarget(src);
+ if(c&&!c.isSummon)c.dmgDealt=(c.dmgDealt||0)+amount;}
 function dealDamage(src,tgt,amount,opt){
  opt=opt||{};
  if(!tgt||tgt.dead||tgt.untargetable||tgt.noHp||amount<=0)return 0;
@@ -3083,11 +3223,13 @@ function dealDamage(src,tgt,amount,opt){
  /* クリティカル: クリティカル発動時、一定確率で即死 */
  var instant=crit&&src&&src.critTier>0&&Math.random()<src.critInstant;
  var dmg=amount*(crit?src.critMul:1)*(1-effReduce(tgt))*(0.92+Math.random()*0.16);
- if(tgt.shield>0){var absorbed=Math.min(tgt.shield,dmg);
+ var hpBefore=tgt.hp,shieldBefore=tgt.shield,absorbed=0;
+ if(tgt.shield>0){absorbed=Math.min(tgt.shield,dmg);
   tgt.shield-=absorbed;dmg-=absorbed;
   if(absorbed>1)addText(tgt.x,tgt.y-0.95,"盾"+Math.round(absorbed),"#ffe9a8");}
  if(instant)dmg=Math.max(dmg,tgt.hp);
  tgt.hp-=dmg;tgt.hurtT=0.28;
+ creditDamage(src,tgt,Math.min(dmg+absorbed,hpBefore+shieldBefore));
  if(!tgt.passive)tgt.mana=Math.min(tgt.maxMana,tgt.mana+(dmg/tgt.maxhp)*58*tgt.manaMul);
  if(src&&src.code==="尤魔"&&!opt.dot&&!opt.reflect)
   src.hp=Math.min(src.maxhp,src.hp+dmg*0.22);
@@ -3193,7 +3335,7 @@ function spawnSummon(owner,kind,opt){
   shieldEl:null,isSummon:true,summonKind:kind,owner:owner,
   lifeT:opt.life||0,castCount:0,periodic:2,stanceT:0,stance:0,cloneCd:0,
   auraR:opt.auraR||0,auraAmt:opt.auraAmt||0,
-  goldGain:0,hurtT:0,linked:!!opt.linked,
+  goldGain:0,hurtT:0,dmgDealt:0,linked:!!opt.linked,
   hellTier:0,hanamiTier:0,jinyoTier:0,jinyoGold:0,kamiBonus:0,
   unmeiTier:0,unmeiPer:0,unmeiStacks:0,mahouTier:0,mahouPer:0,mahouStacks:0,
   reflect:0,jizokuTier:0,jizokuBurst:0,kaifukuTier:0,kaifukuRegen:0,
@@ -4055,7 +4197,9 @@ function battleFrame(now){
  if(!B)return;
  var dt=Math.min(0.05,(now-B.last)/1000)*speedMul;
  B.last=now;stepBattle(dt);
- if(!B)return;drawBattle();
+ if(!B)return;
+ if(now-lastDmgUi>=140){lastDmgUi=now;updateDamagePanel();}
+ drawBattle();
  if(B)B.raf=requestAnimationFrame(battleFrame);}
 function periodicUnit(f,dt){
  f.periodic-=dt;
@@ -4167,6 +4311,7 @@ function stepBattle(dt){
   if(f.dotT>0){f.dotT-=dt;f.dotTickT=(f.dotTickT>0?f.dotTickT:1)-dt;
    if(f.dotTickT<=0){f.dotTickT+=1;if(f.dotTickT<=0)f.dotTickT=1;
     if(f.dotDps>0){
+     creditDamage(f.dotSrc,f,Math.min(f.dotDps,Math.max(0,f.hp)));
      f.hp-=f.dotDps;
      addText(f.x,f.y-0.8,Math.round(f.dotDps),"#b6ff7a");
      spawnParticles(f.x,f.y-0.4,"#b6ff7a",6,
@@ -4858,6 +5003,9 @@ function drawBattle(){
    ctx.fillStyle=t.color;ctx.fillText(t.str,t.x*cellX,t.y*cellY);}}
  ctx.globalAlpha=1;}
 function finishBattle(){
+ updateDamagePanel();
+ var dmgList=sortedDamageUnits(B.units).map(function(f){
+  return{name:f.d.name,star:f.star,team:f.team,dmg:f.dmgDealt||0,dead:!!f.dead};});
  var result=B.result,goldGain=B.goldGain||0;
  var survivors=B.units.filter(function(f){return !f.dead&&!f.isSummon&&f.team==="foe";});
  var allySurv=B.units.filter(function(f){return !f.dead&&!f.isSummon&&f.team==="ally";}).length;
@@ -4883,6 +5031,7 @@ function finishBattle(){
     (result==="win"?"＋勝利1":"")+(ts.income?"＋人妖の営み"+ts.income:"")+
     (goldGain?"＋戦闘中獲得金"+goldGain:"")+"）<br>経験値 +2"+
     (equipReward?"<br>装備を"+equipReward+"個入手（右上の装備欄へ）":"")+"</p>")+
+  dmgResultHtml(dmgList)+
   "<button id='btnNext'>"+(gameOver?"新規開始":"次のラウンドへ")+"</button>";
  $("resultCard").innerHTML=html;
  $("overlay").classList.add("show");render();
